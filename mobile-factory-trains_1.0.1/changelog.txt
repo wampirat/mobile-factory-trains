@@ -1,0 +1,18 @@
+---------------------------------------------------------------------------------------------------
+Version: 1.0.1
+Date: 2026-09-02
+  Features:
+    - Added Pumpjack, Mining, and Radar wagons
+    - Updated GUI icons
+    - First balance pass for crafting cost
+    - First balance pass for technologies
+    - Slight optimizations
+  Locale:
+    - Updated English and Polish localizations
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-08-25
+  Features:
+    - Added Tender, Furnace, Assembler, Power Plant, Defense, Chemical, Refinery, and Lab wagons for mobile automated production.
+  Locale:
+    - Added English and Polish localizations
