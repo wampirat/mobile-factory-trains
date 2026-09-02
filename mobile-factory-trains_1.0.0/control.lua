@@ -8,11 +8,10 @@ local SLAVE_MAP = {
     ["refinery-wagon"]    = "refinery-wagon-slave",
     ["chemical-wagon"]    = "chemical-wagon-slave",
     ["tender-wagon"]      = "tender-wagon-slave",
-    ["radar-wagon"]       = "radar-wagon-slave"
+    ["radar-wagon"]       = "radar-wagon-slave",
+    ["mining-wagon"]      = "mining-wagon-slave",
+    ["pumpjack-wagon"]    = "pumpjack-wagon-slave"
 }
-
-local REVERSE_SLAVE_MAP = {}
-for k, v in pairs(SLAVE_MAP) do REVERSE_SLAVE_MAP[v] = k end
 
 local FUEL_VALUES = {
     ["nuclear-fuel"] = 1210,
@@ -22,57 +21,48 @@ local FUEL_VALUES = {
     ["wood"]         = 2
 }
 
+local WIRE_TYPES = {
+    defines.wire_connector_id.pole_copper,
+    defines.wire_connector_id.circuit_red,
+    defines.wire_connector_id.circuit_green
+}
+
 local function init_storage()
     storage.paired_wagons = storage.paired_wagons or {}
+    storage.lookup_pair = storage.lookup_pair or {}
 end
 
 script.on_init(init_storage)
 script.on_configuration_changed(init_storage)
 
--- -------------------------------------------------------------------
--- Item & Fluid Helper
--- -------------------------------------------------------------------
-local function extract_item_info(k, v)
-    local name, count, quality
-    if type(k) == "string" then
-        name = k
-        count = v
-        quality = "normal"
-    elseif type(v) == "table" then
-        name = v.name
-        count = v.count or 1
-        quality = v.quality or "normal"
-    end
-    return name, count, quality
+local function get_lookup()
+    if not storage.lookup_pair then storage.lookup_pair = {} end
+    return storage.lookup_pair
 end
 
--- -------------------------------------------------------------------
--- Circuit Network & Power Management
--- -------------------------------------------------------------------
-local function disconnect_all_wires(entity)
+--------------------------------------------------------------------
+-- Helpers & Circuit Wiring
+--------------------------------------------------------------------
+local function safe_get_inv(entity, inv_id)
+    return (entity and entity.valid and inv_id) and entity.get_inventory(inv_id) or nil
+end
+
+local function disconnect_all(entity)
     if not (entity and entity.valid) then return end
-    for _, conn_id in pairs({
-        defines.wire_connector_id.pole_copper,
-        defines.wire_connector_id.circuit_red,
-        defines.wire_connector_id.circuit_green
-    }) do
-        pcall(function()
-            local connector = entity.get_wire_connector(conn_id, false)
-            if connector then connector.disconnect_all() end
-        end)
+    for _, wire_id in ipairs(WIRE_TYPES) do
+        local connector = entity.get_wire_connector(wire_id, false)
+        if connector then connector.disconnect_all() end
     end
 end
 
-local function connect_wire(e1, e2, connector_id)
+local function connect_wire(e1, e2, wire_id)
     if not (e1 and e1.valid and e2 and e2.valid) then return end
-    local ok1, c1 = pcall(function() return e1.get_wire_connector(connector_id, true) end)
-    local ok2, c2 = pcall(function() return e2.get_wire_connector(connector_id, true) end)
-    if ok1 and c1 and ok2 and c2 then
-        pcall(function() c1.connect_to(c2, false, defines.wire_origin.script) end)
-    end
+    local c1 = e1.get_wire_connector(wire_id, true)
+    local c2 = e2.get_wire_connector(wire_id, true)
+    if c1 and c2 then c1.connect_to(c2, false, defines.wire_origin.script) end
 end
 
-local function connect_circuit_signals(e1, e2)
+local function connect_circuit(e1, e2)
     connect_wire(e1, e2, defines.wire_connector_id.circuit_red)
     connect_wire(e1, e2, defines.wire_connector_id.circuit_green)
 end
@@ -80,202 +70,125 @@ end
 local function connect_train_power(train)
     if not (train and train.valid) then return end
 
-    -- Step 1: Disconnect existing wires
     for _, carriage in ipairs(train.carriages) do
-        disconnect_all_wires(carriage)
-        local pair = storage.paired_wagons[carriage.unit_number]
+        disconnect_all(carriage)
+        local pair = storage.paired_wagons and storage.paired_wagons[carriage.unit_number]
         if pair then
-            if pair.pole then disconnect_all_wires(pair.pole) end
-            if pair.slave then disconnect_all_wires(pair.slave) end
-            if pair.combinator then disconnect_all_wires(pair.combinator) end
+            disconnect_all(pair.pole)
+            disconnect_all(pair.slave)
+            disconnect_all(pair.combinator)
         end
     end
 
     local last_pole = nil
-
-    -- Step 2: Connect poles sequentially and connect local entities to the local pole
     for _, carriage in ipairs(train.carriages) do
-        local pair = storage.paired_wagons[carriage.unit_number]
-
+        local pair = storage.paired_wagons and storage.paired_wagons[carriage.unit_number]
         if pair and pair.pole and pair.pole.valid then
-            local current_pole = pair.pole
-
+            local pole = pair.pole
             if last_pole and last_pole.valid then
-                connect_wire(last_pole, current_pole, defines.wire_connector_id.pole_copper)
-                connect_circuit_signals(last_pole, current_pole)
+                connect_wire(last_pole, pole, defines.wire_connector_id.pole_copper)
+                connect_circuit(last_pole, pole)
             end
-
-            if pair.master and pair.master.valid then
-                connect_circuit_signals(current_pole, pair.master)
-            end
-
-            if pair.slave and pair.slave.valid then
-                connect_circuit_signals(current_pole, pair.slave)
-            end
-
-            if pair.combinator and pair.combinator.valid then
-                connect_circuit_signals(current_pole, pair.combinator)
-            end
-
-            last_pole = current_pole
+            if pair.master and pair.master.valid then connect_circuit(pole, pair.master) end
+            if pair.slave and pair.slave.valid then connect_circuit(pole, pair.slave) end
+            if pair.combinator and pair.combinator.valid then connect_circuit(pole, pair.combinator) end
+            last_pole = pole
         end
     end
 end
 
-local function update_combinator_signals(combinator, item_totals, fluid_totals)
-    if not (combinator and combinator.valid) then return end
-    local cb = combinator.get_control_behavior()
-    if not cb then return end
-
-    if cb.get_section then
-        local section = cb.get_section(1) or cb.add_section()
-        if section then
-            section.filters = {}
-
-            local slot = 1
-            for _, data in pairs(item_totals) do
-                section.set_slot(slot, {
-                    value = {type = "item", name = data.name, quality = data.quality or "normal"},
-                    min = data.count
-                })
-                slot = slot + 1
-            end
-            for name, amount in pairs(fluid_totals) do
-                section.set_slot(slot, {
-                    value = {type = "fluid", name = name, quality = "normal"},
-                    min = math.floor(amount)
-                })
-                slot = slot + 1
-            end
-        end
-    elseif cb.parameters then
-        local params = {}
-        local idx = 1
-        for _, data in pairs(item_totals) do
-            table.insert(params, {
-                signal = {type = "item", name = data.name, quality = data.quality or "normal"},
-                count = data.count,
-                index = idx
-            })
-            idx = idx + 1
-        end
-        for name, amount in pairs(fluid_totals) do
-            table.insert(params, {
-                signal = {type = "fluid", name = name, quality = "normal"},
-                count = math.floor(amount),
-                index = idx
-            })
-            idx = idx + 1
-        end
-        cb.parameters = params
-    end
-end
+script.on_event(defines.events.on_train_created, function(e)
+    if e.train and e.train.valid then connect_train_power(e.train) end
+end)
 
 local function update_pair_circuit_signals(pair)
-    if not (pair and pair.combinator and pair.combinator.valid) then return end
+    local cb_entity = pair.combinator
+    if not (cb_entity and cb_entity.valid) then return end
     local master = pair.master
     if not (master and master.valid) then return end
 
-    local item_totals = {}
-    local fluid_totals = {}
+    local cb = cb_entity.get_control_behavior()
+    if not cb then return end
 
-    local inv = master.get_inventory(defines.inventory.cargo_wagon)
+    local section = cb.get_section(1) or cb.add_section()
+    if not section then return end
+
+    section.filters = {}
+    local slot = 1
+
+    local inv = safe_get_inv(master, defines.inventory.cargo_wagon)
     if inv and inv.valid and not inv.is_empty() then
-        local contents = inv.get_contents()
-        for k, v in pairs(contents) do
-            local name, count, quality = extract_item_info(k, v)
+        for k, v in pairs(inv.get_contents()) do
+            local name, count, quality = k, v, "normal"
+            if type(v) == "table" then name, count, quality = v.name, v.count or 1, v.quality or "normal" end
             if name and count > 0 then
-                local key = name .. "_" .. (quality or "normal")
-                if not item_totals[key] then
-                    item_totals[key] = {name = name, count = count, quality = quality or "normal"}
-                else
-                    item_totals[key].count = item_totals[key].count + count
-                end
+                section.set_slot(slot, { value = {type = "item", name = name, quality = quality}, min = count })
+                slot = slot + 1
             end
         end
     end
 
     if master.type == "fluid-wagon" then
-        local fluids = master.get_fluid_contents()
-        for fname, famount in pairs(fluids) do
+        for fname, famount in pairs(master.get_fluid_contents()) do
             if famount > 0 then
-                fluid_totals[fname] = (fluid_totals[fname] or 0) + famount
+                section.set_slot(slot, { value = {type = "fluid", name = fname, quality = "normal"}, min = math.floor(famount) })
+                slot = slot + 1
             end
         end
     end
-
-    update_combinator_signals(pair.combinator, item_totals, fluid_totals)
 end
 
--- -------------------------------------------------------------------
--- Item & Fluid Automation Transfers
--- -------------------------------------------------------------------
-local function pull_recipe_inputs_from_cargo_wagons(slave, cargo_wagons)
-    if not (slave and slave.valid and #cargo_wagons > 0) then return end
-    local required_items = {}
+--------------------------------------------------------------------
+-- Inventory & Fluid Synchronization
+--------------------------------------------------------------------
+local function pull_recipe_inputs(pair, cargo_wagons)
+    local slave = pair.slave
+    if not (slave and slave.valid) then return end
 
-    if slave.type == "assembling-machine" or slave.type == "furnace" then
-        local recipe_res = slave.get_recipe()
-        if recipe_res then
-            for _, ingredient in ipairs(recipe_res.ingredients) do
-                if ingredient.type == "item" then
-                    required_items[ingredient.name] = (required_items[ingredient.name] or 0) + ingredient.amount
-                end
-            end
-        end
-    elseif slave.type == "lab" then
-        for _, cargo_wagon in ipairs(cargo_wagons) do
-            if cargo_wagon.valid then
-                local src_inv = cargo_wagon.get_inventory(defines.inventory.cargo_wagon)
-                if src_inv and src_inv.valid and not src_inv.is_empty() then
-                    local contents = src_inv.get_contents()
-                    for k, v in pairs(contents) do
-                        local item_name, item_count, item_quality = extract_item_info(k, v)
-                        if item_name and slave.can_insert({name = item_name, count = 1}) then
-                            local to_transfer = math.min(item_count, 10)
-                            local insert_query = {name = item_name, count = to_transfer}
-                            if item_quality and item_quality ~= "normal" then insert_query.quality = item_quality end
-                            
-                            local inserted = slave.insert(insert_query)
-                            if inserted > 0 then
-                                local remove_query = {name = item_name, count = inserted}
-                                if item_quality and item_quality ~= "normal" then remove_query.quality = item_quality end
-                                src_inv.remove(remove_query)
-                            end
-                        end
+    local sources = {}
+    if pair.master and pair.master.valid and pair.master.type == "cargo-wagon" then
+        table.insert(sources, pair.master)
+    end
+    for _, w in ipairs(cargo_wagons) do
+        if w ~= pair.master and w.valid then table.insert(sources, w) end
+    end
+    if #sources == 0 then return end
+
+    if slave.type == "lab" then
+        for _, wagon in ipairs(sources) do
+            local inv = safe_get_inv(wagon, defines.inventory.cargo_wagon)
+            if inv and inv.valid and not inv.is_empty() then
+                for i = 1, #inv do
+                    local stack = inv[i]
+                    if stack.valid_for_read and slave.can_insert(stack) then
+                        local inserted = slave.insert({name = stack.name, count = math.min(stack.count, 10), quality = stack.quality})
+                        if inserted > 0 then stack.count = stack.count - inserted end
                     end
                 end
             end
         end
-        return
-    end
+    elseif slave.type == "assembling-machine" then
+        local recipe = slave.get_recipe()
+        if not recipe then return end
 
-    if next(required_items) == nil then return end
+        local required = {}
+        for _, ing in ipairs(recipe.ingredients) do
+            if ing.type == "item" then required[ing.name] = (required[ing.name] or 0) + ing.amount end
+        end
 
-    for _, cargo_wagon in ipairs(cargo_wagons) do
-        if cargo_wagon.valid then
-            local src_inv = cargo_wagon.get_inventory(defines.inventory.cargo_wagon)
-            if src_inv and src_inv.valid and not src_inv.is_empty() then
-                local contents = src_inv.get_contents()
-                for k, v in pairs(contents) do
-                    local item_name, item_count, item_quality = extract_item_info(k, v)
-
-                    if item_name and required_items[item_name] then
-                        local current_amount = slave.get_item_count(item_name)
-                        local cap = required_items[item_name] * 4
-
-                        if current_amount < cap then
-                            local to_transfer = math.min(item_count, cap - current_amount, 10)
+        for _, wagon in ipairs(sources) do
+            local inv = safe_get_inv(wagon, defines.inventory.cargo_wagon)
+            if inv and inv.valid and not inv.is_empty() then
+                for i = 1, #inv do
+                    local stack = inv[i]
+                    if stack.valid_for_read and required[stack.name] then
+                        local cur = slave.get_item_count(stack.name)
+                        local cap = required[stack.name] * 4
+                        if cur < cap then
+                            local to_transfer = math.min(stack.count, cap - cur, 10)
                             if to_transfer > 0 then
-                                local insert_query = {name = item_name, count = to_transfer}
-                                if item_quality and item_quality ~= "normal" then insert_query.quality = item_quality end
-
-                                local inserted = slave.insert(insert_query)
-                                if inserted > 0 then
-                                    local remove_query = {name = item_name, count = inserted}
-                                    if item_quality and item_quality ~= "normal" then remove_query.quality = item_quality end
-                                    src_inv.remove(remove_query)
-                                end
+                                local inserted = slave.insert({name = stack.name, count = to_transfer, quality = stack.quality})
+                                if inserted > 0 then stack.count = stack.count - inserted end
                             end
                         end
                     end
@@ -285,34 +198,72 @@ local function pull_recipe_inputs_from_cargo_wagons(slave, cargo_wagons)
     end
 end
 
-local function push_outputs_to_cargo_wagons(slave, cargo_wagons)
-    if not (slave and slave.valid and #cargo_wagons > 0) then return end
+local function transfer_mining_outputs(master, cargo_wagons)
+    if not (master and master.valid and #cargo_wagons > 0) then return end
+    local src_inv = safe_get_inv(master, defines.inventory.cargo_wagon)
+    if not (src_inv and src_inv.valid and not src_inv.is_empty()) then return end
 
-    local s_out = slave.get_output_inventory()
-    if not (s_out and s_out.valid and not s_out.is_empty()) then return end
-
-    local contents = s_out.get_contents()
-    for k, v in pairs(contents) do
-        local item_name, item_count, item_quality = extract_item_info(k, v)
-
-        if item_name and item_count > 0 then
-            local remaining = item_count
-            for _, cargo_wagon in ipairs(cargo_wagons) do
+    for i = 1, #src_inv do
+        local stack = src_inv[i]
+        if stack.valid_for_read and stack.count > 0 then
+            local remaining = stack.count
+            for _, target_wagon in ipairs(cargo_wagons) do
                 if remaining <= 0 then break end
-                if cargo_wagon.valid then
-                    local dest_inv = cargo_wagon.get_inventory(defines.inventory.cargo_wagon)
+                if target_wagon.valid and target_wagon ~= master then
+                    local dest_inv = safe_get_inv(target_wagon, defines.inventory.cargo_wagon)
                     if dest_inv and dest_inv.valid then
-                        local insert_query = {name = item_name, count = remaining}
-                        if item_quality and item_quality ~= "normal" then insert_query.quality = item_quality end
-
-                        local inserted = dest_inv.insert(insert_query)
+                        local inserted = dest_inv.insert({name = stack.name, count = remaining, quality = stack.quality})
                         if inserted > 0 then
                             remaining = remaining - inserted
-                            local remove_query = {name = item_name, count = inserted}
-                            if item_quality and item_quality ~= "normal" then remove_query.quality = item_quality end
-                            s_out.remove(remove_query)
                         end
                     end
+                end
+            end
+
+            local transferred = stack.count - remaining
+            if transferred > 0 then
+                if remaining > 0 then
+                    stack.count = remaining
+                else
+                    stack.clear()
+                end
+            end
+        end
+    end
+end
+
+local function transfer_outputs(slave, target_wagons)
+    if not (slave and slave.valid and #target_wagons > 0) then return end
+
+    local out_inv = slave.get_output_inventory() or safe_get_inv(slave, defines.inventory.assembling_machine_output)
+    if not (out_inv and out_inv.valid and not out_inv.is_empty()) then return end
+
+    for i = 1, #out_inv do
+        local stack = out_inv[i]
+        if stack.valid_for_read and stack.count > 0 then
+            local name = stack.name
+            local quality = stack.quality or "normal"
+            local remaining = stack.count
+
+            for _, wagon in ipairs(target_wagons) do
+                if remaining <= 0 then break end
+                if wagon and wagon.valid then
+                    local dest_inv = safe_get_inv(wagon, defines.inventory.cargo_wagon)
+                    if dest_inv and dest_inv.valid then
+                        local inserted = dest_inv.insert({name = name, count = remaining, quality = quality})
+                        if inserted > 0 then
+                            remaining = remaining - inserted
+                        end
+                    end
+                end
+            end
+
+            local transferred = stack.count - remaining
+            if transferred > 0 then
+                if remaining > 0 then
+                    stack.count = remaining
+                else
+                    stack.clear()
                 end
             end
         end
@@ -322,38 +273,38 @@ end
 local function sync_fluids(slave, fluid_wagons)
     if not (slave and slave.valid and #fluid_wagons > 0) then return end
 
+    if slave.type == "mining-drill" then
+        for fname, famount in pairs(slave.get_fluid_contents()) do
+            local remaining = famount
+            for _, wagon in ipairs(fluid_wagons) do
+                if remaining <= 0 then break end
+                if wagon.valid then
+                    local inserted = wagon.insert_fluid({name = fname, amount = math.min(remaining, 100)})
+                    if inserted > 0 then
+                        remaining = remaining - inserted
+                        slave.extract_fluid({name = fname, amount = inserted})
+                    end
+                end
+            end
+        end
+        return
+    end
+
     local recipe = slave.get_recipe()
     if not recipe then return end
 
-    for _, ingredient in ipairs(recipe.ingredients) do
-        if ingredient.type == "fluid" then
-            local fluid_name = ingredient.name
-            local required_amount = ingredient.amount
-
-            local current_amount = slave.get_fluid_count(fluid_name)
-            local target_amount = required_amount * 4
-            local needed = target_amount - current_amount
-
+    for _, ing in ipairs(recipe.ingredients) do
+        if ing.type == "fluid" then
+            local fname, needed = ing.name, (ing.amount * 4) - slave.get_fluid_count(ing.name)
             if needed > 0 then
-                for _, fluid_wagon in ipairs(fluid_wagons) do
+                for _, wagon in ipairs(fluid_wagons) do
                     if needed <= 0 then break end
-
-                    if fluid_wagon and fluid_wagon.valid then
-                        local wagon_contents = fluid_wagon.get_fluid_contents()
-                        local available = wagon_contents[fluid_name] or 0
-
-                        if available > 0 then
-                            local wanted = math.min(available, needed, 100)
-                            local inserted = slave.insert_fluid({
-                                name = fluid_name,
-                                amount = wanted
-                            })
-
+                    if wagon.valid then
+                        local avail = (wagon.get_fluid_contents())[fname] or 0
+                        if avail > 0 then
+                            local inserted = slave.insert_fluid({name = fname, amount = math.min(avail, needed, 100)})
                             if inserted > 0 then
-                                fluid_wagon.extract_fluid({
-                                    name = fluid_name,
-                                    amount = inserted
-                                })
+                                wagon.extract_fluid({name = fname, amount = inserted})
                                 needed = needed - inserted
                             end
                         end
@@ -363,38 +314,20 @@ local function sync_fluids(slave, fluid_wagons)
         end
     end
 
-    local output_fluids = {}
-    for _, product in ipairs(recipe.products) do
-        if product.type == "fluid" then
-            output_fluids[product.name] = true
-        end
-    end
-
-    for fluid_name, _ in pairs(output_fluids) do
-        local available = slave.get_fluid_count(fluid_name)
-        if available > 0 then
-            local remaining = available
-            for _, fluid_wagon in ipairs(fluid_wagons) do
-                if remaining <= 0 then break end
-
-                if fluid_wagon and fluid_wagon.valid then
-                    local wagon_contents = fluid_wagon.get_fluid_contents()
-                    local is_empty = (next(wagon_contents) == nil)
-                    local has_matching_fluid = (wagon_contents[fluid_name] ~= nil)
-
-                    if is_empty or has_matching_fluid then
-                        local to_insert = math.min(remaining, 100)
-                        local inserted = fluid_wagon.insert_fluid({
-                            name = fluid_name,
-                            amount = to_insert
-                        })
-
-                        if inserted > 0 then
-                            local extracted = slave.extract_fluid({
-                                name = fluid_name,
-                                amount = inserted
-                            })
-                            remaining = remaining - extracted
+    for _, prod in ipairs(recipe.products) do
+        if prod.type == "fluid" then
+            local avail = slave.get_fluid_count(prod.name)
+            if avail > 0 then
+                local remaining = avail
+                for _, wagon in ipairs(fluid_wagons) do
+                    if remaining <= 0 then break end
+                    if wagon.valid then
+                        local contents = wagon.get_fluid_contents()
+                        if next(contents) == nil or contents[prod.name] then
+                            local inserted = wagon.insert_fluid({name = prod.name, amount = math.min(remaining, 100)})
+                            if inserted > 0 then
+                                remaining = remaining - slave.extract_fluid({name = prod.name, amount = inserted})
+                            end
                         end
                     end
                 end
@@ -403,111 +336,89 @@ local function sync_fluids(slave, fluid_wagons)
     end
 end
 
--- -------------------------------------------------------------------
--- Creation & Destruction Handlers
--- -------------------------------------------------------------------
-local function on_created(event)
-    local master = event.entity or event.created_entity
+--------------------------------------------------------------------
+-- Entity Lifecycle & Events
+--------------------------------------------------------------------
+local function register_sub_entity(entity, master_num)
+    if entity and entity.valid then
+        entity.destructible = false
+        get_lookup()[entity.unit_number] = master_num
+    end
+end
+
+local function on_created(e)
+    local master = e.entity or e.created_entity
     if not (master and master.valid) then return end
 
-    local slave_prototype = SLAVE_MAP[master.name]
-    local slave = nil
-
-    if slave_prototype then
-        slave = master.surface.create_entity{
-            name = slave_prototype,
-            position = master.position,
-            force = master.force,
-            create_build_effect_smoke = false
-        }
-        if slave and slave.valid then slave.destructible = false end
+    if master.name == "mining-wagon" then
+        local inv = safe_get_inv(master, defines.inventory.cargo_wagon)
+        if inv and inv.valid and #inv > 1 then inv.set_bar(2) end
     end
-    
-    local pole = master.surface.create_entity{
-        name = "train-power-pole-slave",
-        position = master.position,
-        force = master.force,
-        create_build_effect_smoke = false,
-        auto_connect = false
-    }
 
-    local combinator = master.surface.create_entity{
-        name = "train-combinator-slave",
-        position = master.position,
-        force = master.force,
-        create_build_effect_smoke = false
-    }
+    local slave_proto = SLAVE_MAP[master.name]
+    local surface, pos, force = master.surface, master.position, master.force
+
+    local slave = slave_proto and surface.create_entity{
+        name = slave_proto, position = pos, force = force, direction = master.direction, create_build_effect_smoke = false
+    } or nil
+    if slave and slave.valid and slave.type == "mining-drill" then slave.drop_target = master end
+
+    local pole = surface.create_entity{ name = "train-power-pole-slave", position = pos, force = force, create_build_effect_smoke = false, auto_connect = false }
+    local combinator = surface.create_entity{ name = "train-combinator-slave", position = pos, force = force, create_build_effect_smoke = false }
 
     if pole and pole.valid and combinator and combinator.valid then
-        pole.destructible = false
-        combinator.destructible = false
         combinator.operable = false
-        
-        storage.paired_wagons[master.unit_number] = {
-            master = master,
-            slave = slave,
-            pole = pole,
-            combinator = combinator,
-            type = master.name
+        local m_num = master.unit_number
+
+        register_sub_entity(slave, m_num)
+        register_sub_entity(pole, m_num)
+        register_sub_entity(combinator, m_num)
+        get_lookup()[m_num] = m_num
+
+        storage.paired_wagons = storage.paired_wagons or {}
+        storage.paired_wagons[m_num] = {
+            master = master, slave = slave, pole = pole, combinator = combinator, type = master.name
         }
 
         if master.train then connect_train_power(master.train) end
     end
 end
 
-local wagon_filters = {
-    {filter = "type", type = "cargo-wagon"},
-    {filter = "type", type = "fluid-wagon"}
-}
+local wagon_filters = { {filter = "type", type = "cargo-wagon"}, {filter = "type", type = "fluid-wagon"} }
 script.on_event(defines.events.on_built_entity, on_created, wagon_filters)
 script.on_event(defines.events.on_robot_built_entity, on_created, wagon_filters)
 script.on_event(defines.events.script_raised_revive, on_created, wagon_filters)
 script.on_event(defines.events.script_raised_built, on_created, wagon_filters)
 
-local function cleanup_pair(unit_number, pair, mined_player_index)
+local function cleanup_pair(unit_number, pair, player_idx)
+    local train = pair.master and pair.master.valid and pair.master.train
+
     if pair.master and pair.master.valid then
-        local inv = pair.master.get_inventory(defines.inventory.cargo_wagon)
+        local inv = safe_get_inv(pair.master, defines.inventory.cargo_wagon)
         if inv and not inv.is_empty() and SLAVE_MAP[pair.master.name] then
-            if mined_player_index then
-                local player = game.get_player(mined_player_index)
-                for i = 1, #inv do
-                    if inv[i].valid_for_read then player.insert(inv[i]) end
-                end
-            else
-                for i = 1, #inv do
-                    if inv[i].valid_for_read then
-                        pair.master.surface.spill_item_stack{
-                            position = pair.master.position,
-                            stack = inv[i]
-                        }
-                    end
+            local player = player_idx and game.get_player(player_idx)
+            for i = 1, #inv do
+                if inv[i].valid_for_read then
+                    if player then player.insert(inv[i])
+                    else pair.master.surface.spill_item_stack{ position = pair.master.position, stack = inv[i] } end
                 end
             end
             pair.master.destroy()
         end
     end
 
-    if pair.slave and pair.slave.valid then pair.slave.destroy() end
-    if pair.pole and pair.pole.valid then pair.pole.destroy() end
-    if pair.combinator and pair.combinator.valid then pair.combinator.destroy() end
-    storage.paired_wagons[unit_number] = nil
-end
-
-local function on_mined(event)
-    local entity = event.entity
-    if not (entity and entity.valid) then return end
-
-    if storage.paired_wagons[entity.unit_number] then
-        cleanup_pair(entity.unit_number, storage.paired_wagons[entity.unit_number], event.player_index)
-        return
-    end
-
-    for unit_number, pair in pairs(storage.paired_wagons) do
-        if pair.slave == entity or pair.master == entity then
-            cleanup_pair(unit_number, pair, event.player_index)
-            return
+    local lookup = get_lookup()
+    for _, ent in ipairs({pair.slave, pair.pole, pair.combinator}) do
+        if ent and ent.valid then
+            lookup[ent.unit_number] = nil
+            ent.destroy()
         end
     end
+
+    lookup[unit_number] = nil
+    if storage.paired_wagons then storage.paired_wagons[unit_number] = nil end
+
+    if train and train.valid then connect_train_power(train) end
 end
 
 script.on_event({
@@ -515,59 +426,83 @@ script.on_event({
     defines.events.on_robot_mined_entity,
     defines.events.on_entity_died,
     defines.events.script_raised_destroy
-}, on_mined)
+}, function(e)
+    local entity = e.entity
+    if not (entity and entity.valid) then return end
 
-script.on_event(defines.events.on_gui_opened, function(event)
-    local entity = event.entity
-    if entity and entity.valid then
-        local pair = storage.paired_wagons[entity.unit_number]
-        if pair and pair.slave and pair.slave.valid then
-            local player = game.get_player(event.player_index)
-            if player then player.opened = pair.slave end
+    local master_num = get_lookup()[entity.unit_number] or entity.unit_number
+    local pair = storage.paired_wagons and storage.paired_wagons[master_num]
+    if pair then cleanup_pair(master_num, pair, e.player_index) end
+end)
+
+--------------------------------------------------------------------
+-- GUI Handlers
+--------------------------------------------------------------------
+script.on_event(defines.events.on_gui_opened, function(e)
+    local player = game.get_player(e.player_index)
+    local entity = e.entity
+    if not (player and entity and entity.valid) then return end
+
+    local master_num = get_lookup()[entity.unit_number] or entity.unit_number
+    local pair = storage.paired_wagons and storage.paired_wagons[master_num]
+    local is_fluid = entity.type == "fluid-wagon" or (pair and pair.master and pair.master.type == "fluid-wagon")
+
+    if is_fluid then
+        if player.gui.screen.custom_fluid_wagon_gui then player.gui.screen.custom_fluid_wagon_gui.destroy() end
+        local frame = player.gui.screen.add{ type = "frame", name = "custom_fluid_wagon_gui", caption = "Fluid Wagon Management", direction = "vertical" }
+        frame.auto_center = true
+        frame.tags = { unit_number = master_num }
+        local content = frame.add{ type = "flow", direction = "vertical" }
+        content.style.padding = 8
+        content.add{ type = "button", name = "flush_fluid_wagon_btn", caption = "Flush Fluids (Void)" }
+        player.opened = frame
+    elseif pair and pair.slave and pair.slave.valid then
+        player.opened = pair.slave
+    end
+end)
+
+script.on_event(defines.events.on_gui_click, function(e)
+    if e.element.name ~= "flush_fluid_wagon_btn" then return end
+    local player = game.get_player(e.player_index)
+    local frame = e.element.parent
+    while frame and frame.type ~= "frame" do frame = frame.parent end
+
+    if frame and frame.tags and frame.tags.unit_number then
+        local pair = storage.paired_wagons and storage.paired_wagons[frame.tags.unit_number]
+        if pair then
+            if pair.master and pair.master.valid then pair.master.clear_fluid_inside() end
+            if pair.slave and pair.slave.valid then pair.slave.clear_fluid_inside() end
+            player.print("Fluid wagon successfully flushed.")
         end
     end
 end)
 
--- -------------------------------------------------------------------
--- Movement Sync & Production Loop
--- -------------------------------------------------------------------
+script.on_event(defines.events.on_gui_closed, function(e)
+    local player = game.get_player(e.player_index)
+    if e.element and e.element.name == "custom_fluid_wagon_gui" then e.element.destroy()
+    elseif player and player.gui.screen.custom_fluid_wagon_gui then player.gui.screen.custom_fluid_wagon_gui.destroy() end
+end)
+
+--------------------------------------------------------------------
+-- Tick Loops
+--------------------------------------------------------------------
 script.on_event(defines.events.on_tick, function()
     if not storage.paired_wagons then return end
 
     for unit_number, pair in pairs(storage.paired_wagons) do
         local master = pair.master
-        local slave = pair.slave
-        local pole = pair.pole
-        local combinator = pair.combinator
-
         if not (master and master.valid) then
-            if slave and slave.valid then slave.destroy() end
-            if pole and pole.valid then pole.destroy() end
-            if combinator and combinator.valid then combinator.destroy() end
-            storage.paired_wagons[unit_number] = nil
-        else
-            if master.train then
-                if master.train.speed ~= 0 then
-                    if slave and slave.valid then slave.teleport(master.position) end
-                    if pole and pole.valid then pole.teleport(master.position) end
-                    if combinator and combinator.valid then combinator.teleport(master.position) end
-                end
-
-                if slave and slave.valid then
-                    local p_type = pair.type
-                    if p_type == "assembler-wagon" or p_type == "furnace-wagon" or p_type == "burner-wagon" or 
-                       p_type == "refinery-wagon" or p_type == "chemical-wagon" then
-                        
-                        pcall(function()
-                            if slave.effect_receiver then
-                                local speed_kmh = math.abs(master.train.speed) * 216
-                                local speed_mult = speed_kmh / 100
-                                slave.effect_receiver.base_effect = {speed = speed_mult - 1}
-                            end
-                        end)
-                    end
+            cleanup_pair(unit_number, pair)
+        elseif master.train and master.train.speed ~= 0 then
+            local pos = master.position
+            if pair.slave and pair.slave.valid then
+                pair.slave.teleport(pos)
+                if master.orientation then
+                    pair.slave.direction = math.floor((master.orientation + 0.125) * 4) % 4 * 2
                 end
             end
+            if pair.pole and pair.pole.valid then pair.pole.teleport(pos) end
+            if pair.combinator and pair.combinator.valid then pair.combinator.teleport(pos) end
         end
     end
 end)
@@ -583,41 +518,33 @@ script.on_nth_tick(15, function()
         if master and master.valid and master.train and master.train.valid then
             local train = master.train
             local t_id = train.id
+
             if not train_groups[t_id] then
-                train_groups[t_id] = {
-                    train = train,
-                    burners = {},
-                    tenders = {},
-                    cargo_wagons = {},
-                    fluid_wagons = {},
-                    production_pairs = {}
-                }
+                local group = { train = train, burners = {}, tenders = {}, cargo_wagons = {}, fluid_wagons = {}, production_pairs = {} }
+                train_groups[t_id] = group
+
                 for _, carriage in ipairs(train.carriages) do
                     if carriage.valid then
-                        if carriage.type == "cargo-wagon" and not SLAVE_MAP[carriage.name] then
-                            table.insert(train_groups[t_id].cargo_wagons, carriage)
+                        if carriage.type == "cargo-wagon" then
+                            if not SLAVE_MAP[carriage.name] then table.insert(group.cargo_wagons, carriage) end
                         elseif carriage.type == "fluid-wagon" then
-                            table.insert(train_groups[t_id].fluid_wagons, carriage)
+                            table.insert(group.fluid_wagons, carriage)
                         end
 
                         if carriage.type == "locomotive" then
-                            local l_inv = carriage.get_fuel_inventory()
-                            if l_inv and l_inv.valid then
-                                table.insert(train_groups[t_id].burners, l_inv)
-                            end
+                            local inv = carriage.get_fuel_inventory()
+                            if inv and inv.valid then table.insert(group.burners, inv) end
                         elseif carriage.name == "tender-wagon" then
-                            table.insert(train_groups[t_id].tenders, carriage)
+                            table.insert(group.tenders, carriage)
                         end
 
                         local c_pair = storage.paired_wagons[carriage.unit_number]
                         if c_pair and c_pair.slave and c_pair.slave.valid then
                             local s_fuel = c_pair.slave.get_fuel_inventory() or (c_pair.slave.burner and c_pair.slave.burner.inventory)
-                            if s_fuel and s_fuel.valid then
-                                table.insert(train_groups[t_id].burners, s_fuel)
-                            end
+                            if s_fuel and s_fuel.valid then table.insert(group.burners, s_fuel) end
 
-                            if c_pair.type ~= "tender-wagon" then
-                                table.insert(train_groups[t_id].production_pairs, c_pair)
+                            if not ({["tender-wagon"]=1, ["radar-wagon"]=1, ["defense-wagon"]=1, ["power-plant-wagon"]=1})[c_pair.type] then
+                                table.insert(group.production_pairs, c_pair)
                             end
                         end
                     end
@@ -627,26 +554,26 @@ script.on_nth_tick(15, function()
     end
 
     for _, group in pairs(train_groups) do
-        connect_train_power(group.train)
-
+        -- Refueling Tenders
         for _, tender in ipairs(group.tenders) do
-            local master_inv = tender.get_inventory(defines.inventory.cargo_wagon)
             local pair = storage.paired_wagons[tender.unit_number]
-            local slave_inv = pair and pair.slave and pair.slave.valid and pair.slave.get_inventory(defines.inventory.chest)
-
-            local sources = {}
-            if master_inv and master_inv.valid and not master_inv.is_empty() then table.insert(sources, master_inv) end
-            if slave_inv and slave_inv.valid and not slave_inv.is_empty() then table.insert(sources, slave_inv) end
+            local sources = {
+                safe_get_inv(tender, defines.inventory.cargo_wagon),
+                pair and pair.slave and safe_get_inv(pair.slave, defines.inventory.chest)
+            }
 
             for _, t_inv in ipairs(sources) do
-                for _, b_inv in ipairs(group.burners) do
-                    if b_inv and b_inv.valid then
-                        for item_name, _ in pairs(FUEL_VALUES) do
-                            if t_inv.get_item_count(item_name) > 0 and b_inv.can_insert({name = item_name, count = 1}) then
-                                local inserted = b_inv.insert({name = item_name, count = t_inv.get_item_count(item_name)})
-                                if inserted > 0 then
-                                    t_inv.remove({name = item_name, count = inserted})
-                                    break
+                if t_inv and t_inv.valid and not t_inv.is_empty() then
+                    for _, b_inv in ipairs(group.burners) do
+                        if b_inv and b_inv.valid then
+                            for item_name in pairs(FUEL_VALUES) do
+                                local cnt = t_inv.get_item_count(item_name)
+                                if cnt > 0 and b_inv.can_insert({name = item_name, count = 1}) then
+                                    local inserted = b_inv.insert({name = item_name, count = cnt})
+                                    if inserted > 0 then
+                                        t_inv.remove({name = item_name, count = inserted})
+                                        break
+                                    end
                                 end
                             end
                         end
@@ -655,17 +582,21 @@ script.on_nth_tick(15, function()
             end
         end
 
+        -- Processing & Output
         for _, pair in ipairs(group.production_pairs) do
-            local slave = pair.slave
-            local p_type = pair.type
-
+            local slave, p_type = pair.slave, pair.type
             if slave and slave.valid then
-                if p_type == "refinery-wagon" or p_type == "chemical-wagon" or p_type == "assembler-wagon" then
+                if slave.type == "mining-drill" then
+                    slave.drop_target = pair.master
+                    transfer_mining_outputs(pair.master, group.cargo_wagons)
+                end
+
+                if p_type == "refinery-wagon" or p_type == "chemical-wagon" or p_type == "assembler-wagon" or p_type == "pumpjack-wagon" then
                     sync_fluids(slave, group.fluid_wagons)
                 end
 
-                pull_recipe_inputs_from_cargo_wagons(slave, group.cargo_wagons)
-                push_outputs_to_cargo_wagons(slave, group.cargo_wagons)
+                pull_recipe_inputs(pair, group.cargo_wagons)
+                transfer_outputs(slave, group.cargo_wagons)
             end
         end
     end
