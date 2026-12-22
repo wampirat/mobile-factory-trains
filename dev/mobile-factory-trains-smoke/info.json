@@ -1,0 +1,9 @@
+{
+  "name": "mobile-factory-trains-smoke",
+  "version": "0.0.1",
+  "title": "Mobile Factory Trains smoke test",
+  "author": "wampir",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1.28", "mobile-factory-trains"],
+  "description": "Development only. Builds a test train and logs SMOKE PASS / SMOKE FAIL lines. Not part of the released mod."
+}
