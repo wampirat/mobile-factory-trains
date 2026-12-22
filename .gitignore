@@ -1,1 +1,3 @@
 *.zip
+.factorio-test/
+.factorio-dev/
