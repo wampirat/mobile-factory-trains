@@ -11,6 +11,7 @@ The scripts start their own game with their own mods, saves and settings in `.fa
 |---|---|
 | Lua or prototypes | `dev/test.ps1` (`-Variant base` and `-Test cases` run less) |
 | Graphics, positions, layers, effects | `dev/shoot.ps1` and `dev/shoot.ps1 -Elevated` |
+| Moving parts, ramps | the ride scene: a working wagon drives up ramps, command in `dev/README.md` |
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File dev/test.ps1
@@ -25,7 +26,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File dev/shoot.ps1 -Wagon lab-wag
 
 ## What the standard runs do not show
 
-The tests do not cover the GUI or looks. In the screenshots machines have power but no recipe or fuel, and trains stand still. For a working machine, night, or a moving train, copy `dev/mobile-factory-trains-shots` to your scratchpad, change it and pass it with `-Scene`, with `-Ticks` when it needs longer than 200. A scene must:
+The tests do not cover the GUI or looks. In the standard screenshots machines have power but no recipe or fuel, trains stand still, and the Quality mod is off. For anything else, such as night, a working machine on level track or an open window (`player.opened` and `show_gui = true` in `take_screenshot`), copy `dev/mobile-factory-trains-shots` to your scratchpad, change it and pass it with `-Scene`, with `-Ticks` when it needs longer than 200. A scene must:
 
 - have the folder name equal to its mod name, and log `SHOT DONE` some ticks after its last screenshot;
 - log `SHOT FAIL <why>` for whatever went wrong, for example when `create_entity` returns nil;
@@ -38,4 +39,5 @@ Useful for looks: `draw_data.slope` is not 0 on a ramp and `draw_data.height` is
 
 - The user may be playing. Never close a Factorio you did not start, and never use `%APPDATA%\Factorio`.
 - Other threads may be rendering on this PC. Look at free memory first, and run one game with graphics at a time.
+- Each screenshot run leaves about 2 GB, mostly `atlas-cache.dat`. When the work is done delete its folder in `.factorio-test`, but first the links in its `mods` folder: they lead to the real sources.
 - When something fails, report the lines from the log. Do not change a check only to make it pass.
