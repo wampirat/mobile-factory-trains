@@ -44,7 +44,10 @@ $list = @('base', 'mobile-factory-trains', 'mobile-factory-trains-graphics', 'mo
 $list += @('elevated-rails', 'quality', 'recycler', 'space-age' | ForEach-Object { @{name = $_; enabled = $false } })
 [IO.File]::WriteAllText("$d\mods\mod-list.json", (@{mods = $list } | ConvertTo-Json -Depth 4))
 [IO.File]::WriteAllText("$d\config.ini", "[path]`nread-data=$data`nwrite-data=$($d -replace '\\', '/')`n[other]`ncache-prototype-data=true`n")
-[IO.File]::WriteAllText("$d\server.json", '{"name": "upgrade test", "visibility": {"public": false, "lan": false}, "require_user_verification": false, "autosave_interval": 0, "auto_pause": false}')
+$server = Get-Content "$data/server-settings.example.json" -Raw | ConvertFrom-Json # the game wants every field
+$server.visibility.public = $false; $server.visibility.lan = $false; $server.require_user_verification = $false
+$server.autosave_interval = 0; $server.auto_pause = $false
+[IO.File]::WriteAllText("$d\server.json", ($server | ConvertTo-Json -Depth 4))
 
 Use-Mod $old
 $p = Start-Factorio "--create `"$d\old.zip`"" 'create.log'
