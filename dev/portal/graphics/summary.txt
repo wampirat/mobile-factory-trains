@@ -1,1 +1,1 @@
-Graphics for Mobile Factory Train Suite: animated wagons on level track, ramps and elevated rails. Adds nothing on its own and is needed by the main mod.
+Graphics for Mobile Factory Trains: animated wagons on level track, ramps and elevated rails. Adds nothing on its own and is needed by the main mod.

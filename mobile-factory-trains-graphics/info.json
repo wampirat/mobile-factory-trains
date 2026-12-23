@@ -1,9 +1,9 @@
 {
   "name": "mobile-factory-trains-graphics",
   "version": "1.4.0",
-  "title": "Mobile Factory Train Suite: Graphics",
+  "title": "Mobile Factory Trains: Graphics",
   "author": "wampir",
   "factorio_version": "2.1",
   "dependencies": ["base >= 2.1.28"],
-  "description": "Graphics of the wagons of Mobile Factory Train Suite. Adds nothing to the game on its own."
+  "description": "Graphics of the wagons of Mobile Factory Trains. Adds nothing to the game on its own."
 }
