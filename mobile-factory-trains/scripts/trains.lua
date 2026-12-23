@@ -3,10 +3,12 @@
 --   units     its cargo and fluid wagons, in order
 --   cargo     ordinary cargo wagons, which feed the machines and take their products
 --   tanks     all fluid wagons
+--   beacons   units of the beacon wagons
 --   burners   locomotives and machines that burn fuel
 --   moving    whether it moved in the last tick
 --   travelled how far since the poles were moved
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
+local beacon = require("scripts.beacon")
 local drill = require("scripts.drill")
 local fluids = require("scripts.fluids")
 local fuel = require("scripts.fuel")
@@ -32,6 +34,7 @@ local function place_machine(unit, position)
     if math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 then unit.moved = true end
     if not wagon_types[unit.name].places_machine then machine.teleport(position) end
     if unit.box then unit.box.teleport(position) end
+    beacon.move(unit)
     local direction = hidden.direction_of(wagon)
     if machine.direction ~= direction then machine.direction = direction end
 end
@@ -48,7 +51,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, moving = false, travelled = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, moving = false, travelled = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -60,6 +63,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
                 reactor.set_neighbours(unit, count)
             end
             table.insert(record.units, unit)
+            if unit.machine and wagon_types[unit.name].beacon then table.insert(record.beacons, unit) end
             if unit.machine and unit.machine.burner then table.insert(record.burners, unit.machine) end
             if carriage.type == "fluid-wagon" then table.insert(record.tanks, carriage)
             elseif not unit.machine then table.insert(record.cargo, carriage) end
@@ -68,6 +72,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         end
     end
     wires.connect_train(record.units)
+    beacon.connect(record)
     storage.trains[train.id] = record
 
     for _, unit in ipairs(record.units) do
@@ -117,6 +122,7 @@ local function work(record)
         end
         signals.update(unit)
     end
+    beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
 end
 

@@ -9,6 +9,8 @@ local technologies = {
   {name = "mobile-burner-smelting-wagons", wagons = {"burner-wagon"}, after = {"railway", "advanced-material-processing"}, count = 100, packs = RED_GREEN},
   {name = "mobile-power-wagons", wagons = {"power-plant-wagon"}, after = {"railway", "electric-energy-distribution-1"}, count = 100, packs = RED_GREEN},
   {name = "mobile-nuclear-wagons", wagons = {"reactor-wagon"}, after = {"mobile-power-wagons", "nuclear-power"}, count = 400, packs = BLUE},
+  {name = "mobile-centrifuge-wagons", wagons = {"centrifuge-wagon"}, after = {"railway", "uranium-processing"}, count = 200, packs = BLUE},
+  {name = "mobile-beacon-wagons", wagons = {"beacon-wagon"}, after = {"railway", "effect-transmission"}, count = 200, packs = PURPLE},
   {name = "mobile-accumulator-wagons", wagons = {"accumulator-wagon"}, after = {"mobile-power-wagons", "electric-energy-accumulators"}, count = 150, packs = RED_GREEN},
   {name = "mobile-robotics-wagons", wagons = {"roboport-wagon"}, after = {"railway", "construction-robotics"}, count = 200, packs = BLUE},
   {name = "mobile-radar-wagons", wagons = {"radar-wagon"}, after = {"railway"}, count = 100, packs = RED_GREEN},
