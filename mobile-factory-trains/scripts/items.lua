@@ -1,0 +1,87 @@
+-- Items between cargo wagons and hidden machines.
+local items = {}
+
+local CARGO = defines.inventory.cargo_wagon
+local CRAFTS = 4            -- a machine gets the ingredients of this many crafts
+local SCIENCE_PACKS = 20    -- and a lab this many packs of each kind, so that the labs of a train share them
+
+-- What a machine wants: an inventory for it, and a list of {name, quality, count}. Without a quality any will do.
+
+function items.for_recipe(machine)
+    local recipe, quality = machine.get_recipe()
+    if not recipe then return end
+    local input, wanted = machine.get_inventory(defines.inventory.crafter_input), {}
+    for _, ingredient in pairs(recipe.ingredients) do
+        if ingredient.type == "item" then
+            local count = ingredient.amount * CRAFTS - input.get_item_count({name = ingredient.name, quality = quality})
+            if count > 0 then wanted[#wanted + 1] = {name = ingredient.name, quality = quality.name, count = count} end
+        end
+    end
+    return input, wanted
+end
+
+function items.for_research(lab)
+    local input, wanted, present = lab.get_inventory(defines.inventory.lab_input), {}, {}
+    for _, item in pairs(input.get_contents()) do present[item.name] = (present[item.name] or 0) + item.count end
+    for _, name in pairs(lab.prototype.lab_inputs) do
+        local count = SCIENCE_PACKS - (present[name] or 0)
+        if count > 0 then wanted[#wanted + 1] = {name = name, count = count} end
+    end
+    return input, wanted
+end
+
+-- The inventory of a wagon with a list of its contents, so that several machines can look through it quickly
+function items.stock_of(wagon)
+    local inventory = wagon.get_inventory(CARGO)
+    return {inventory = inventory, contents = inventory.get_contents()}
+end
+
+-- Moves up to count items and returns how many it moved
+local function move(from, to, name, quality, count)
+    local moved = 0
+    while moved < count do
+        local stack = from.find_item_stack({name = name, quality = quality})
+        if not stack then break end
+        local wanted = math.min(count - moved, stack.count)
+        local inserted = to.insert({
+            name = name, quality = quality, count = wanted, health = stack.health, spoil_percent = stack.spoil_percent,
+            durability = stack.is_tool and stack.durability or nil, ammo = stack.is_ammo and stack.ammo or nil
+        })
+        if inserted == 0 then break end
+        stack.count = stack.count - inserted
+        moved = moved + inserted
+        if inserted < wanted then break end
+    end
+    return moved
+end
+items.move = move
+
+-- Brings a machine what it wants. stocks = where from, the first ones first
+function items.supply(input, wanted, stocks)
+    for _, want in ipairs(wanted) do
+        local missing = want.count
+        for _, stock in ipairs(stocks) do
+            for _, item in ipairs(stock.contents) do
+                if missing > 0 and item.name == want.name and (not want.quality or item.quality == want.quality) then
+                    missing = missing - move(stock.inventory, input, item.name, item.quality, missing)
+                end
+            end
+            if missing <= 0 then break end
+        end
+    end
+end
+
+-- Moves everything that fits from an inventory to the first cargo wagons with space
+function items.unload(source, stocks)
+    if not source or source.is_empty() then return end
+    for i = 1, #source do
+        local stack = source[i]
+        for _, stock in ipairs(stocks) do
+            if not stack.valid_for_read then break end
+            local inserted = stock.inventory.insert(stack)
+            if inserted > 0 then stack.count = stack.count - inserted end -- 0 empties the stack
+        end
+    end
+end
+
+return items

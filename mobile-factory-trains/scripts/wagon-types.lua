@@ -1,0 +1,31 @@
+-- What the script does for each wagon of this mod. Wagons that are not listed here belong to the game or to other mods.
+--   inputs    function of items.lua that says which items the machine wants. They come from the wagon's own cargo, then from cargo wagons
+--   products  true: finished items go to cargo wagons
+--   fluids    true: fluids are exchanged with fluid wagons
+--   drill     true: the machine looks for resources under the wagon, see drill.lua
+--   fuel      true: its cargo fuels the whole train
+--   effect    module that draws the moving parts, all functions but update are optional:
+--               update(unit, train)  when the wagon is new, then every 15 ticks
+--               move(unit, moving)   every tick while the train moves, and once when it has stopped
+--               pulse(unit)          every PULSE_TICKS ticks
+--             It keeps its state in unit.fx, which is emptied when the mod is updated.
+--   places_machine  true: the effect puts the hidden machine where it has to be
+local items = require("scripts.items")
+
+local smelting = require("scripts.effects.smelting")
+local fluid_machine = require("scripts.effects.fluid-machine")
+
+return {
+    ["tender-wagon"] = {fuel = true},
+    ["burner-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
+    ["furnace-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
+    ["assembler-wagon"] = {inputs = items.for_recipe, products = true, fluids = true},
+    ["power-plant-wagon"] = {effect = require("scripts.effects.power-plant")},
+    ["defense-wagon"] = {effect = require("scripts.effects.turret"), places_machine = true},
+    ["lab-wagon"] = {inputs = items.for_research, effect = require("scripts.effects.lab")},
+    ["refinery-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
+    ["chemical-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
+    ["radar-wagon"] = {effect = require("scripts.effects.radar"), places_machine = true},
+    ["mining-wagon"] = {drill = true, effect = require("scripts.effects.mining")},
+    ["pumpjack-wagon"] = {drill = true, fluids = true, effect = require("scripts.effects.pumpjack")}
+}
