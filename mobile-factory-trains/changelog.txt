@@ -1,4 +1,24 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.4.0
+Date: 2026-12-23
+  Graphics:
+    - The wagons stay animated on ramps: machines, fluids, glow, lights, smoke, and the ore and fuel in the bins
+  Changes:
+    - The mining and pumpjack wagons work only while they stand on level track on the ground, not while moving, on ramps or on elevated rails
+---------------------------------------------------------------------------------------------------
+Version: 1.3.0
+Date: 2026-12-23
+  Features:
+    - Added the centrifuge wagon. It processes uranium with the cargo of the train
+    - Added the beacon wagon. The modules in it affect every machine of the train that beacons can affect, however long the train is
+---------------------------------------------------------------------------------------------------
+Version: 1.2.0
+Date: 2026-12-23
+  Features:
+    - Added the roboport wagon. Its robots build, repair and deconstruct around a standing train with the materials of the train, and stay out of logistic networks
+    - Logistic robots in the roboport wagon bring what requester and buffer chests ask for and empty active provider chests, also when another logistic network covers the chests
+    - Added the accumulator wagon, which stores 100 MJ for the whole train. Next to an electric pole it exchanges power with the grid
+---------------------------------------------------------------------------------------------------
 Version: 1.1.0
 Date: 2026-12-23
   Features:
@@ -8,9 +28,6 @@ Date: 2026-12-23
     - Added assembler wagons with assembling machines 1 and 2. The assembler wagon of older versions is now assembler wagon 3
   Graphics:
     - New graphics of the assembler wagon: gears, pistons and robot arms move as fast as it works, and a panel shows the progress of the product
-    - All wagons stay animated on ramps: machines, fluids, glow, lights, smoke, and the ore and fuel in the bins
-  Changes:
-    - The mining and pumpjack wagons work only while they stand on level track on the ground, not while moving, on ramps or on elevated rails
   Bugfixes:
     - Fixed that the hidden machine and the moving parts, ore, light and smoke of a wagon were beside it after its train had gone through a curve
 ---------------------------------------------------------------------------------------------------
