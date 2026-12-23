@@ -147,7 +147,7 @@ return {
   {
     -- As much as the accumulators in its recipe
     name = "accumulator-wagon", base = "cargo-wagon", color = {0.3, 0.4, 0.8}, craft_time = 10,
-    slots = 10,
+    slots = 0,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
       {type = "item", name = "accumulator", amount = 20},

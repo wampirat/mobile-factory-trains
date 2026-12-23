@@ -58,7 +58,7 @@ static float beam(V p, V a, V b, float w, float h, float r = 1) {
   return box({dot(q, d), dot(q, s), dot(q, t)}, {0, 0, 0}, {L / 2, w, h}, r);
 }
 
-enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, BLADE, GAUGE, BATTERY, CAP, BLUE, MOVING = 32 };  // MOVING is added to the material of animated parts
+enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, BLADE, GAUGE, BATTERY, CAP, BLUE, PLATE, MOVING = 32 };  // MOVING is added to the material of animated parts
 struct H { float d; int m; void add(float e, int k) { if (e < d) { d = e; m = k; } } };
 
 // The vanilla wagon body, used only to hide what is behind it and to catch shadows
@@ -192,6 +192,7 @@ static RGBA shade(const View& w, float sx, float sy) {
       spec = .7f; gloss = 26; metal = .5f; bare = {.36f, .35f, .34f}; break;
     }
     case CAP: alb = mix({.36f, .27f, .20f}, {.15f, .105f, .08f}, sstep(.35f, .65f, grime)); spec = .45f; metal = .4f; bare = {.46f, .40f, .35f}; break;
+    case PLATE: alb = mix({.47f, .51f, .55f}, {.30f, .33f, .36f}, grime); spec = .7f; gloss = 30; metal = .4f; bare = {.62f, .65f, .68f}; break;  // iron plate of the game
     case BLUE: alb = mix({.045f, .085f, .23f}, {.03f, .045f, .11f}, grime); spec = .5f; bare = {.34f, .34f, .36f}; break;
     case BLADE: alb = mix({.045f, .055f, .055f}, {.10f, .115f, .11f}, fine); spec = .7f; gloss = 30; metal = .5f; bare = {.42f, .42f, .38f}; break;
     case CREAM: alb = mix({.60f, .53f, .38f}, {.38f, .32f, .21f}, grime); spec = .3f; bare = {.22f, .19f, .15f}; break;

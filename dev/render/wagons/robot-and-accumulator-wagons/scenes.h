@@ -171,7 +171,7 @@ static void panel(H& h, V s) {
   V p = onPanel(s);
   if (!nearBox(h, p, {0, 0, 4}, {44, 26, 12})) return;
   h.add(box(p, {0, 0, 2}, {40, 21, 7}, 2), METAL);
-  h.add(max(box(p, {0, 0, 8}, {40, 21, 3}, 1.5f), -box(p, {0, 7, 10}, {34.5f, 9.5f, 4}, .5f)), YELLOW);
+  h.add(max(box(p, {0, 0, 8}, {40, 21, 3}, 1.5f), -box(p, {0, 7, 10}, {34.5f, 9.5f, 4}, .5f)), PLATE);
   h.add(box(p, {0, 7, 7}, {34.5f, 9.5f, 1.5f}, .5f), BLACK);
   h.add(box(p, {(lampOf({p.x, 1, 0}) - 4.5f) * LAMP_STEP, 7, 9}, {2.5f, 7.5f, 1.4f}, .6f), GAUGE);
   h.add(cylz(p, {-29, -11.5f, 11}, 6, 1.6f, .6f), STEEL);
