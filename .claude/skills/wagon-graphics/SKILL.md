@@ -1,0 +1,46 @@
+---
+name: wagon-graphics
+description: Make or change the graphics of a wagon in Mobile Factory Trains - model, render of all directions, shadows and ramps, packing, and effects drawn at runtime such as turning parts, smoke, glow, fluid or ore. Use for a new wagon (nuclear reactor, assembler tiers, roboport, accumulator, turrets), for changing how a wagon looks, or when parts sit beside the wagon, vanish on ramps or are hidden on elevated rails ("grafika wagonu", "nowy wagon", "animacja", "render").
+---
+
+# Wagon graphics
+
+Only the machine is rendered. The game draws it over the vanilla cargo or fluid wagon, so never copy the game's art into the mod.
+
+## Order of work
+
+1. **Model.** Add a function to `dev/render/scenes.h` and its name to `SCENES` in `render.cpp`. Look at the standalone building in the game first: the user wants the wagon to be recognisable as it and to look like the game, not like AI art. Front must equal back: the sheets cover half a turn.
+2. **Draft.** Render into a copy of the mod, not into the mod the user or another thread is using:
+
+   ```sh
+   sh dev/render/render.sh <wagon> <work dir> draft <mod copy> [motion]
+   ```
+3. **See it in the game** with the `test-in-game` skill (`-Mod <mod copy> -Wagon <wagon>`, also `-Elevated`). `preview.py` is only a quick look.
+4. **Show the user a picture from the game and wait for their OK.** Looks usually take a few rounds, and drafts are cheap.
+5. **Final** render with a new work dir, then step 3 again. Check first that no other render is running.
+
+Commit the changed `scenes.h` and `render.cpp` together with the sheets, or the wagon cannot be rendered again.
+
+## Settled values, do not fit them again
+
+- 64 units are one tile. u is along the wagon, v across, z up. The roof is at z = 109.
+- The camera (`View`) is shared. `dy` is 0 on a cargo wagon; the fluid wagon has its own curve, so set `fluid` in `main` for a wagon on tanks.
+- Shadow light is `{-1, 0, 2}`, which matches the vanilla wagon's shadow.
+- The ramp pictures need the elevated-rails mod loaded first: `(?) elevated-rails` in info.json.
+
+## Connecting it in the mod
+
+- `wagon-graphics.lua`: add the wagon and the vanilla wagon under it to `wagons`. `graphics.apply` adds body, shadow, ramps and `motion`, and removes the doors, which would be drawn over the machine.
+- Effects get a module of their own. Copy the pattern of `smelting-fx.lua` (glow, tint, parts that switch on and off) or `power-plant-fx.lua` (smoke, sparks, running only under load), and call it from control.lua like those.
+
+## Parts drawn at runtime
+
+Drawn with `rendering.draw_animation`, with the wagon as target and orientation target, and `use_target_orientation = true`.
+
+- **Two angles.** `oriented_offset` is turned by the map orientation `o`, but the picture is chosen for the view angle `t`, where `tan t = tan o * sqrt(0.5)`. Treating them as equal puts parts beside the wagon on curves and diagonals. A draft in only 8 directions can hide it, so also look at `half-diagonal-rail` tracks.
+- **Drawn position.** The game draws a wagon away from its `position`. Use `draw_data.position` for smoke and hidden entities; LuaRendering parts carry the shift in their frames (`drawn_shift` in `pack.py`).
+- **Layers.** `higher-object-under` on the ground, `elevated-higher-object` on elevated rails. The game lifts the parts by itself, so add no height.
+- **Ramps.** The game switches to the sloped pictures at `|slope| > 0.0076`, not at 0, and scripts run before trains move. `ramp.lua` handles this: pass the parts to `ramp.set_parts` and call `ramp.follow` every tick while the wagon moves. Pass only parts that are switched on, because it makes all of them visible after a ramp. For now parts are hidden on ramps and the sloped picture shows them at rest.
+- **Turrets and other hidden entities that draw themselves** keep one render layer for life, so elevated rails need a second prototype. See `defense-wagon.lua`, and `turret_position` in control.lua, which also follows the tilt of a ramp.
+- **Colours.** Render fluid or ore in light grey and tint it at runtime, so one sheet serves every recipe. Ore colours are in `ore-color.lua`. Scripts read black for recipe tints that the recipe leaves out, while the game draws white.
+- **When it runs.** A generator reports `working` also without load, so compare its fuel instead. Change `animation_speed` only when the state changes, and hide what an idle machine would not show.
