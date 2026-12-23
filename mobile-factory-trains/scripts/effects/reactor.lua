@@ -8,7 +8,6 @@ local points = require("__mobile-factory-trains-graphics__.graphics.entity.react
 local FAN_SPEED = 1.5         -- frames per tick at full speed: 8 frames are one blade of 12
 local SPIN_UP, SPIN_DOWN = 0.1, 0.04 -- change of the speed per pulse, 1 = full speed
 local LEVELS = 10             -- lamps of the gauge. 5 green, 3 yellow, and 2 red near the temperature at which it can explode
-local FULL_BURN = 1e6         -- joules of fuel that a reactor burns per pulse at full power, whatever its bonus
 local LIGHT = {0.25, 1, 0.2}
 
 function reactor.update(unit)
@@ -28,6 +27,8 @@ function reactor.update(unit)
         sprite = "utility/light_medium", color = LIGHT, intensity = 0, scale = 1.2, target = wagon, surface = wagon.surface, visible = false
     })
     fx.power, fx.lamps, fx.red = 0, 0, 0
+    -- Joules of fuel that it burns per pulse at full power, whatever its bonus. More at a higher quality
+    fx.full_burn = prototypes.entity["reactor-wagon-slave"].get_max_power_output(wagon.quality) * reactor.PULSE_TICKS
     parts.set(unit, fx.fans)
 end
 
@@ -89,7 +90,7 @@ function reactor.pulse(unit)
     local fuel = machine.burner.remaining_burning_fuel
     local running = machine.status == defines.entity_status.working and fx.fuel ~= nil and fuel ~= fx.fuel
     if not running then fx.load = 0
-    elseif fuel < fx.fuel then fx.load = math.min(1, (fx.fuel - fuel) / FULL_BURN) end -- else a new fuel cell: the load is as before
+    elseif fuel < fx.fuel then fx.load = math.min(1, (fx.fuel - fuel) / fx.full_burn) end -- else a new fuel cell: the load is as before
     fx.fuel = fuel
     local power = running and math.min(1, fx.power + SPIN_UP) or math.max(0, fx.power - SPIN_DOWN)
     if power ~= fx.power then set_power(unit, power) end

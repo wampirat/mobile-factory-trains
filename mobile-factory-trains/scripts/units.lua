@@ -6,6 +6,7 @@
 --   combinator     sends the contents of the wagon as signals
 --   box            of a mining wagon on elevated rails, see drill.lua
 --   relays         of a machine in a train with beacon wagons, see beacon.lua
+--   spared         true: its wagon is being replaced, so its machine is not emptied
 --   temperature    of a reactor, see reactor.lua
 --   fx             state of the effect module
 -- Only trains with a wagon of this mod have units.
@@ -18,6 +19,71 @@ local wagon_types = require("scripts.wagon-types")
 local units = {}
 
 local PARTS = {"machine", "pole", "combinator", "box"}
+local REPLACED = 3 -- tiles between a wagon and the one that takes its place, at most
+
+local function each_stack(unit, action)
+    for _, entity in pairs({unit.machine, unit.box}) do
+        if entity.valid then
+            for index = 1, entity.get_max_inventory_index() do
+                local inventory = entity.get_inventory(index)
+                if inventory and not inventory.is_empty() then
+                    for i = 1, #inventory do
+                        if inventory[i].valid_for_read then action(inventory[i]) end
+                    end
+                    inventory.clear()
+                end
+            end
+        end
+    end
+end
+
+-- Gives a new machine the settings and contents of the old one. What does not fit stays in the old one
+local function carry_over(old, new)
+    if old.type ~= new.type then return end
+    new.copy_settings(old)
+    if old.type == "assembling-machine" then
+        -- The ingredients of what it is making come back
+        local recipe, quality = old.get_recipe()
+        for _, ingredient in pairs(recipe and old.is_crafting() and recipe.ingredients or {}) do
+            if ingredient.type == "item" then
+                new.get_inventory(defines.inventory.crafter_input).insert{name = ingredient.name, count = ingredient.amount, quality = quality}
+            end
+        end
+        if new.get_recipe() == recipe then new.bonus_progress = old.bonus_progress end
+        new.products_finished = old.products_finished
+    end
+    for index = 1, old.get_max_inventory_index() do
+        local from, to = old.get_inventory(index), new.get_inventory(index)
+        for i = 1, from and to and #from or 0 do
+            local stack = from[i]
+            if stack.valid_for_read then
+                local inserted = to.insert(stack)
+                if inserted > 0 then stack.count = stack.count - inserted end
+            end
+        end
+    end
+    if old.burner and new.burner and old.burner.currently_burning then
+        new.burner.currently_burning = old.burner.currently_burning
+        new.burner.remaining_burning_fuel = old.burner.remaining_burning_fuel
+    end
+    for i = 1, old.fluids_count do
+        local fluid = old.get_fluid(i)
+        if fluid then new.insert_fluid(fluid) end
+    end
+    if old.type == "accumulator" or old.type == "electric-energy-interface" then new.energy = old.energy end
+end
+
+-- When a wagon is upgraded, or another one is built over it, the game puts a new wagon in its place and the old one is already gone.
+-- Its unit is still here then, until on_object_destroyed
+local function find_replaced(wagon)
+    local position = wagon.position
+    for _, unit in pairs(storage.units) do
+        if unit.machine and not unit.wagon.valid and unit.machine.valid and unit.pole.valid and unit.pole.surface == wagon.surface then
+            local x, y = unit.pole.position.x - position.x, unit.pole.position.y - position.y
+            if x * x + y * y < REPLACED * REPLACED then return unit end
+        end
+    end
+end
 
 -- The unit of a wagon, a new one if it has none. adopted = its unit from before an update, whose hidden entities it takes over
 function units.get_or_create(wagon, adopted)
@@ -35,13 +101,21 @@ function units.get_or_create(wagon, adopted)
     unit.combinator = part("combinator", "train-combinator-slave")
     unit.combinator.operable = false
     if wagon_types[wagon.name] then
-        unit.machine = part("machine", wagon.name .. "-slave")
-        unit.machine.direction = hidden.direction_of(wagon)
+        local present = adopted.machine
+        if present and present.valid and present.quality == wagon.quality then
+            unit.machine = present
+            present.direction = hidden.direction_of(wagon)
+        else
+            unit.machine = hidden.create_machine(wagon.name .. "-slave", wagon)
+            if present and present.valid then carry_over(present, unit.machine) end
+        end
         storage.owners[unit.machine.unit_number] = id
         if wagon_types[wagon.name].robots then roboport.equip(wagon) end
     end
     unit.box = adopted.box and adopted.box.valid and adopted.box or nil
+    local replaced = find_replaced(wagon)
     storage.units[id] = unit
+    if replaced then units.replace(replaced, unit) end
     script.register_on_object_destroyed(wagon)
     return unit
 end
@@ -49,6 +123,11 @@ end
 function units.remove(id)
     local unit = storage.units[id]
     if not unit then return end
+    if unit.spared and unit.pole.valid then
+        -- Nothing has taken its place after all
+        local surface, position = unit.pole.surface, unit.pole.position
+        each_stack(unit, function(stack) surface.spill_item_stack{position = position, stack = stack} end)
+    end
     logistics.close(unit, {})
     if unit.machine and unit.machine.valid then storage.owners[unit.machine.unit_number] = nil end
     for _, part in pairs(PARTS) do
@@ -58,26 +137,35 @@ function units.remove(id)
     storage.units[id] = nil
 end
 
+-- Moves the contents of an old unit to the one that takes its place, and removes it
+function units.replace(old, new)
+    local wagon = new.wagon
+    local cargo = wagon.get_inventory(defines.inventory.cargo_wagon)
+    if new.machine then
+        carry_over(old.machine, new.machine)
+        if new.name == old.name then new.temperature = old.temperature end
+    end
+    logistics.close(old, {cargo})
+    each_stack(old, function(stack)
+        local inserted = cargo and cargo.insert(stack) or 0
+        if inserted < stack.count then
+            stack.count = stack.count - inserted
+            wagon.surface.spill_item_stack{position = wagon.position, stack = stack}
+        end
+    end)
+    units.remove(old.id)
+end
+
+-- For a wagon that is about to be replaced: the contents of its machine stay there for the new one
+function units.spare(wagon)
+    local unit = storage.units[wagon.unit_number]
+    if unit then unit.spared = true end
+end
+
 -- Unit that a wagon or a hidden machine belongs to
 function units.of(entity)
     local id = entity.unit_number
     return id and storage.units[storage.owners[id] or id]
-end
-
-local function each_stack(unit, action)
-    for _, entity in pairs({unit.machine, unit.box}) do
-        if entity.valid then
-            for index = 1, entity.get_max_inventory_index() do
-                local inventory = entity.get_inventory(index)
-                if inventory and not inventory.is_empty() then
-                    for i = 1, #inventory do
-                        if inventory[i].valid_for_read then action(inventory[i]) end
-                    end
-                    inventory.clear()
-                end
-            end
-        end
-    end
 end
 
 -- Moves what is in the machine of a wagon to an inventory

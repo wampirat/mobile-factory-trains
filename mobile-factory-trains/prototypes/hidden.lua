@@ -66,6 +66,7 @@ function hidden.copy(type, source, name)
   entity.next_upgrade, entity.fast_replaceable_group = nil, nil
   entity.water_reflection = nil
   entity.integration_patch = nil
+  entity.quality_indicator_scale = 0 -- the wagon has its own
   strip[type](entity)
   for _, fluid_box in pairs(entity.fluid_boxes or {}) do hide_pipes(fluid_box) end
   hide_pipes(entity.output_fluid_box)

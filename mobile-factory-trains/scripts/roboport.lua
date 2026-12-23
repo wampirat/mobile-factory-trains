@@ -28,11 +28,12 @@ local function kept_items()
     return kept
 end
 
+-- The roboport has the quality of its wagon
 function roboport.equip(wagon)
     local grid = wagon.grid
-    if grid.find(EQUIPMENT) then return end
-    grid.clear() -- a wagon from a blueprint has a ghost of it
-    grid.put{name = EQUIPMENT}
+    if grid.find({name = EQUIPMENT, quality = wagon.quality}) then return end
+    grid.clear() -- a wagon from a blueprint has a ghost of it, and an upgraded one that of the old wagon
+    grid.put{name = EQUIPMENT, quality = wagon.quality}
 end
 
 -- A wagon from a blueprint also asks robots for the equipment, which nobody has. Other requests stay
@@ -54,7 +55,7 @@ function roboport.network(wagon)
 end
 
 local function charge(unit)
-    local machine, port = unit.machine, unit.wagon.grid.find(EQUIPMENT)
+    local machine, port = unit.machine, unit.wagon.grid.equipment[1]
     local energy = port and math.min(machine.energy, port.max_energy - port.energy) or 0
     if energy > 0 then
         port.energy = port.energy + energy
@@ -161,6 +162,7 @@ end
 -- One round of work. stocks = the cargo wagons of the train
 function roboport.work(unit, stocks, moving)
     cancel_request(unit.wagon)
+    roboport.equip(unit.wagon)
     local network = roboport.network(unit.wagon)
     if network then call_back(unit.wagon, network) end
     logistics.work(unit, stocks, moving)
