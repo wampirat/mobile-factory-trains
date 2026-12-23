@@ -14,7 +14,7 @@ local units = {}
 
 local PARTS = {"machine", "pole", "combinator", "box"}
 
--- The unit of a wagon, a new one if it has none. adopted = hidden entities from an older save, by part
+-- The unit of a wagon, a new one if it has none. adopted = its unit from before an update, whose hidden entities it takes over
 function units.get_or_create(wagon, adopted)
     local id = wagon.unit_number
     local unit = storage.units[id]

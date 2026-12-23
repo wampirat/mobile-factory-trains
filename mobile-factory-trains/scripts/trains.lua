@@ -23,7 +23,7 @@ local WORK_TICKS = 15   -- between two rounds of work for a train
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
--- adopted = hidden entities from an older save, by the unit number of their wagon
+-- adopted = units from before the update, by the unit number of their wagon
 function trains.register(train, old_id_1, old_id_2, adopted)
     if old_id_1 then storage.trains[old_id_1] = nil end
     if old_id_2 then storage.trains[old_id_2] = nil end

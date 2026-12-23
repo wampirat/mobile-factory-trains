@@ -10,7 +10,6 @@ The scripts start their own game with their own mods, saves and settings in `.fa
 | Changed | Run |
 |---|---|
 | Lua or prototypes | `dev/test.ps1` (`-Variant base` and `-Test cases` run less) |
-| `storage`, setup or prototype names | also `dev/test-upgrade.ps1 -From <old copy of the mod>` |
 | Graphics, positions, layers, effects | `dev/shoot.ps1` and `dev/shoot.ps1 -Elevated` |
 
 ```powershell
