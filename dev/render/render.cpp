@@ -114,77 +114,13 @@ static void hopper(H& h, V p, float c, int load, int trim) {
   h.add(beam(a, {c - 65, 13, 126}, {c - 35, 13, 142}, 1.8f, 4), trim);
 }
 
-static H mining(V p) {
-  H h{1e9f, NONE};
-  V a{fabsf(p.x), fabsf(p.y), p.z};
-  V r = p.x < 0 ? V{-p.x, -p.y, p.z} : p;  // 180 degree symmetry: front equals back
-  float g = box(p, {0, 0, 150}, {66, 72, 78}, 0);
-  if (g > 12) h.add(g, STEEL);
-  else {
-    // deck with a round collar for the drill
-    float deck = box(a, {0, 0, 113}, {57, 36, 5}, 1.5f);
-    deck = max(deck, -cylz(p, {0, 0, 118}, 19, 9, 0));
-    h.add(deck, STEEL);
-    h.add(max(cylz(p, {0, 0, 119}, 25, 4), -cylz(p, {0, 0, 119}, 19, 9, 0)), YELLOW);
-    h.add(box(a, {57, 0, 115}, {2.5f, 37, 6}), YELLOW);
-    // straps down the sides of the wagon
-    h.add(beam(a, {49, 33, 113}, {49, 66, 56}, 2.6f, 6), STEEL);
-    h.add(beam(a, {49, 50, 86}, {49, 60, 68}, 4, 4.5f), YELLOW);
-    // legs
-    V f{47, 31, 118}, t{17, 13, 187};
-    h.add(box(a, {47, 31, 121}, {8, 7, 5}), STEEL);
-    h.add(beam(a, f, t, 4.2f, 4.8f), YELLOW);
-    h.add(beam(a, f + (t - f) * .02f, f + (t - f) * .4f, 5.6f, 6), STEEL);
-    h.add(beam(a, f + (t - f) * .62f, f + (t - f) * .7f, 5.4f, 5.8f), METAL);
-    // braces between the legs
-    V k = f + (t - f) * .52f;
-    h.add(caps(a, {k.x, 0, k.z}, k, 1.8f), METAL);
-    // crown, motor
-    h.add(box(a, {0, 0, 191}, {25, 17, 7}, 2.5f), YELLOW);
-    h.add(box(a, {25, 0, 191}, {5, 10, 5}, 1.5f), CYAN);
-    h.add(box(a, {0, 17, 191}, {11, 3.5f, 4.5f}, 1.5f), CYAN);
-    h.add(cylz(p, {0, 0, 203}, 13, 7, 1.5f), STEEL);
-    float ang = atan2f(p.y, p.x);
-    h.add((cylz(p, {0, 0, 204}, 14.5f, 4, .5f) + .45f * (1 + cosf(ang * 16))) * .7f, METAL);
-    h.add(cylz(p, {0, 0, 211.5f}, 8, 2.5f), YELLOW);
-    // hydraulic rams
-    h.add(caps(a, {33, 0, 118}, {27, 0, 152}, 3.4f), STEEL);
-    h.add(caps(a, {27, 0, 150}, {21, 0, 184}, 1.9f), METAL);
-    // drill: chuck and a double screw, narrower at the bottom
-    h.add(cylz(p, {0, 0, 180}, 11, 6), STEEL);
-    h.add(cylz(p, {0, 0, 172.5f}, 8.5f, 3), RED);
-    float rad = sqrtf(p.x * p.x + p.y * p.y), R = 11 + 7 * cl((p.z - 108) / 50);
-    if (rad < 30) {
-      const float pitch = 21;
-      float w = p.z - (ang + turn) / 6.2831853f * pitch * 2;
-      w -= pitch * roundf(w / pitch);
-      float blade = max(max(fabsf(w) - 2.f - .16f * (R - rad), rad - R), max(p.z - 170, 100 - p.z));
-      if (part != BODY) h.add(blade * .55f, METAL + MOVING);
-      h.add(cylz(p, {0, 0, 138}, R * .48f, 34), STEEL + MOVING);
-    }
-    // hoses
-    h.add(caps(r, {12, 14, 196}, {34, 25, 178}, 2.1f), RED);
-    h.add(caps(r, {34, 25, 178}, {40, 12, 150}, 2.1f), RED);
-    h.add(caps(r, {40, 12, 150}, {44, 14, 116}, 2.1f), RED);
-    h.add(box(r, {44, -14, 121}, {6, 8, 6}), CYAN);
-  }
-  if (iconOnly) return h;
-  hopper(h, p, 125, ORE, YELLOW);
-  // work lamps on the deck corners
-  h.add(box(a, {58, 26, 124}, {3, 5, 3.5f}), BLACK);
-  h.add(box(a, {61, 26, 124}, {1, 3.6f, 2.4f}, .5f), LAMP);
-  return h;
-}
-
 #include "scenes.h"
 
 struct Named { const char* name; H (*f)(V); };
 static const Named SCENES[] = {
-  {"mining-wagon", mining}, {"tender-wagon", tender}, {"burner-wagon", burner}, {"furnace-wagon", furnace}, {"assembler-wagon", assembler},
-  {"power-plant-wagon", power}, {"defense-wagon", defense}, {"lab-wagon", lab}, {"refinery-wagon", refinery}, {"chemical-wagon", chemical},
-  {"radar-wagon", radar}, {"pumpjack-wagon", pumpjack}
+  {"tender-wagon", tender}, {"assembler-wagon", assembler}
 };
-static H (*scene)(V) = mining;
+static H (*scene)(V) = tender;
 static const int PHASES = 8;
 
 // Sloped pictures for ramps, numbered like the vanilla ones: 0-39 north and 40-79 east, each from 25 degrees up to 25 degrees down
@@ -338,8 +274,8 @@ int main(int c, char** v) {
   if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
-  if (!found) return 2;
-  fluid = !strcmp(v[1], "pumpjack-wagon");
+  if (!found) { fprintf(stderr, "no model %s here, see dev/render/wagons\n", v[1]); return 2; }
+  fluid = false;  // true for wagons that stand on a fluid wagon
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // motion: PHASES canvases of 48 x 112 stacked in one file, origin at (24, 160)
   iconOnly = mode == "icon"; part = mode == "body" ? BODY : mode == "motion" ? MOTION : WHOLE;

@@ -9,6 +9,7 @@ Only the machine is rendered. The game draws it over the vanilla cargo or fluid 
 
 ## Order of work
 
+0. **Changing an existing wagon?** All but the tender and the assembler have their own renderer in `dev/render/wagons/`. Work there, as its README says. For a new wagon they are also the examples for effects.
 1. **Model.** Add a function to `dev/render/scenes.h` and its name to `SCENES` in `render.cpp`. Look at the standalone building in the game first: the user wants the wagon to be recognisable as it and to look like the game, not like AI art. Front must equal back: the sheets cover half a turn.
 2. **Draft.** Render into a copy of the mod, not into the mod the user or another thread is using:
 
@@ -24,7 +25,7 @@ Commit the changed `scenes.h` and `render.cpp` together with the sheets, or the 
 ## Settled values, do not fit them again
 
 - 64 units are one tile. u is along the wagon, v across, z up. The roof is at z = 109.
-- The camera (`View`) is shared. `dy` is 0 on a cargo wagon; the fluid wagon has its own curve, so set `fluid` in `main` for a wagon on tanks.
+- The camera (`View`) is shared. `dy` is 0 on a cargo wagon; the fluid wagon has its own curve, so set `fluid` in `main` to true for a wagon on tanks.
 - Shadow light is `{-1, 0, 2}`, which matches the vanilla wagon's shadow.
 - The ramp pictures need the elevated-rails mod loaded first: `(?) elevated-rails` in info.json.
 
