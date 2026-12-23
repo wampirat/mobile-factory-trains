@@ -89,6 +89,12 @@ The goal is a train that looks after itself. It can go deep into hostile territo
 
 ---
 
+## 🙏 Thanks
+
+* [poproma](https://mods.factorio.com/user/poproma) suggested the **nuclear reactor wagon** and **assembler wagons 1 and 2**, which joined assembler wagon 3.
+
+---
+
 ## 🛠️ Join the experiment
 
 The project is still changing, so feedback, bug reports and balance suggestions are very welcome. Please post them in the **Discussion** tab here on the mod portal.
