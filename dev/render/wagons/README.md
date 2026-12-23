@@ -1,0 +1,23 @@
+# Final models of the wagons with effects
+
+Each folder has the exact renderer and packers that made the sheets in the mod, because their effects needed changes in the renderer. In each `scenes.h` only the wagon of the folder counts; the others there are old versions. The tender and the assembler are in `dev/render/scenes.h`.
+
+Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from `dev/render/quant.cpp`):
+
+    g++ -O3 -march=native -ffast-math -static -o render.exe render.cpp
+    render.exe <wagon> <frames dir> 3 6 all <mode>
+
+`slope` always goes into `<frames dir>/slope`, and `icon` is rendered with a single frame number instead of `all`. Create the folders first.
+
+| Folder | Wagons | Modes | Packing |
+|---|---|---|---|
+| `defense-wagon` | `defense-wagon` | `body`, `slope`, `icon`; `head` and `lens` in own folders | `pack_body.py`, `pack_turret.py` |
+| `fluid-machine-wagons` | `refinery-wagon`, `chemical-wagon` | `body`, `fluid`, `motion`, `slope`, `icon` | `pack.py` |
+| `lab-wagon` | `lab-wagon` | `whole` (also writes the lights), `slope`, `icon` | `pack.py` |
+| `mining-wagon` | `mining-wagon` | `body`, `motion`, `load`, `belt`, `slope`, `icon`; `mask` for `check_pour.py` | `pack.py` |
+| `power-plant-wagon` | `power-plant-wagon` | `body`, `motion`, `slope`, `icon` | `pack.py`, which adds the sparks |
+| `pumpjack-wagon` | named `pumpjack-in` here | `body`, `motion`, `slope`, `icon`, all with `PHASES=12` set | `pack_pumpjack.py` (expects `quant.exe` beside it), `pack_icon.py` |
+| `radar-wagon` | `radar-wagon` | `body`, `slope`, `icon`; `dish` in its own folder | `pack.py`, `pack_dish.py` |
+| `smelting-wagons` | `furnace-wagon`, `burner-wagon` | `body`, `fire`, `ore`, `pour`, `slope`, `icon`; `motion` for the furnace | `pack.py` |
+
+The usage of each packer is in its first lines. Checked on 2026-12-23: sample frames of every folder match the final frames. The level body of the defense wagon was rendered before a camera fix and moved while packing, so a new render differs slightly.
