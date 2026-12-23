@@ -1,6 +1,6 @@
 #!/bin/sh
-# Renders a wagon and packs it into a mod folder: level track, ramps and the icon.
-# Usage: sh dev/render/render.sh <wagon> <work dir> <draft|final> <mod dir> [motion]
+# Renders a wagon and packs it into a graphics mod folder: level track, ramps and the icon.
+# Usage: sh dev/render/render.sh <wagon> <work dir> <draft|final> <graphics mod dir> [motion]
 # motion: the model has parts with + MOVING. Finished frames are kept, so it can be stopped and started again:
 # after a change of the model use a new work dir, or old and new frames get mixed. THREADS=6 by default.
 set -e

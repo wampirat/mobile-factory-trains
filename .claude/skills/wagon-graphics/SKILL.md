@@ -5,22 +5,22 @@ description: Make or change the graphics of a wagon in Mobile Factory Trains - m
 
 # Wagon graphics
 
-Only the machine is rendered. The game draws it over the vanilla cargo or fluid wagon, so never copy the game's art into the mod.
+Only the machine is rendered. The game draws it over the vanilla cargo or fluid wagon, so never copy the game's art into the mod. The sheets go into `mobile-factory-trains-graphics`, everything that uses them into `mobile-factory-trains`.
 
 ## Order of work
 
 0. **Changing an existing wagon?** All but the tender and the assembler have their own renderer in `dev/render/wagons/`. Work there, as its README says. For a new wagon they are also the examples for effects.
 1. **Model.** Add a function to `dev/render/scenes.h` and its name to `SCENES` in `render.cpp`. Look at the standalone building in the game first: the user wants the wagon to be recognisable as it and to look like the game, not like AI art. Front must equal back: the sheets cover half a turn.
-2. **Draft.** Render into a copy of the mod, not into the mod the user or another thread is using:
+2. **Draft.** Render into a copy of the graphics mod, not into the one the user or another thread is using. Put a copy of the main mod next to it, both with their normal folder names:
 
    ```sh
-   sh dev/render/render.sh <wagon> <work dir> draft <mod copy> [motion]
+   sh dev/render/render.sh <wagon> <work dir> draft <graphics mod copy> [motion]
    ```
-3. **See it in the game** with the `test-in-game` skill (`-Mod <mod copy> -Wagon <wagon>`, also `-Elevated`). `preview.py` is only a quick look.
+3. **See it in the game** with the `test-in-game` skill (`-Mod <main mod copy> -Wagon <wagon>`, also `-Elevated`); it takes the graphics from the folder next to it. `preview.py` is only a quick look.
 4. **Show the user a picture from the game and wait for their OK.** Looks usually take a few rounds, and drafts are cheap.
 5. **Final** render with a new work dir, then step 3 again. Check first that no other render is running.
 
-Commit the changed `scenes.h` and `render.cpp` together with the sheets, or the wagon cannot be rendered again.
+Run `dev/check-graphics.ps1` and raise the version of the graphics mod as `dev/README.md` says. Commit the changed `scenes.h` and `render.cpp` together with the sheets, or the wagon cannot be rendered again.
 
 ## Settled values, do not fit them again
 
@@ -32,6 +32,7 @@ Commit the changed `scenes.h` and `render.cpp` together with the sheets, or the 
 ## Connecting it in the mod
 
 - `wagon-graphics.lua`: add the wagon and the vanilla wagon under it to `wagons`. `graphics.apply` adds body, shadow, ramps and `motion`, and removes the doors, which would be drawn over the machine.
+- Points of the model that scripts need, such as the top of a chimney, go into `points.lua` next to the wagon's `sprite.lua`. Code reads both with `require("__mobile-factory-trains-graphics__.graphics.entity.<wagon>.points")`.
 - Effects get a module of their own. Copy the pattern of `smelting-fx.lua` (glow, tint, parts that switch on and off) or `power-plant-fx.lua` (smoke, sparks, running only under load), and call it from control.lua like those.
 
 ## Parts drawn at runtime
