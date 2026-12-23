@@ -185,6 +185,7 @@ function sprites.reactor_effects()
   return {
     part(wagon, "fan", description.fan, 8, nil, 128),
     part(wagon, "glow", description.glow, 1, {draw_as_glow = true, blend_mode = "additive"}),
+    part(wagon, "heat", description.heat, 1, {draw_as_glow = true, blend_mode = "additive"}),
     part(wagon, "gauge", description.gauge, 10, {draw_as_glow = true, blend_mode = "additive"}),
     steam
   }

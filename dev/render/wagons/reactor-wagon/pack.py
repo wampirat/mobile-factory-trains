@@ -73,14 +73,15 @@ parts = [
     "body = " + pack("", load("rgba", "RGBA", (480, 448)), (240, 310), 8, 8, 0.5),
     "shadow = " + pack("-shadow", load("shadow", "L", (400, 224)), (140, 110), 8, 16, 1),
 ]
-# The light of the windows, drawn over the whole wagon
-glow = []
-for i, im in enumerate(load("glow", "RGBA", (480, 448))):
-    x, y = drawn_shift(math.pi * i / 128)
-    canvas = Image.new("RGBA", (592, 508))
-    canvas.paste(im, (56 + round(x), round(y)))
-    glow.append(canvas)
-parts.append("glow = " + pack("-glow", glow, (296, 310), 8, 16, 0.5))
+# The light of the windows and the glowing heat pipes, drawn over the whole wagon
+for kind in ("glow", "heat"):
+    glow = []
+    for i, im in enumerate(load(kind, "RGBA", (480, 448))):
+        x, y = drawn_shift(math.pi * i / 128)
+        canvas = Image.new("RGBA", (592, 508))
+        canvas.paste(im, (56 + round(x), round(y)))
+        glow.append(canvas)
+    parts.append(f"{kind} = " + pack(f"-{kind}", glow, (296, 310), 8, 16, 0.5))
 # The lamps of the gauge on the control panels
 gauge = []
 for i, im in enumerate(load("gauge", "RGBA", (160, 1200))):

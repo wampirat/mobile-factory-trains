@@ -1,5 +1,5 @@
 -- Turbine fans, glowing windows, light and steam of the reactor wagon, only while somebody uses the power,
--- and the temperature on its control panel.
+-- and its temperature: heat pipes that glow, and the gauge on the control panel.
 local parts = require("scripts.effects.parts")
 local rules = require("scripts.reactor")
 local reactor = {PULSE_TICKS = 6, move = parts.follow}
@@ -22,9 +22,10 @@ function reactor.update(unit)
         })
     end
     fx.glow = parts.draw(wagon, "reactor-wagon-glow", {visible = false})
+    fx.heat = parts.draw(wagon, "reactor-wagon-heat", {visible = false})
     fx.gauge = parts.draw(wagon, "reactor-wagon-gauge", {visible = false})
     fx.light = rendering.draw_light{sprite = "utility/light_medium", color = LIGHT, intensity = 0, scale = 1.2, target = wagon, surface = wagon.surface, visible = false}
-    fx.power, fx.lamps = 0, 0
+    fx.power, fx.lamps, fx.red = 0, 0, 0
     parts.set(unit, fx.fans)
 end
 
@@ -32,7 +33,7 @@ end
 local function show(unit)
     local fx, shown = unit.fx, {}
     for _, fan in ipairs(fx.fans) do shown[#shown + 1] = fan end
-    for _, part in ipairs({{fx.glow, fx.power > 0}, {fx.gauge, fx.lamps > 0}}) do
+    for _, part in ipairs({{fx.glow, fx.power > 0}, {fx.heat, fx.red > 0}, {fx.gauge, fx.lamps > 0}}) do
         if part[2] then shown[#shown + 1] = part[1] else part[1].visible = false end
     end
     parts.set(unit, shown)
@@ -59,6 +60,14 @@ local function set_temperature(unit, temperature, running)
         local switched = (lamps > 0) ~= (fx.lamps > 0)
         fx.lamps = lamps
         if lamps > 0 then fx.gauge.animation_frame = lamps - 1 end
+        if switched then show(unit) end
+    end
+    -- The heat pipes begin to glow at 300 degrees, first red and then yellow
+    local red = math.max(0, math.floor((temperature - 300) / (rules.HOTTEST - 300) * 50) / 50)
+    if red ~= fx.red then
+        local switched = (red > 0) ~= (fx.red > 0)
+        fx.red = red
+        fx.heat.color = {red, red ^ 1.5, red ^ 2}
         if switched then show(unit) end
     end
     -- Only while it works, or it would hide why it does not, for example that it has no fuel
