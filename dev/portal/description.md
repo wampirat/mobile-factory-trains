@@ -32,119 +32,34 @@ Each wagon is unlocked by research and crafted from an ordinary wagon and the ma
 
 ### ⚡ Fuel and power
 
-#### Tender wagon
-
-Carries fuel and hands it out to the locomotives, burner smelting wagons and power plant wagons of its train. Its open bins show which fuel it has and how much is left.
-
-![Tender wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/tender-wagon.jpg)
-
-#### Power plant wagon
-
-Burns ordinary fuel and gives the train up to 1 MW.
-
-![Power plant wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/power-plant-wagon.jpg)
-
-#### Nuclear reactor wagon
-
-Gives 10 MW from uranium fuel cells, without water. Each reactor wagon coupled directly to it adds another 100%. It heats up under load, and above 900 °C it explodes if it is destroyed.
-
-![Nuclear reactor wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/reactor-wagon.jpg)
-
-#### Accumulator wagon
-
-Stores 100 MJ for the train. Next to an electric pole it charges from your grid and can also give power back to it.
-
-![Accumulator wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/accumulator-wagon.jpg)
+* **Tender wagon:** carries fuel and hands it out to the locomotives, burner smelting wagons and power plant wagons of its train. Its open bins show which fuel it has and how much is left.
+* **Power plant wagon:** burns ordinary fuel and gives the train up to 1 MW.
+* **Nuclear reactor wagon:** gives 10 MW from uranium fuel cells, without water. Each reactor wagon coupled directly to it adds another 100%. It heats up under load, and above 900 °C it explodes if it is destroyed.
+* **Accumulator wagon:** stores 100 MJ for the train. Next to an electric pole it charges from your grid and can also give power back to it.
 
 ### 🏭 Production
 
-#### Burner smelting wagon
-
-Smelts ore on the move with solid fuel.
-
-![Burner smelting wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/burner-wagon.jpg)
-
-#### Electric smelting wagon
-
-Smelts with the power of the train and has module slots.
-
-![Electric smelting wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/furnace-wagon.jpg)
-
-#### Assembler wagons 1, 2 and 3
-
-Craft items on the move, with the matching assembling machine inside. Assembler wagons 2 and 3 also take modules and use fluids.
-
-![Assembler wagon 1](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon-1.jpg)
-
-![Assembler wagon 2](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon-2.jpg)
-
-![Assembler wagon 3](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon.jpg)
-
-#### Refinery wagon
-
-Processes oil, with crude oil and products in the fluid wagons of the train.
-
-![Refinery wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/refinery-wagon.jpg)
-
-#### Chemical wagon
-
-Runs chemical recipes with fluids from the fluid wagons and items from the cargo wagons.
-
-![Chemical wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/chemical-wagon.jpg)
-
-#### Centrifuge wagon
-
-Processes uranium with the cargo of the train.
-
-![Centrifuge wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/centrifuge-wagon.jpg)
-
-#### Beacon wagon
-
-Sends the effects of its modules to every machine in the train that beacons can affect, however long the train is. Buildings beside the track are not affected.
-
-![Beacon wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/beacon-wagon.jpg)
+* **Burner smelting wagon:** smelts ore on the move with solid fuel.
+* **Electric smelting wagon:** smelts with the power of the train and has module slots.
+* **Assembler wagons 1, 2 and 3:** craft items on the move, with the matching assembling machine inside. Assembler wagons 2 and 3 also take modules and use fluids.
+* **Refinery wagon:** processes oil, with crude oil and products in the fluid wagons of the train.
+* **Chemical wagon:** runs chemical recipes with fluids from the fluid wagons and items from the cargo wagons.
+* **Centrifuge wagon:** processes uranium with the cargo of the train.
+* **Beacon wagon:** sends the effects of its modules to every machine in the train that beacons can affect, however long the train is. Buildings beside the track are not affected.
 
 ### ⛏️ Resources
 
-#### Mining wagon
-
-Mines the ore under and around it and passes it on to the cargo wagons.
-
-![Mining wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/mining-wagon.jpg)
-
-#### Pumpjack wagon
-
-Pumps crude oil into the fluid wagons of the train.
-
-![Pumpjack wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/pumpjack-wagon.jpg)
+* **Mining wagon:** mines the ore under and around it and passes it on to the cargo wagons.
+* **Pumpjack wagon:** pumps crude oil into the fluid wagons of the train.
 
 Both work only while the train stands on level track on the ground, not on ramps or elevated rails.
 
 ### 🔬 Research, building and defense
 
-#### Lab wagon
-
-Does research on the move with science packs from the cargo wagons of the train.
-
-![Lab wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/lab-wagon.jpg)
-
-#### Roboport wagon
-
-While the train stands, its robots build, repair and deconstruct within 25 tiles, using materials from the train. Logistic robots bring goods from the train to requester and buffer chests, and empty active provider chests. It does not join your logistic networks.
-
-![Roboport wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/roboport-wagon.jpg)
-
-#### Defense wagon
-
-Has a laser turret that shoots at enemies on the way. It needs power from the train.
-
-![Defense wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/defense-wagon.jpg)
-
-#### Radar wagon
-
-Scans the area around the train as it travels.
-
-![Radar wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/radar-wagon.jpg)
+* **Lab wagon:** does research on the move with science packs from the cargo wagons of the train.
+* **Roboport wagon:** while the train stands, its robots build, repair and deconstruct within 25 tiles, using materials from the train. Logistic robots bring goods from the train to requester and buffer chests, and empty active provider chests. It does not join your logistic networks.
+* **Defense wagon:** has a laser turret that shoots at enemies on the way. It needs power from the train.
+* **Radar wagon:** scans the area around the train as it travels.
 
 ---
 ## 🎬 Made to be watched
@@ -178,3 +93,83 @@ The goal is a train that looks after itself. It can go deep into hostile territo
 The project is still changing, so feedback, bug reports and balance suggestions are very welcome. Please post them in the **Discussion** tab here on the mod portal.
 
 *Happy training!*
+
+---
+
+## 📷 Gallery
+
+**Tender wagon**
+
+![Tender wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/tender-wagon.jpg)
+
+**Power plant wagon**
+
+![Power plant wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/power-plant-wagon.jpg)
+
+**Nuclear reactor wagon**
+
+![Nuclear reactor wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/reactor-wagon.jpg)
+
+**Accumulator wagon**
+
+![Accumulator wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/accumulator-wagon.jpg)
+
+**Burner smelting wagon**
+
+![Burner smelting wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/burner-wagon.jpg)
+
+**Electric smelting wagon**
+
+![Electric smelting wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/furnace-wagon.jpg)
+
+**Assembler wagon 1**
+
+![Assembler wagon 1](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon-1.jpg)
+
+**Assembler wagon 2**
+
+![Assembler wagon 2](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon-2.jpg)
+
+**Assembler wagon 3**
+
+![Assembler wagon 3](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon.jpg)
+
+**Refinery wagon**
+
+![Refinery wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/refinery-wagon.jpg)
+
+**Chemical wagon**
+
+![Chemical wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/chemical-wagon.jpg)
+
+**Centrifuge wagon**
+
+![Centrifuge wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/centrifuge-wagon.jpg)
+
+**Beacon wagon**
+
+![Beacon wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/beacon-wagon.jpg)
+
+**Mining wagon**
+
+![Mining wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/mining-wagon.jpg)
+
+**Pumpjack wagon**
+
+![Pumpjack wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/pumpjack-wagon.jpg)
+
+**Lab wagon**
+
+![Lab wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/lab-wagon.jpg)
+
+**Roboport wagon**
+
+![Roboport wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/roboport-wagon.jpg)
+
+**Defense wagon**
+
+![Defense wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/defense-wagon.jpg)
+
+**Radar wagon**
+
+![Radar wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/radar-wagon.jpg)
