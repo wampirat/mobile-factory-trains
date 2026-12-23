@@ -17,6 +17,7 @@ for _, wagon in pairs(wagons) do
   entity.icon, entity.icons = nil, icons
   entity.icon_draw_specification = {scale = 0.8, shift = {0, -0.5}}
   if wagon.base == "fluid-wagon" then entity.capacity = wagon.capacity else entity.inventory_size = wagon.slots end
+  for key, value in pairs(wagon.fields or {}) do entity[key] = value end
   sprites.apply(entity)
 
   data:extend({item, entity, {
@@ -30,6 +31,7 @@ for _, wagon in pairs(wagons) do
   }})
   data:extend(wagon.machines)
   if wagon.effects then data:extend(wagon.effects) end
+  if wagon.prototypes then data:extend(wagon.prototypes) end
 end
 
 data:extend(sprites.ramp_parts())

@@ -4,7 +4,10 @@
 --   slots      size of its own cargo space; capacity on a fluid wagon
 --   machines   hidden entities, the first one named "<wagon>-slave"
 --   effects    animations and smoke that the script draws
+--   fields     more fields of the wagon itself
+--   prototypes  whatever else it needs
 local hidden = require("prototypes.hidden")
+local roboport = require("prototypes.roboport")
 local sprites = require("prototypes.sprites")
 local turret = require("prototypes.turret")
 
@@ -13,6 +16,18 @@ local function without_smoke(energy_source)
   local result = table.deepcopy(energy_source)
   result.smoke = nil
   return result
+end
+
+-- Reaches only what stands on the same spot. A beacon wagon has one of these in every wagon that it affects, see scripts/beacon.lua
+local function beacon_relay()
+  local relay = hidden.copy("beacon", "beacon", "beacon-wagon-relay")
+  relay.hidden = true
+  relay.selectable_in_game = false
+  relay.supply_area_distance = 0
+  relay.collision_box, relay.selection_box = {{-0.1, -0.1}, {0.1, 0.1}}, {{-0.1, -0.1}, {0.1, 0.1}}
+  relay.energy_source = {type = "void"}
+  relay.working_sound = nil
+  return relay
 end
 
 -- One for each number of neighbouring reactor wagons. More power from the same fuel, like the bonus of the game's reactors
@@ -106,6 +121,33 @@ return {
     effects = sprites.assembler_effects()
   },
   {
+    name = "centrifuge-wagon", base = "cargo-wagon", color = {0.4, 0.45, 0.25}, craft_time = 15,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "centrifuge", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 5},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "centrifuge", "centrifuge-wagon")},
+    effects = sprites.centrifuge_effects()
+  },
+  {
+    -- The machine itself has the window, the modules and the power use. Its effect goes through the relays
+    name = "beacon-wagon", base = "cargo-wagon", color = {0.6, 0.45, 0.35}, craft_time = 15,
+    slots = 20,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "beacon", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 10},
+      {type = "item", name = "copper-cable", amount = 20}
+    },
+    machines = {hidden.machine("beacon", "beacon", "beacon-wagon", {
+      supply_area_distance = 0, collision_box = {{-0.1, -0.1}, {0.1, 0.1}}
+    }), beacon_relay()},
+    effects = sprites.beacon_effects()
+  },
+  {
     name = "power-plant-wagon", base = "cargo-wagon", color = {0.9, 0.8, 0.2}, craft_time = 10,
     slots = 20,
     ingredients = {
@@ -131,6 +173,34 @@ return {
     },
     machines = reactor_machines(),
     effects = sprites.reactor_effects()
+  },
+  {
+    -- As much as the accumulators in its recipe
+    name = "accumulator-wagon", base = "cargo-wagon", color = {0.3, 0.4, 0.8}, craft_time = 10,
+    slots = 0,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "accumulator", amount = 20},
+      {type = "item", name = "copper-cable", amount = 20},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("accumulator", "accumulator", "accumulator-wagon", {
+      energy_source = {type = "electric", usage_priority = "tertiary", buffer_capacity = "100MJ", input_flow_limit = "6MW", output_flow_limit = "6MW"}
+    })},
+    effects = sprites.accumulator_effects()
+  },
+  {
+    name = "roboport-wagon", base = "cargo-wagon", color = {0.8, 0.6, 0.1}, craft_time = 15,
+    slots = 30, fields = roboport.wagon,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "roboport", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 10},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {roboport.machine()},
+    prototypes = roboport.prototypes(),
+    effects = sprites.roboport_effects()
   },
   {
     name = "defense-wagon", base = "cargo-wagon", color = {0.7, 0.1, 0.1}, craft_time = 10,
