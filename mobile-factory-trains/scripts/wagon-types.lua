@@ -4,7 +4,7 @@
 --   spent_fuel  true: what is left of its fuel goes to cargo wagons, or to its own cargo
 --   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
 --   fluids    true: fluids are exchanged with fluid wagons
---   drill     true: the machine looks for resources under the wagon, see drill.lua
+--   drill     true: the machine looks for resources under the wagon, and works only while it stands on level ground, see drill.lua
 --   fuel      true: its cargo fuels the whole train
 --   effect    module that draws the moving parts, all functions but update are optional:
 --               update(unit, train)  when the wagon is new, then every 15 ticks

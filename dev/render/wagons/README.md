@@ -15,7 +15,7 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 | `defense-wagon` | `defense-wagon` | `body`, `slope`, `icon`; `head` and `lens` in own folders | `pack_body.py`, `pack_turret.py` |
 | `fluid-machine-wagons` | `refinery-wagon`, `chemical-wagon` | `body`, `fluid`, `motion`, `slope`, `icon` | `pack.py` |
 | `lab-wagon` | `lab-wagon` | `whole` (also writes the lights), `slope`, `icon` | `pack.py` |
-| `mining-wagon` | `mining-wagon` | `body`, `motion`, `load`, `belt`, `slope`, `icon`; `ramp-motion`, `ramp-load`, `ramp-belt`; `mask` for `check_pour.py` | `pack.py`, then `../../pack_ramp.py` |
+| `mining-wagon` | `mining-wagon` | `body`, `motion`, `load`, `belt`, `slope`, `icon`; `ramp-load`, `ramp-belt`; `mask` for `check_pour.py` | `pack.py`, then `../../pack_ramp.py` |
 | `power-plant-wagon` | `power-plant-wagon` | `body`, `motion`, `slope`, `icon` | `pack.py`, which adds the sparks |
 | `pumpjack-wagon` | named `pumpjack-in` here | `body`, `motion`, `slope`, `icon`, all with `PHASES=12` set | `pack_pumpjack.py` (expects `quant.exe` beside it), `pack_icon.py` |
 | `radar-wagon` | `radar-wagon` | `body`, `slope`, `icon`; `dish` in its own folder | `pack.py`, `pack_dish.py` |

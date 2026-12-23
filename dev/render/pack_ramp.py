@@ -1,6 +1,6 @@
 # Packs the pictures for ramps from raw frames: the wagon without its moving parts, and the moving parts for the script.
-# Writes the sheets and ramp.lua into the graphics mod, and the slope lines of sprite.lua. Render the modes slope (into <frames dir>/slope)
-# and ramp-* first, all frames.
+# Writes the sheets and ramp.lua into the graphics mod. Render the modes ramp-* first, all frames. If <frames dir>/slope has frames of the
+# mode slope, the sheets of the wagon on ramps and their lines in sprite.lua are written too, or else they stay as they are.
 # Usage: python pack_ramp.py <wagon> <frames dir> <graphics mod folder> <quant.exe>
 import math
 import os
@@ -19,11 +19,10 @@ K = math.sqrt(0.5)
 # With u other than 0 there are 160 pictures: this end of the wagon for all 80 slopes, then the other end
 PARTS = {
     "mining-wagon": [
-        ("motion", "ramp-motion", 0, 145, (160, 180), 8, None),
         ("ore", "ramp-load", 125, 128, (160, 180), 8, (0, 1)),
         ("ore2", "ramp-load", 125, 128, (160, 180), 8, (2, 3)),
-        ("belt", "ramp-belt", 80, 128, (160, 180), 8, (0, 1)),
-        ("belt2", "ramp-belt", 80, 128, (160, 180), 8, (2, 3)),
+        ("belt", "ramp-belt", 80, 128, (160, 180), 1, (0, 1)),
+        ("belt2", "ramp-belt", 80, 128, (160, 180), 1, (2, 3)),
     ],
 }
 # More contrast, with the lit sides nearly white, so that they take on the full tint. The same as for the level sheets
@@ -85,17 +84,23 @@ def read(path, mode, size):
         return Image.frombytes(mode, size, f.read())
 
 
+
+def pack_slope():
+    body = pack("-slope", [read(f"{slope}/{i:03}.rgba", "RGBA", (480, 512)) for i in range(80)], (240, 310), 8, 5, 0.5)
+    shadow = pack("-slope-shadow", [read(f"{slope}/{i:03}.shadow", "L", (400, 320)) for i in range(80)], (140, 160), 8, 10, 1)
+    path = os.path.join(out, "sprite.lua")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    for key, value in (("slope", body), ("slope_shadow", shadow)):
+        text, n = re.subn(rf"^(  {key} = \{{).*?(\}},?)$", lambda m: m[1] + value + m[2], text, flags=re.M)
+        assert n == 1, key
+    with open(path, "w", newline="\n", encoding="utf-8") as f:
+        f.write(text)
+
+
 slope = os.path.join(frames, "slope")
-body = pack("-slope", [read(f"{slope}/{i:03}.rgba", "RGBA", (480, 512)) for i in range(80)], (240, 310), 8, 5, 0.5)
-shadow = pack("-slope-shadow", [read(f"{slope}/{i:03}.shadow", "L", (400, 320)) for i in range(80)], (140, 160), 8, 10, 1)
-path = os.path.join(out, "sprite.lua")
-with open(path, encoding="utf-8") as f:
-    text = f.read()
-for key, value in (("slope", body), ("slope_shadow", shadow)):
-    text, n = re.subn(rf"^(  {key} = \{{).*?(\}},?)$", lambda m: m[1] + value + m[2], text, flags=re.M)
-    assert n == 1, key
-with open(path, "w", newline="\n", encoding="utf-8") as f:
-    f.write(text)
+if os.path.isdir(slope):
+    pack_slope()
 
 lines = []
 for key, ext, u, z, (w, h), phases, channels in PARTS[name]:

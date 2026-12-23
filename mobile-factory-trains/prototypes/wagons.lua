@@ -15,15 +15,6 @@ local function without_smoke(energy_source)
   return result
 end
 
--- Takes the ore on elevated rails, where a drill cannot drop it into the wagon
-local function ore_box()
-  local box = hidden.copy("container", "wooden-chest", "mining-wagon-box")
-  box.hidden = true
-  box.selectable_in_game = false
-  box.inventory_size = 5
-  return box
-end
-
 -- One for each number of neighbouring reactor wagons. More power from the same fuel, like the bonus of the game's reactors
 local function reactor_machines()
   local result = {}
@@ -211,7 +202,7 @@ return {
     machines = {hidden.machine("mining-drill", "electric-mining-drill", "mining-wagon", {
       resource_searching_radius = 3, vector_to_place_result = {0, 0},
       radius_visualisation_picture = data.raw["mining-drill"]["electric-mining-drill"].radius_visualisation_picture
-    }), ore_box()},
+    })},
     effects = sprites.mining_effects()
   },
   {
