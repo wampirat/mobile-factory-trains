@@ -9,6 +9,7 @@
 --   fx             state of the effect module
 -- Only trains with a wagon of this mod have units.
 local hidden = require("scripts.hidden")
+local logistics = require("scripts.logistics")
 local reactor = require("scripts.reactor")
 local roboport = require("scripts.roboport")
 local wagon_types = require("scripts.wagon-types")
@@ -47,6 +48,7 @@ end
 function units.remove(id)
     local unit = storage.units[id]
     if not unit then return end
+    logistics.close(unit, {})
     if unit.machine and unit.machine.valid then storage.owners[unit.machine.unit_number] = nil end
     for _, part in pairs(PARTS) do
         if unit[part] and unit[part].valid then unit[part].destroy() end
@@ -80,6 +82,7 @@ end
 function units.empty_into(wagon, target)
     local unit = storage.units[wagon.unit_number]
     if not unit then return end
+    logistics.close(unit, {target})
     each_stack(unit, function(stack)
         local inserted = target.insert(stack)
         if inserted < stack.count then
@@ -95,6 +98,7 @@ function units.spill(wagon, own_cargo)
     if not (unit and unit.machine) then return end
     local surface, position = wagon.surface, wagon.position
     local function drop(stack) surface.spill_item_stack{position = position, stack = stack} end
+    logistics.close(unit, {})
     each_stack(unit, drop)
     local cargo = own_cargo and wagon.get_inventory(defines.inventory.cargo_wagon)
     if cargo then
@@ -119,6 +123,7 @@ end
 
 -- Names of all hidden entities
 units.HIDDEN = {["train-power-pole-slave"] = true, ["train-combinator-slave"] = true, ["mining-wagon-box"] = true, ["defense-wagon-slave-elevated"] = true}
+for _, name in pairs(logistics.HIDDEN) do units.HIDDEN[name] = true end
 for name, type in pairs(wagon_types) do
     units.HIDDEN[name .. "-slave"] = true
     if type.reactor then

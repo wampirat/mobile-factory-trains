@@ -1,6 +1,7 @@
 -- The roboport wagon: the door of the tower is open while robots are out, the cradles show the robots that are left inside,
 -- and the antennas turn while there is power.
 local parts = require("scripts.effects.parts")
+local logistics = require("scripts.logistics")
 local rules = require("scripts.roboport")
 local roboport = {PULSE_TICKS = 4, move = parts.follow}
 
@@ -39,8 +40,10 @@ function roboport.pulse(unit)
     local fx = unit.fx
     if fx.pulses % COUNT_PULSES == 0 then
         local network = rules.network(unit.wagon)
-        fx.out = network and #network.construction_robots > 0 or false
-        local inside = network and network.all_construction_robots - #network.construction_robots or 0
+        local building = network and #network.construction_robots or 0
+        local inside, delivering = logistics.count(unit)
+        fx.out = building + delivering > 0
+        if network then inside = inside + network.all_construction_robots + network.all_logistic_robots - building end
         -- One end after the other
         local first, second = inside >= 3 and 2 or math.min(inside, 1), inside >= 4 and 2 or inside >= 2 and 1 or 0
         if first ~= fx.nests[1] or second ~= fx.nests[2] then
