@@ -218,6 +218,21 @@ static const float K = .70710678f;
 static void movingParts(H& h, V m) { if (scene == refinery) refineryMoving(h, m); else if (scene == chemical) chemicalMoving(h, m); }
 struct RGBA { float r, g, b, a; };
 
+// The place on a moving part where it was at rest, for its texture. Otherwise the dirt stays in place while the part moves, and the part
+// seems to shimmer. A part whose loop is shorter than a full turn repeats its dirt, mirrored so that there is no seam
+static V atRest(V m) {
+  const float side = m.x < 0 ? -1.f : 1.f; V r{m.x * side, m.y * side, m.z};  // front equals back
+  if (m.z > 172) {  // stirrer: a quarter turn per cycle
+    const float ro = hypotf(m.x, m.y), step = 1.5707963f; float an = atan2f(m.y, m.x) - turn / 4; an = fabsf(an - step * roundf(an / step));
+    return {ro * cosf(an), ro * sinf(an), m.z};
+  }
+  if (fabsf(r.y) > 23) {  // flywheel
+    const float c = scene == refinery ? 48 : 44, X = r.x - c, Z = r.z - 131, ro = hypotf(X, Z), an = atan2f(Z, X) - turn;
+    r.x = c + ro * cosf(an); r.z = 131 + ro * sinf(an);
+  } else r.z -= 6.5f * sinf(turn) * (r.y < 0 ? -1.f : 1.f);  // piston
+  return {r.x * side, r.y * side, r.z};
+}
+
 static float shadowRay(const View& w, V p, V l, float k, float tmax, bool body) {
   float res = 1, t = 2.5f;
   for (int i = 0; i < 48 && t < tmax; i++) {
@@ -263,6 +278,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   if (h.m == WAGON) return {0, 0, 0, cl((1 - (.38f + .62f * sh) * (.3f + .7f * ao)) * .9f) * sstep(52, 66, w.model(p).z) * (1 - sstep(176, 190, fabsf(w.model(p).x)))};
 
   V m = w.model(p);
+  if (part == MOTION) m = atRest(m);
   float grime = fbm(m * .09f), fine = fbm(m * .55f), tiny = noise(m * 1.3f);
   float edge = cl((D(p - n * 1.8f) + 1.8f) / 1.4f);  // > 0 close to outer edges
   V alb, bare{.40f, .38f, .36f}; V glow{0, 0, 0}; float spec = .3f, gloss = 24, metal = 0;
