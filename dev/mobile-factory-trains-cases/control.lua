@@ -282,9 +282,9 @@ local CASES = {
             check("less after uncoupling", serpent.line(names) == serpent.line({"reactor-wagon-slave", "reactor-wagon-slave-1", "reactor-wagon-slave-1"}), names)
             check("the burning cells are kept", fuel < c.fuel and fuel > 0.98 * c.fuel, {c.fuel, fuel})
         end},
-    {name = "reactor explosion", ticks = 1500,
+    {name = "reactor explosion", ticks = 4400,
         build = function(_, c)
-            for _, key in ipairs({"hot", "cold"}) do -- each on its own surface, far from the other cases
+            for _, key in ipairs({"hot", "warm", "cold"}) do -- each on its own surface, far from the other cases
                 local place = game.create_surface("reactor-" .. key, {width = 128, height = 128, default_enable_all_autoplace_controls = false,
                     autoplace_settings = {entity = {treat_missing_as_default = false}, decorative = {treat_missing_as_default = false}}})
                 place.request_to_generate_chunks({0, 0}, 2)
@@ -297,21 +297,23 @@ local CASES = {
                 for y = -9, 9, 2 do add("straight-rail", 1, y) end
                 local wagon = add("reactor-wagon", 1, 0)
                 wagon.insert{name = "uranium-fuel-cell", count = 5}
-                if key == "hot" then
+                if key ~= "cold" then
                     local load = add("electric-energy-interface", 5, 0)
-                    load.power_production, load.power_usage, load.electric_buffer_size = 0, 100e6 / 60, 100e6
+                    load.power_production, load.power_usage, load.electric_buffer_size = 0, (key == "hot" and 100e6 or 4e6) / 60, key == "hot" and 100e6 or 1e5
                 end
                 c[key] = {wagon = wagon, chest = add("steel-chest", 11, 0)}
             end
         end,
         each = function(c, tick)
-            if tick == 1300 then
+            if tick == 4200 then
                 c.hot.wagon.die()
+                c.warm.wagon.die()
                 c.cold.wagon.die()
             end
         end,
         check = function(c)
             check("a hot reactor explodes", not c.hot.chest.valid)
+            check("one at 40% of its power does not", c.warm.chest.valid)
             check("a cold one does not", c.cold.chest.valid)
         end},
     {name = "tender", ticks = 60,
