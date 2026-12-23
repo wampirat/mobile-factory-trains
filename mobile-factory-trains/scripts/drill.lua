@@ -34,7 +34,7 @@ local function look_for_resources(unit)
 
     if not unit.moved then return end
     unit.moved = nil
-    local position = wagon.position
+    local position = hidden.position_of(wagon)
     if target then
         if math.abs(target.position.x - position.x) <= RANGE and math.abs(target.position.y - position.y) <= RANGE then return end
         unit.mining_progress = machine.mining_progress

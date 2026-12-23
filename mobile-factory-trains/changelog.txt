@@ -8,6 +8,8 @@ Date: 2026-12-23
     - Added assembler wagons with assembling machines 1 and 2. The assembler wagon of older versions is now assembler wagon 3
   Graphics:
     - New graphics of the assembler wagon: gears, pistons and robot arms move as fast as it works, and a panel shows the progress of the product
+  Bugfixes:
+    - Fixed that the hidden machine and the moving parts, ore, light and smoke of a wagon were beside it after its train had gone through a curve
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-23
