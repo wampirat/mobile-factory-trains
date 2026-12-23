@@ -3,6 +3,7 @@
 -- They serve all logistic chests in range, also those of other networks: requester and buffer chests get what the train carries, and
 -- the contents of active provider chests go into the train. What robots of another network already bring or fetch is left to them. Each of these chests has a hidden one, its proxy, which the robots fly to.
 -- unit.logistics: port, provider, storage, chests[unit number] = {chest, proxy, gives}
+local hidden = require("scripts.hidden")
 local items = require("scripts.items")
 
 local logistics = {}
@@ -73,7 +74,7 @@ end
 
 -- Chests in range that no other train serves
 local function find_chests(unit)
-    local p, found = unit.wagon.position, {}
+    local p, found = hidden.position_of(unit.wagon), {}
     for _, chest in pairs(unit.wagon.surface.find_entities_filtered{
         type = "logistic-container", force = unit.wagon.force, area = {{p.x - RADIUS, p.y - RADIUS}, {p.x + RADIUS, p.y + RADIUS}}
     }) do
@@ -101,11 +102,53 @@ local function empty(from, targets, drop)
     end
 end
 
+-- What robots of other networks bring to a chest (key = targeted_items_deliver) or fetch from it (targeted_items_pickup)
+local function targeted(chest, key)
+    local counts = {}
+    local point = chest.get_logistic_point(MEMBER)
+    for _, item in pairs(point and point[key] or {}) do
+        counts[key_of(item)] = (counts[key_of(item)] or 0) + item.count
+    end
+    return counts
+end
+
+-- What a requester or buffer chest is still missing: a list of {name, quality, count}
+local function missing_in(chest)
+    local inventory, point, list = chest.get_inventory(CHEST), chest.get_logistic_point(MEMBER), {}
+    local coming = targeted(chest, "targeted_items_deliver")
+    for _, filter in pairs(point and point.enabled and point.filters or {}) do
+        local quality = filter.quality or "normal"
+        local count = filter.count - inventory.get_item_count{name = filter.name, quality = quality} - (coming[filter.name .. "/" .. quality] or 0)
+        if count > 0 then list[#list + 1] = {name = filter.name, quality = quality, count = count} end
+    end
+    return list
+end
+
+-- Gives a chest what the robots have brought, but no more than it still needs: another network may have been faster
+local function deliver(entry)
+    local from, to = entry.proxy.get_inventory(CHEST), entry.chest.get_inventory(CHEST)
+    if from.is_empty() then return end
+    for _, item in ipairs(missing_in(entry.chest)) do
+        for i = 1, #from do
+            local stack = from[i]
+            if item.count > 0 and stack.valid_for_read and stack.name == item.name and stack.quality.name == item.quality then
+                local count = to.insert{
+                    name = item.name, quality = item.quality, count = math.min(stack.count, item.count),
+                    health = stack.health, spoil_percent = stack.spoil_percent
+                }
+                item.count, stack.count = item.count - count, stack.count - count
+            end
+        end
+    end
+end
+
 local function release(entry, id, targets, drop)
     if entry.proxy.valid then
-        -- What was delivered belongs to the chest, and so does what was not yet fetched from it
-        local into = entry.chest.valid and {entry.chest.get_inventory(CHEST), table.unpack(targets)} or targets
-        empty(entry.proxy.get_inventory(CHEST), into, drop)
+        if entry.chest.valid then
+            -- What was not yet fetched from the chest belongs to it
+            if entry.gives then empty(entry.proxy.get_inventory(CHEST), {entry.chest.get_inventory(CHEST)}) else deliver(entry) end
+        end
+        empty(entry.proxy.get_inventory(CHEST), targets, drop)
         entry.proxy.destroy()
     end
     storage.served[id] = nil
@@ -140,28 +183,6 @@ function logistics.close(unit, targets)
         end
     end
     if state.port.valid then state.port.destroy() end
-end
-
--- What robots of other networks bring to a chest (key = targeted_items_deliver) or fetch from it (targeted_items_pickup)
-local function targeted(chest, key)
-    local counts = {}
-    local point = chest.get_logistic_point(MEMBER)
-    for _, item in pairs(point and point[key] or {}) do
-        counts[key_of(item)] = (counts[key_of(item)] or 0) + item.count
-    end
-    return counts
-end
-
--- What a requester or buffer chest is still missing: a list of {name, quality, count}
-local function missing_in(chest)
-    local inventory, point, list = chest.get_inventory(CHEST), chest.get_logistic_point(MEMBER), {}
-    local coming = targeted(chest, "targeted_items_deliver")
-    for _, filter in pairs(point and point.enabled and point.filters or {}) do
-        local quality = filter.quality or "normal"
-        local count = filter.count - inventory.get_item_count{name = filter.name, quality = quality} - (coming[filter.name .. "/" .. quality] or 0)
-        if count > 0 then list[#list + 1] = {name = filter.name, quality = quality, count = count} end
-    end
-    return list
 end
 
 local function has_room(stack, targets)
@@ -203,7 +224,7 @@ local function open(unit)
     local wagon = unit.wagon
     local force = free_force(wagon)
     if not force then return end
-    local p = wagon.position
+    local p = hidden.position_of(wagon)
     unit.logistics = {
         port = create(wagon, PORT, p, force), provider = create(wagon, PROVIDER, p, force), storage = create(wagon, STORAGE, p, force), chests = {}
     }
@@ -227,9 +248,10 @@ local function update_chests(unit, state, found, targets)
 end
 
 -- What a chest still wants, and the same as the request of its proxy
-local function request(entry, wanted)
+local function request(entry, wanted, targets)
     local filters = {}
-    empty(entry.proxy.get_inventory(CHEST), {entry.chest.get_inventory(CHEST)})
+    deliver(entry)
+    empty(entry.proxy.get_inventory(CHEST), targets)
     for i, item in ipairs(missing_in(entry.chest)) do
         filters[i] = {value = {type = "item", name = item.name, quality = item.quality, comparator = "="}, min = item.count}
         local want = wanted[key_of(item)]
@@ -289,7 +311,7 @@ function logistics.work(unit, stocks, moving)
     empty(state.storage.get_inventory(CHEST), targets)
     for _, entry in pairs(state.chests) do
         if entry.chest.valid and entry.proxy.valid then
-            if entry.gives then offer(entry, targets) else request(entry, wanted) end
+            if entry.gives then offer(entry, targets) else request(entry, wanted, targets) end
         end
     end
 

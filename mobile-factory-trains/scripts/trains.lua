@@ -12,6 +12,7 @@ local fluids = require("scripts.fluids")
 local fuel = require("scripts.fuel")
 local hidden = require("scripts.hidden")
 local items = require("scripts.items")
+local parts = require("scripts.effects.parts")
 local reactor = require("scripts.reactor")
 local roboport = require("scripts.roboport")
 local signals = require("scripts.signals")
@@ -24,6 +25,16 @@ local trains = {}
 local WORK_TICKS = 15   -- between two rounds of work for a train
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
+
+local function place_machine(unit, position)
+    local wagon, machine = unit.wagon, unit.machine
+    local before = machine.position
+    if math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 then unit.moved = true end
+    if not wagon_types[unit.name].places_machine then machine.teleport(position) end
+    if unit.box then unit.box.teleport(position) end
+    local direction = hidden.direction_of(wagon)
+    if machine.direction ~= direction then machine.direction = direction end
+end
 
 -- adopted = units from before the update, by the unit number of their wagon
 function trains.register(train, old_id_1, old_id_2, adopted)
@@ -60,9 +71,11 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     storage.trains[train.id] = record
 
     for _, unit in ipairs(record.units) do
+        if unit.machine then place_machine(unit, hidden.position_of(unit.wagon)) end
         local effect = unit.machine and wagon_types[unit.name].effect
         if effect then
             effect.update(unit, record)
+            parts.align(unit, false)
             if effect.move then effect.move(unit, false) end
         end
     end
@@ -114,19 +127,15 @@ local function follow(record, speed)
     if move_poles then record.travelled = 0 end
 
     for _, unit in ipairs(record.units) do
-        local wagon, machine = unit.wagon, unit.machine
-        local position = wagon.position
+        local position = hidden.position_of(unit.wagon)
         if move_poles then
             unit.pole.teleport(position)
             unit.combinator.teleport(position)
         end
-        if machine then
+        if unit.machine then
             local type = wagon_types[unit.name]
-            unit.moved = true
-            if not type.places_machine then machine.teleport(position) end
-            if unit.box then unit.box.teleport(position) end
-            local direction = hidden.direction_of(wagon)
-            if machine.direction ~= direction then machine.direction = direction end
+            place_machine(unit, position)
+            parts.align(unit, speed ~= 0)
             if type.effect and type.effect.move then type.effect.move(unit, speed ~= 0) end
         end
     end

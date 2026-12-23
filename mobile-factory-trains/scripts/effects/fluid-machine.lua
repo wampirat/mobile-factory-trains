@@ -1,6 +1,6 @@
 -- Fluid behind the windows, pumps and smoke of the refinery and chemical wagons.
 local parts = require("scripts.effects.parts")
-local fluid_machine = {}
+local fluid_machine = {move = parts.follow}
 
 -- Height of the chimney of each 3D model on the screen, in tiles. The chimney stands in the middle of the wagon
 local CHIMNEY = {
@@ -33,30 +33,15 @@ local function create(unit)
     local objects = {}
     for i, layer in ipairs(LAYERS[unit.name]) do
         if layer.smoke then -- stays upright
-            objects[i] = rendering.draw_animation{
+            objects[i] = parts.attach_upright(unit.wagon, rendering.draw_animation{
                 animation = layer.animation, animation_speed = 0, visible = false, render_layer = "higher-object-under",
                 target = unit.wagon, surface = unit.wagon.surface
-            }
+            }, {0, -CHIMNEY[unit.name]})
         else
             objects[i] = parts.draw(unit.wagon, layer.animation, {visible = false})
         end
     end
     unit.fx.layers = objects
-end
-
--- Keeps the smoke on the chimney; it has something to do only in curves and on ramps.
--- draw_data.position is already raised on elevated rails, and so is the target, hence + height.
-local function follow_chimney(unit)
-    local fx, wagon = unit.fx, unit.wagon
-    if not fx.running then return end
-    local drawn = wagon.draw_data
-    if drawn.orientation == fx.smoke_orientation and drawn.height == fx.smoke_height then return end
-    fx.smoke_orientation, fx.smoke_height = drawn.orientation, drawn.height
-    local position = wagon.position
-    local offset = {drawn.position.x - position.x, drawn.position.y - position.y + drawn.height - CHIMNEY[unit.name]}
-    for i, layer in ipairs(LAYERS[unit.name]) do
-        if layer.smoke then fx.layers[i].target = {entity = wagon, offset = offset} end
-    end
 end
 
 function fluid_machine.update(unit)
@@ -78,14 +63,8 @@ function fluid_machine.update(unit)
         object.animation_speed = running and layer.speed or 0
         if running or layer.always or (layer.idle and recipe) then shown[#shown + 1] = object else object.visible = false end
     end
-    fx.running, fx.recipe, fx.smoke_orientation = running, name, nil
-    follow_chimney(unit)
+    fx.running, fx.recipe = running, name
     parts.set(unit, shown)
-end
-
-function fluid_machine.move(unit)
-    parts.follow(unit)
-    follow_chimney(unit)
 end
 
 return fluid_machine

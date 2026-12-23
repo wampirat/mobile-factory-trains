@@ -20,7 +20,9 @@ function accumulator.update(unit)
             orientation = orientation, oriented_offset = {0, i == 1 and -2 or 2}
         })
     end
-    fx.light = rendering.draw_light{sprite = "utility/light_medium", color = COLOR, intensity = 0.4, scale = 1.2, target = wagon, surface = wagon.surface, visible = false}
+    fx.light = parts.attach_upright(wagon, rendering.draw_light{
+        sprite = "utility/light_medium", color = COLOR, intensity = 0.4, scale = 1.2, target = wagon, surface = wagon.surface, visible = false
+    })
     fx.state, fx.lamps, fx.held, fx.energy, fx.clock = 0, 0, 0, unit.machine.energy, 0
     parts.set(unit, {})
 end
