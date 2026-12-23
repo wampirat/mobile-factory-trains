@@ -382,6 +382,31 @@ local CASES = {
             check("they are in the wagon again", c.wagon.position.y < -25 and #network.construction_robots == 0 and cargo(c.wagon).get_item_count("construction-robot") == 8,
                 {c.wagon.position.y, #network.construction_robots, cargo(c.wagon).get_contents()})
         end},
+    {name = "roboport wagon from a blueprint", ticks = 60,
+        build = function(x, c)
+            track(x)
+            local wagon = put("roboport-wagon", x, 20)
+            local inventory = game.create_inventory(1)
+            inventory.insert("blueprint")
+            inventory[1].create_blueprint{surface = surface, force = "player", area = {{x - 2, 14}, {x + 2, 26}}, include_trains = true}
+            for _, entity in pairs(inventory[1].get_blueprint_entities() or {}) do
+                if entity.name == "roboport-wagon" then c.planned = true end
+            end
+            wagon.destroy()
+            inventory[1].build_blueprint{surface = surface, force = "player", position = {x, -20}, build_mode = defines.build_mode.forced}
+            for _, ghost in pairs(surface.find_entities_filtered{ghost_name = "roboport-wagon", area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}}) do
+                local _, built, requests = ghost.revive{raise_revive = true}
+                c.wagon, c.requests = built, requests
+            end
+            inventory.destroy()
+        end,
+        check = function(c)
+            check("the wagon is in the blueprint and can be built", c.planned and c.wagon ~= nil, {c.planned, c.wagon ~= nil})
+            if not c.wagon then return end
+            local grid = c.wagon.grid
+            check("it has its roboport", #grid.equipment == 1 and grid.equipment[1].name == "roboport-wagon-equipment", #grid.equipment)
+            check("and asks for nothing", not (c.requests and c.requests.valid))
+        end},
     {name = "tender", ticks = 60,
         build = function(x, c)
             track(x)
