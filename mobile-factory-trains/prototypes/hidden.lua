@@ -51,6 +51,7 @@ function hidden.copy(type, source, name)
   entity.selection_box = {{-1, -1}, {1, 1}}
   entity.rotatable = true
   entity.minable = nil
+  entity.next_upgrade, entity.fast_replaceable_group = nil, nil
   entity.water_reflection = nil
   entity.integration_patch = nil
   strip[type](entity)
