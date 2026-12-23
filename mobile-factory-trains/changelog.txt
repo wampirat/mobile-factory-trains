@@ -1,6 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-23
+  Graphics:
+    - The tender has three open bins that show which fuel it carries and how full it is
   Changes:
     - Rewrote the code of the mod. Trains with its wagons take less time to calculate, and trains without them almost none
     - Clicking the pumpjack wagon opens its pump, with the module slots and a button that empties it

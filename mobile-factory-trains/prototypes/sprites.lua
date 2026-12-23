@@ -127,6 +127,20 @@ function sprites.mining_ore()
   return result
 end
 
+-- Fuel in the bins of the tender, frames are fill levels. "side" is one of the two ends, for a full turn, "mid" the middle bin.
+-- Glass is drawn over the canisters. Chunks, cubes and glass are grey, tinted by scripts/effects/tender.lua
+function sprites.tender_fuel()
+  local description, result = described("tender-wagon"), {}
+  for _, look in ipairs({"chunks", "cubes", "logs", "cans", "glass"}) do
+    table.insert(result, part("tender-wagon", "side-" .. look, description["side_" .. look], description.levels, nil, 128))
+    -- 64 pictures for half a turn
+    local middle = part("tender-wagon", "mid-" .. look, description["mid_" .. look], description.levels)
+    middle.direction_count = 128
+    table.insert(result, middle)
+  end
+  return result
+end
+
 -- The smoke of the standalone buildings, moved so that its foot is at the target
 function sprites.refinery_effects()
   return {
