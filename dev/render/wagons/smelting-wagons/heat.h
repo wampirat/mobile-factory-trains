@@ -28,6 +28,7 @@ static void grateWindow(H& h, V a, bool electric) {
 
 // Chute from a bin down into the side of the furnace: (u0, z0) = bottom, (u1, z1) = top, half width 13. The ore on it slides by one
 // cell of three lumps per loop, so the loop has no seam
+static thread_local V lumpAt;  // the place on the lump of sliding ore that chute() found nearest, for its texture
 static void chute(H& h, V a, V r, float u0, float z0, float u1, float z1, int trim) {
   float g = box(a, {(u0 + u1) / 2, 0, (z0 + z1) / 2 + 4}, {(u1 - u0) / 2 + 6, 18, (z1 - z0) / 2 + 12}, 0); if (g > 10) { h.add(g, STEEL); return; }
   h.add(beam(a, {u0, 0, z0}, {u1, 0, z1}, 13, 1.6f), STEEL);
@@ -41,7 +42,8 @@ static void chute(H& h, V a, V r, float u0, float z0, float u1, float z1, int tr
     float x = s - C * k[0]; x -= C * roundf(x / C);
     V n{x, q.y - k[1], q.z - k[2] * .8f - 1.4f}; float b = k[3];
     float cut = max(fabsf(n.x * .8f + n.y * (b > 2 ? -.6f : .6f)), max(fabsf(n.y * .8f - n.z * .6f), fabsf(n.z * .8f + n.x * .5f)));
-    e = min(e, max(len(n) - k[2], cut - k[2] * .82f));
+    float dist = max(len(n) - k[2], cut - k[2] * .82f);
+    if (dist < e) { e = dist; lumpAt = n + V{b * 40, 0, 0}; }
   }
   h.add(max(max(e, 2 - q.x), q.x - L + 1) * .8f, POUR);
 }
@@ -101,6 +103,13 @@ static void fans(H& h, V p) {
   float pitch = 1.1f * sinf(an * 5), bl = fabsf(sinf(an * 2.5f)) * ro * .35f - 2.4f;
   h.add(max(max(bl, ro - 14.3f), fabsf(p.z - 161.5f - pitch) - 1.1f) * .6f, METAL + MOVING);
   h.add(cylz(r, {22, 0, 162}, 4.5f, 2.5f), YELLOW + MOVING);
+}
+// The place on a moving part where it was at rest, for its texture. Otherwise the dirt stays in place while the part moves, and the part
+// seems to shimmer. A part whose loop is shorter than a full turn repeats its dirt, mirrored so that there is no seam
+static V fanAtRest(V m) {
+  const float side = m.x < 0 ? -1.f : 1.f, X = m.x * side - 22, Y = m.y * side, ro = hypotf(X, Y), step = 6.2831853f / 5;
+  float an = atan2f(Y, X) - turn; an = fabsf(an - step * roundf(an / step));
+  return {(22 + ro * cosf(an)) * side, ro * sinf(an) * side, m.z};
 }
 static H furnace(V p) {
   H h{1e9f, NONE}; P3 q(p); V a = q.a;

@@ -270,7 +270,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   if (h.m == WAGON) return {0, 0, 0, cl((1 - (.38f + .62f * sh) * (.3f + .7f * ao)) * .9f) * sstep(52, 66, w.model(p).z) * (1 - sstep(176, 190, fabsf(w.model(p).x)))};
 
   V m = w.model(p);
-  if (moving) { V q = local(m); m = q.x < -28 && q.z < 168 ? rotY(q, {-TAIL, 0, CRANKZ}, turn) : toBeam(q); }  // the texture moves with the part
+  if (moving) m = atRest(local(m), h.m);
   float grime = fbm(m * .09f), fine = fbm(m * .55f), tiny = noise(m * 1.3f);
   float edge = cl((D(p - n * 1.8f) + 1.8f) / 1.4f);  // > 0 close to outer edges
   V alb, bare{.40f, .38f, .36f}; V glow{0, 0, 0}; float spec = .3f, gloss = 24, metal = 0;

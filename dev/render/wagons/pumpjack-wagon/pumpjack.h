@@ -36,6 +36,21 @@ static void moving(H& h, V b) {
   h.add(max(cyly(k, {-TAIL, 11.5f, CRANKZ}, 19, 3), k.x + TAIL - 3), RED + MOVING);
 }
 
+// The place on a moving part where it was at rest, for its texture. q = local point. Otherwise the dirt stays in place while the part
+// moves, and the part seems to shimmer
+static V atRest(V q, int material) {
+  if (material == STEEL || (material == RED && q.x < 0)) return rotY(q, {-TAIL, 0, CRANKZ}, turn);  // cranks
+  if (material == METAL && q.x < 0) {
+    const V b{q.x, fabsf(q.y), q.z}, pin{-TAIL + CRANK * cosf(turn), 13, CRANKZ + CRANK * sinf(turn)}, tail = rotY({-TAIL, 13, 190}, PIVOT, -beamAngle());
+    if (caps(b, pin, tail, 2.2f) < cyly(toBeam(b), {-TAIL, 0, 190}, 5, 13)) {  // pitman arm
+      const V pin0{-TAIL + CRANK, 13, CRANKZ}, d = norm(tail - pin), d0 = norm(V{-TAIL, 13, 190} - pin0), e = b - pin;
+      const float along = dot(e, d), across = e.x * d.z - e.z * d.x;
+      return {pin0.x + d0.x * along + d0.z * across, q.y, pin0.z + d0.z * along - d0.x * across};
+    }
+  }
+  if (material == METAL || material == RED) if (q.x > 40) return q - V{0, 0, 64 * sinf(beamAngle())};  // bridle and polished rod
+  return toBeam(q);
+}
 static void jack(H& h, V q) {
   V b{q.x, fabsf(q.y), q.z};
   // round platform on the lid of the tank
