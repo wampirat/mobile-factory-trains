@@ -1,0 +1,147 @@
+-- Trains that have a wagon of this mod. storage.trains[id] is
+--   train     the LuaTrain
+--   units     its cargo and fluid wagons, in order
+--   cargo     ordinary cargo wagons, which feed the machines and take their products
+--   tanks     all fluid wagons
+--   burners   locomotives and machines that burn fuel
+--   moving    whether it moved in the last tick
+--   travelled how far since the poles were moved
+-- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
+local drill = require("scripts.drill")
+local fluids = require("scripts.fluids")
+local fuel = require("scripts.fuel")
+local hidden = require("scripts.hidden")
+local items = require("scripts.items")
+local signals = require("scripts.signals")
+local units = require("scripts.units")
+local wagon_types = require("scripts.wagon-types")
+local wires = require("scripts.wires")
+
+local trains = {}
+
+local WORK_TICKS = 15   -- between two rounds of work for a train
+local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
+local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
+
+-- adopted = hidden entities from an older save, by the unit number of their wagon
+function trains.register(train, old_id_1, old_id_2, adopted)
+    if old_id_1 then storage.trains[old_id_1] = nil end
+    if old_id_2 then storage.trains[old_id_2] = nil end
+
+    local carriages, own = train.carriages, false
+    for _, carriage in pairs(carriages) do own = own or wagon_types[carriage.name] ~= nil end
+    if not own then
+        for _, carriage in pairs(carriages) do units.remove(carriage.unit_number) end
+        return
+    end
+
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, moving = false, travelled = 0}
+    for _, carriage in ipairs(carriages) do
+        if HAS_UNIT[carriage.type] then
+            local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
+            table.insert(record.units, unit)
+            if unit.machine and unit.machine.burner then table.insert(record.burners, unit.machine) end
+            if carriage.type == "fluid-wagon" then table.insert(record.tanks, carriage)
+            elseif not unit.machine then table.insert(record.cargo, carriage) end
+        elseif carriage.burner then
+            table.insert(record.burners, carriage)
+        end
+    end
+    wires.connect_train(record.units)
+    storage.trains[train.id] = record
+
+    for _, unit in ipairs(record.units) do
+        local effect = unit.machine and wagon_types[unit.name].effect
+        if effect then
+            effect.update(unit, record)
+            if effect.move then effect.move(unit, false) end
+        end
+    end
+end
+
+-- Items, fluids, fuel and signals
+local function work(record)
+    local stocks = {}
+    for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
+
+    local fuel_sources = {}
+    for _, unit in ipairs(record.units) do
+        local type = unit.machine and wagon_types[unit.name]
+        if type then
+            if type.drill then
+                drill.update(unit)
+                items.unload(unit.wagon.get_inventory(defines.inventory.cargo_wagon), stocks)
+            end
+            if type.fluids then fluids.exchange(unit.machine, record.tanks) end
+            if type.inputs then
+                local input, wanted = type.inputs(unit.machine)
+                if input and #wanted > 0 then
+                    items.supply(input, wanted, {items.stock_of(unit.wagon), table.unpack(stocks)})
+                end
+            end
+            if type.products then items.unload(unit.machine.get_output_inventory(), stocks) end
+            if type.fuel then
+                table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
+                table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))
+            end
+            if type.effect then type.effect.update(unit, record) end
+        end
+        signals.update(unit)
+    end
+    if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
+end
+
+-- The game moves only the wagons, so what is hidden in them is moved after them
+local function follow(record, speed)
+    record.travelled = record.travelled + math.abs(speed)
+    local move_poles = record.travelled > POLE_STEP or speed == 0
+    if move_poles then record.travelled = 0 end
+
+    for _, unit in ipairs(record.units) do
+        local wagon, machine = unit.wagon, unit.machine
+        local position = wagon.position
+        if move_poles then
+            unit.pole.teleport(position)
+            unit.combinator.teleport(position)
+        end
+        if machine then
+            local type = wagon_types[unit.name]
+            unit.moved = true
+            if not type.places_machine then machine.teleport(position) end
+            if unit.box then unit.box.teleport(position) end
+            local direction = hidden.direction_of(wagon)
+            if machine.direction ~= direction then machine.direction = direction end
+            if type.effect and type.effect.move then type.effect.move(unit, speed ~= 0) end
+        end
+    end
+end
+
+function trains.on_tick(event)
+    local turn = event.tick % WORK_TICKS
+    for id, record in pairs(storage.trains) do
+        if record.train.valid then
+            local speed = record.train.speed
+            if speed ~= 0 or record.moving then
+                follow(record, speed)
+                record.moving = speed ~= 0
+            end
+            if id % WORK_TICKS == turn then work(record) end
+        else
+            storage.trains[id] = nil
+        end
+    end
+end
+
+-- Effects that run between two rounds of work
+function trains.pulse(interval)
+    for _, record in pairs(storage.trains) do
+        if record.train.valid then
+            for _, unit in ipairs(record.units) do
+                local effect = unit.machine and wagon_types[unit.name].effect
+                if effect and effect.PULSE_TICKS == interval then effect.pulse(unit) end
+            end
+        end
+    end
+end
+
+return trains

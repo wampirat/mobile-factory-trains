@@ -1,0 +1,176 @@
+-- All wagons: the item, its recipe, the wagon and the hidden machine in it. data.lua makes the prototypes.
+-- What the script does with a wagon is in scripts/wagon-types.lua, and its technology in technologies.lua.
+--   base       vanilla wagon that it is made from and drawn on
+--   slots      size of its own cargo space; capacity on a fluid wagon
+--   machines   hidden entities, the first one named "<wagon>-slave"
+--   effects    animations and smoke that the script draws
+local hidden = require("prototypes.hidden")
+local sprites = require("prototypes.sprites")
+local turret = require("prototypes.turret")
+
+-- The smoke comes from the chimneys of the wagon, see scripts/effects
+local function without_smoke(energy_source)
+  local result = table.deepcopy(energy_source)
+  result.smoke = nil
+  return result
+end
+
+-- Takes the ore on elevated rails, where a drill cannot drop it into the wagon
+local function ore_box()
+  local box = hidden.copy("container", "wooden-chest", "mining-wagon-box")
+  box.hidden = true
+  box.selectable_in_game = false
+  box.inventory_size = 5
+  return box
+end
+
+return {
+  {
+    name = "tender-wagon", base = "cargo-wagon", color = {0.2, 0.2, 0.2}, craft_time = 5,
+    slots = 40,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "steel-chest", amount = 2},
+      {type = "item", name = "inserter", amount = 2},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("container", "steel-chest", "tender-wagon")}
+  },
+  {
+    name = "burner-wagon", base = "cargo-wagon", color = {0.5, 0.3, 0.2}, craft_time = 5,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "steel-furnace", amount = 1},
+      {type = "item", name = "burner-inserter", amount = 2},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "assembling-machine-3", "burner-wagon", {
+      crafting_categories = {"smelting"}, crafting_speed = 2, module_slots = 0, energy_source = without_smoke(data.raw.furnace["steel-furnace"].energy_source)
+    })},
+    effects = sprites.smelting_effects("burner-wagon")
+  },
+  {
+    name = "furnace-wagon", base = "cargo-wagon", color = {0.8, 0.3, 0.1}, craft_time = 10,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "electric-furnace", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 5},
+      {type = "item", name = "copper-cable", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "assembling-machine-3", "furnace-wagon", {
+      crafting_categories = {"smelting"}, crafting_speed = 2, energy_source = table.deepcopy(data.raw.furnace["electric-furnace"].energy_source)
+    })},
+    effects = sprites.smelting_effects("furnace-wagon")
+  },
+  {
+    name = "assembler-wagon", base = "cargo-wagon", color = {0.2, 0.5, 0.8}, craft_time = 12,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "assembling-machine-3", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 5},
+      {type = "item", name = "iron-gear-wheel", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "assembling-machine-3", "assembler-wagon", {crafting_speed = 1.25})}
+  },
+  {
+    name = "power-plant-wagon", base = "cargo-wagon", color = {0.9, 0.8, 0.2}, craft_time = 10,
+    slots = 20,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "steam-engine", amount = 1},
+      {type = "item", name = "boiler", amount = 1},
+      {type = "item", name = "copper-cable", amount = 15}
+    },
+    machines = {hidden.machine("burner-generator", "burner-generator", "power-plant-wagon", {
+      burner = without_smoke(data.raw["burner-generator"]["burner-generator"].burner)
+    })},
+    effects = sprites.power_plant_effects()
+  },
+  {
+    name = "defense-wagon", base = "cargo-wagon", color = {0.7, 0.1, 0.1}, craft_time = 10,
+    slots = 20,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "laser-turret", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 5},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = turret.machines()
+  },
+  {
+    name = "lab-wagon", base = "cargo-wagon", color = {0.6, 0.2, 0.8}, craft_time = 12,
+    slots = 20,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "lab", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 5},
+      {type = "item", name = "copper-cable", amount = 10}
+    },
+    machines = {hidden.machine("lab", "lab", "lab-wagon", {researching_speed = 1.5})}
+  },
+  {
+    name = "refinery-wagon", base = "cargo-wagon", color = {0.3, 0.3, 0.3}, craft_time = 15,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "oil-refinery", amount = 1},
+      {type = "item", name = "pipe", amount = 10},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "oil-refinery", "refinery-wagon", {crafting_categories = {"oil-processing"}})},
+    effects = sprites.refinery_effects()
+  },
+  {
+    name = "chemical-wagon", base = "cargo-wagon", color = {0.1, 0.7, 0.2}, craft_time = 15,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "chemical-plant", amount = 1},
+      {type = "item", name = "pipe", amount = 10},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "chemical-plant", "chemical-wagon", {crafting_categories = {"chemistry"}})},
+    effects = sprites.chemical_effects()
+  },
+  {
+    name = "radar-wagon", base = "cargo-wagon", color = {0.1, 0.6, 0.7}, craft_time = 8,
+    slots = 20,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "radar", amount = 1},
+      {type = "item", name = "electronic-circuit", amount = 10},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("radar", "radar", "radar-wagon")},
+    effects = sprites.radar_dish()
+  },
+  {
+    name = "mining-wagon", base = "cargo-wagon", color = {0.4, 0.7, 0.3}, craft_time = 10,
+    slots = 5, -- one for each ore of Nauvis, or a mixed deposit would stop the drill
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "electric-mining-drill", amount = 1},
+      {type = "item", name = "electronic-circuit", amount = 5},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("mining-drill", "electric-mining-drill", "mining-wagon", {
+      resource_searching_radius = 3, vector_to_place_result = {0, 0},
+      radius_visualisation_picture = data.raw["mining-drill"]["electric-mining-drill"].radius_visualisation_picture
+    }), ore_box()},
+    effects = sprites.mining_ore()
+  },
+  {
+    name = "pumpjack-wagon", base = "fluid-wagon", color = {0.2, 0.6, 0.6}, craft_time = 10,
+    capacity = 0,
+    ingredients = {
+      {type = "item", name = "fluid-wagon", amount = 1},
+      {type = "item", name = "pumpjack", amount = 1},
+      {type = "item", name = "pipe", amount = 10},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("mining-drill", "pumpjack", "pumpjack-wagon", {resource_searching_radius = 3, vector_to_place_result = {0, 0}})}
+  }
+}
