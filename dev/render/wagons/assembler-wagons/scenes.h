@@ -62,6 +62,50 @@ static void works(H& h, V p, const P3& q) {
   V d = q.s - V{-33, 17.5f, 141}; float ro = hypotf(d.x, d.y), an = atan2f(d.y, d.x) - turn * 1.5707963f;
   h.add(max(max(fabsf(sinf(an * 2)) * ro * .5f - 1.6f, ro - 7.5f), fabsf(d.z) - 1.2f) * .7f, METAL + MOVING);
 }
+// Coordinates of one sloped long wall of the wagon: x along the wagon, y up the wall from its lower part to 0 at the roof, z out of it
+static V onWall(V s) { V d = s - V{0, 30, 109}; return {d.x, d.z * .866f - d.y * .5f, d.y * .866f + d.z * .5f}; }
+// Tier 3: three pistons on each wall of both end segments, one after the other like in an engine
+static const float PISTON[] = {104, 125, 146};
+static void pistonHouses(H& h, V w) {
+  h.add(box(w, {125, -32, 1}, {32, 29, 1.6f}), BLACK);
+  h.add(box(w, {125, -60, 3}, {33, 2.4f, 5}), STEEL);
+  h.add(caps(w, {99, -6, 9}, {151, -6, 9}, 2.6f), COPPER);
+  for (float u : PISTON) {
+    h.add(cyly(w, {u, -18, 6}, 7, 11, 2), TINT);
+    h.add(cyly(w, {u, -28, 6}, 7.8f, 1.8f), STEEL);
+    h.add(cyly(w, {u, -9, 6}, 7.8f, 1.6f), STEEL);
+    for (int i = -1; i <= 1; i += 2) h.add(box(w, {u + i * 8.2f, -44, 3}, {1.2f, 15, 2.6f}), METAL);  // rails
+  }
+  // hose from the control panel
+  h.add(caps(w, {28, -16, 5}, {62, -10, 9}, 2.2f), RED);
+  h.add(caps(w, {62, -10, 9}, {99, -6, 9}, 2.2f), RED);
+}
+static void pistons(H& h, V w) {
+  for (int i = 0; i < 3; i++) {
+    float y = -43 + 9 * cosf((turn + i / 3.f) * 6.2831853f);
+    h.add(caps(w, {PISTON[i], y, 6}, {PISTON[i], y + 24, 6}, 3), METAL + MOVING);
+    h.add(box(w, {PISTON[i], y, 6}, {6.8f, 4.4f, 5}), YELLOW + MOVING);
+    h.add(box(w, {PISTON[i], y - 4.6f, 6}, {5, 1.4f, 4}), STEEL + MOVING);
+  }
+}
+// Tier 3: the control panel in the middle of both walls. Its lamps show how far the current product is
+static const int LAMPS = 10;
+static V onPanel(V s) { V w = onWall(s); return {w.x, w.y + 28, w.z - 4.6f}; }
+static int lampOf(V s) { return (int)cl(roundf(onPanel(s).x / 4.2f + 4.5f), 0, LAMPS - 1); }
+static void panel(H& h, V s) {
+  V p = onPanel(s);
+  h.add(box(p, {0, 0, -2}, {28, 16, 4}, 2), TINT);
+  h.add(box(p, {0, 0, 1}, {25, 13, 2}), BLACK);
+  for (int i = -1; i <= 1; i += 2) h.add(caps(p, {i * 20.f, 12, -3}, {i * 20.f, 32, -9}, 2.4f), STEEL);
+  float x = p.x - (lampOf(s) - 4.5f) * 4.2f;
+  h.add(max(box(p, {0, 5, 3}, {23, 5.6f, 1.6f}), -box(p, {0, 5, 4}, {21.4f, 4, 3}, 0)), METAL);
+  h.add(box({x, p.y, p.z}, {0, 5, 3}, {1.6f, 3.5f, 1.4f}, .5f), GAUGE);
+  h.add(gear(p, {-17, -6, 3.4f}, 4.6f, 1.2f, 8, 4, 0), COPPER);
+  h.add(cylz(p, {-5, -6, 3}, 4.7f, 1.4f), METAL); h.add(cylz(p, {-5, -6, 3}, 3.7f, 1.8f), WHITE);
+  h.add(caps(p, {-5, -7, 5}, {-3, -4, 5}, .7f), RED);
+  h.add(cylz(p, {5, -6, 3}, 2.4f, 2.2f), RED); h.add(cylz(p, {11, -6, 3}, 2.4f, 2.2f), YELLOW);
+  h.add(caps(p, {19, -9, 3}, {19, -3, 7}, 1.3f), STEEL); h.add(ball(p, {19, -3, 7}, 2.2f), RED);
+}
 static H assembler(V p) {
   H h{1e9f, NONE}; P3 q(p); V a = q.a, s = q.s, r = q.r;
   deck(h, a, 0, 57, 36, TINT);
@@ -95,6 +139,11 @@ static H assembler(V p) {
     }
   }
   if (iconOnly) return h;
+  if (tier == 3) {
+    if (nearBox(h, s, {0, 50, 92}, {33, 18, 26})) panel(h, s);
+    V w = onWall(a);
+    if (nearBox(h, w, {92, -32, 6}, {68, 34, 12})) { pistonHouses(h, w); if (part != BODY) pistons(h, w); }
+  }
   deck(h, a, 125, 46, 30, TINT);
   if (nearBox(h, a, {125, 0, 141}, {54, 34, 32})) {
     for (int i = 0; i < 4; i++) h.add(box(r, {99.f + (i & 1), 12, 119.f + i * 3.4f}, {10, 9, 1.4f}, .5f), i & 1 ? COPPER : METAL);

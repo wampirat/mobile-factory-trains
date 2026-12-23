@@ -73,13 +73,13 @@ parts = [
     "body = " + pack("", load("rgba", "RGBA", (480, 448)), (240, 310), 8, 8, 0.5),
     "shadow = " + pack("-shadow", load("shadow", "L", (400, 224)), (140, 110), 8, 16, 1),
 ]
-W, H, PHASES = 130, 130, 16
+PHASES = 16
 
 
-def pack_moving(ext, turn, reach, height):
+def pack_moving(ext, turn, reach, height, W=130):
     """Parts drawn by script. turn = the part of a circle that the 128 directions cover. Picture t is drawn for a wagon whose orientation
     on the map is o, and the game turns oriented_offset {0, -reach} by o. The rest of the way to the part is in the frames"""
-    images = []
+    images, H = [], W
     for n, im in enumerate(load(ext, "RGBA", (W, H * PHASES))):
         t = turn * math.pi * n / 128
         long = 1 + 0.245 * math.cos(t) ** 2  # View.st in render.cpp
@@ -98,6 +98,17 @@ def pack_moving(ext, turn, reach, height):
 if os.path.exists(os.path.join(frames, "000.works")):
     pack_moving("works", 1, 0, 136)
     pack_moving("arm", 2, 125, 140)
+# Only tier 3 has pistons and a control panel on its walls
+if os.path.exists(os.path.join(frames, "000.pistons")):
+    pack_moving("pistons", 2, 125, 84, 180)
+    gauge = []
+    for i, im in enumerate(load("gauge", "RGBA", (160, 1200))):
+        x, y = drawn_shift(math.pi * i / 128)
+        for k in range(10):
+            canvas = Image.new("RGBA", (300, 300))
+            canvas.paste(im.crop((0, k * 120, 160, k * 120 + 120)), (70 + round(x), 90 + round(y)))
+            gauge.append(canvas)
+    parts.append("gauge = " + pack("-gauge", gauge, (150, 150 + round(87 * math.sqrt(0.5))), 32, 40, 0.5))
 slope = os.path.join(frames, "slope")  # from render <wagon> <frames dir>/slope <samples> <threads> all slope
 if os.path.isdir(slope):
     parts.append("slope = " + pack("-slope", load("rgba", "RGBA", (480, 512), 80, slope), (240, 310), 8, 5, 0.5))
