@@ -5,7 +5,10 @@
 --   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
 --   fluids    true: fluids are exchanged with fluid wagons
 --   drill     true: the machine looks for resources under the wagon, see drill.lua
+--   beacon    true: the modules in it affect all machines of the train, see beacon.lua
 --   fuel      true: its cargo fuels the whole train
+--   robots    true: it has a personal roboport, see roboport.lua
+--   own_window  true: a click opens the wagon and not the machine
 --   effect    module that draws the moving parts, all functions but update are optional:
 --               update(unit, train)  when the wagon is new, then every 15 ticks
 --               move(unit, moving)   every tick while the train moves, and once when it has stopped
@@ -25,8 +28,12 @@ return {
     ["assembler-wagon-1"] = {inputs = items.for_recipe, products = true, effect = assembler},
     ["assembler-wagon-2"] = {inputs = items.for_recipe, products = true, fluids = true, effect = assembler},
     ["assembler-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = assembler},
+    ["centrifuge-wagon"] = {inputs = items.for_recipe, products = true, effect = require("scripts.effects.centrifuge")},
+    ["beacon-wagon"] = {beacon = true, effect = require("scripts.effects.beacon")},
     ["power-plant-wagon"] = {effect = require("scripts.effects.power-plant")},
     ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, effect = require("scripts.effects.reactor")},
+    ["accumulator-wagon"] = {effect = require("scripts.effects.accumulator")},
+    ["roboport-wagon"] = {robots = true, own_window = true, effect = require("scripts.effects.roboport")},
     ["defense-wagon"] = {effect = require("scripts.effects.turret"), places_machine = true},
     ["lab-wagon"] = {inputs = items.for_research, effect = require("scripts.effects.lab")},
     ["refinery-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},

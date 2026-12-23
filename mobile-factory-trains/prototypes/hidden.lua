@@ -37,6 +37,18 @@ local strip = {
   ["container"] = function(machine) machine.picture = util.empty_sprite() end,
   ["burner-generator"] = function(machine) machine.idle_animation, machine.animation = util.empty_sprite(), util.empty_sprite() end,
   ["assembling-machine"] = function(machine) machine.graphics_set = nil end,
+  ["beacon"] = function(machine)
+    machine.graphics_set = {animation_list = {}}
+    machine.radius_visualisation_picture = nil
+  end,
+  ["accumulator"] = function(machine) machine.chargable_graphics = nil end,
+  ["electric-energy-interface"] = function(machine) machine.picture = util.empty_sprite() end,
+  ["roboport"] = function(machine)
+    for _, field in pairs({"base", "base_patch", "base_animation", "door_animation_up", "door_animation_down", "frozen_patch"}) do machine[field] = nil end
+    machine.draw_logistic_radius_visualization, machine.draw_construction_radius_visualization = false, false
+    machine.working_sound, machine.open_door_trigger_effect, machine.close_door_trigger_effect = nil, nil, nil
+  end,
+  ["logistic-container"] = function(machine) machine.animation, machine.picture, machine.landing_location_offset = nil, util.empty_sprite(), nil end,
   ["electric-pole"] = function(machine) machine.pictures = empty_rotated() end,
   ["constant-combinator"] = function(machine) machine.sprites, machine.activity_led_sprites = empty_sides(), empty_sides() end
 }
