@@ -14,6 +14,7 @@
 --   places_machine  true: the effect puts the hidden machine where it has to be
 local items = require("scripts.items")
 
+local assembler = require("scripts.effects.assembler")
 local smelting = require("scripts.effects.smelting")
 local fluid_machine = require("scripts.effects.fluid-machine")
 
@@ -21,7 +22,9 @@ return {
     ["tender-wagon"] = {fuel = true, effect = require("scripts.effects.tender")},
     ["burner-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
     ["furnace-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
-    ["assembler-wagon"] = {inputs = items.for_recipe, products = true, fluids = true},
+    ["assembler-wagon-1"] = {inputs = items.for_recipe, products = true, effect = assembler},
+    ["assembler-wagon-2"] = {inputs = items.for_recipe, products = true, fluids = true, effect = assembler},
+    ["assembler-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = assembler},
     ["power-plant-wagon"] = {effect = require("scripts.effects.power-plant")},
     ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, effect = require("scripts.effects.reactor")},
     ["defense-wagon"] = {effect = require("scripts.effects.turret"), places_machine = true},
