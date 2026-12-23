@@ -62,6 +62,7 @@ Both work only while the train stands on level track on the ground, not on ramps
 * **Radar wagon:** scans the area around the train as it travels.
 
 ---
+
 ## 🎬 Made to be watched
 
 Every wagon has its own graphics. Drills turn, pumpjacks nod, robot arms and pistons move, furnaces glow, chimneys smoke, and the ore, fuel and fluids on board are visible in their own colours. The wagons also stay animated on ramps and elevated rails.
