@@ -2,6 +2,7 @@
 local parts = require("scripts.effects.parts")
 local beacon = {move = parts.follow}
 
+parts.use_ramps("beacon-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.beacon-wagon.ramp"))
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.beacon-wagon.points")
 local PULSE_SPEED = 0.25 -- pictures per tick, 8 for one pulse to the next
 local LAMPS = 3

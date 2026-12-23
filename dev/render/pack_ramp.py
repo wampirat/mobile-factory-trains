@@ -10,7 +10,9 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageChops, ImageFilter
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "wagons", "power-plant-wagon"))
+for folder in ("power-plant-wagon", "robot-and-accumulator-wagons"):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "wagons", folder))
+import arcs
 import sparks
 
 name, frames, mod, quant = sys.argv[1:5]
@@ -27,6 +29,13 @@ WHOLE = (None, None, (480, 512), 1)
 FLUID, PUMPS = (0, 99, (220, 240)), (0, 148, (220, 240))
 SMELTING = [("ore", "ramp-ore", *WHOLE, RGBA), ("pour", "ramp-pour", 0, 113, (300, 300), 6, RGBA),
             ("fire", "ramp-fire", *FLUID, 16, RGBA), ("light", "ramp-light", *WHOLE, RGBA)]
+
+
+def small(key, u, z, w, h, phases):
+    """A part from PARTS in scenes.h of the four newest wagons, whose canvases are larger on ramps."""
+    return key, f"ramp-{key}", u, z, (w + 60, h + 80), phases, RGBA
+
+
 PARTS = {
     "mining-wagon": [
         ("ore", "ramp-load", 125, 128, (180, 220), 8, GREY), ("ore2", "ramp-load", 125, 128, (180, 220), 8, GREY2),
@@ -44,6 +53,13 @@ PARTS = {
                         ("pistons", "ramp-pistons", 125, 84, (230, 230), 16, RGBA), ("gauge", "ramp-gauge", 0, 87, (200, 220), 10, RGBA)],
     "assembler-wagon-1": [], "assembler-wagon-2": [],  # they use the parts of assembler-wagon
     "lab-wagon": [(f"light-{k + 1}", "ramp-lights", *WHOLE, k) for k in range(6)],
+    "centrifuge-wagon": [small(end + key, u, z, w, h, phases) for end, u in (("", 0), ("end-", 120))
+                         for key, z, w, h, phases in (("drum", 140, 80, 100, 8), ("glow", 140, 116, 120, 8), ("core", 160, 108, 120, 5))],
+    "beacon-wagon": [small("module", 106, 128, 60, 60, 1), small("stripe", 106, 128, 60, 60, 1), small("lamps", 106, 128, 72, 72, 3),
+                     small("wires", 54, 128, 124, 116, 8), small("mast", 0, 160, 80, 120, 8)],
+    "roboport-wagon": [small("door", 0, 163, 72, 60, 8), small("antenna", 166, 158, 64, 56, 8), small("robots", 118, 134, 112, 104, 2)],
+    "accumulator-wagon": [("glow", "ramp-glow", *WHOLE, RGBA), small("gauge", 0, 86, 160, 160, 10),
+                          ("arcs", None, 0, arcs.MIDDLE, (arcs.W, arcs.H), 8, "arcs"), ("end-arcs", None, arcs.PITCH, arcs.MIDDLE, (arcs.W, arcs.H), 8, "arcs")],
     "radar-wagon": [("dish", "ramp-dish", 0, 124, (220, 260), 16, RGBA)],
     "tender-wagon": [(f"{bin_}-{look}", f"ramp-{bin_}-{'cans' if look == 'glass' else look}", u, 128, (180, 220), 6, look)
                      for bin_, u in (("side", 125), ("mid", 0)) for look in ("chunks", "cubes", "logs", "cans", "glass")],
@@ -88,11 +104,9 @@ def pack(suffix, images, origin, columns, rows, scale):
             f"scale = {scale}, shift = {{{sx}, {sy}}}")
 
 
-def offset(j, u, z):
-    """Where the middle of picture j belongs, in tiles from draw_data.position. The same as View::screen in render.cpp."""
-    if u is None:
-        return 0, 0
-    i, u = j % 80, u if j < 80 else -u
+def screen(j, u, v, z):
+    """Where a point of the model is in picture j, in pixels from the wagon's origin. The same as View::screen in render.cpp."""
+    i = j % 80
     k = i % 40
     a = math.radians(25 - 1.25 * k if k < 20 else -1.25 * (k - 19))
     north = i < 40
@@ -100,8 +114,16 @@ def offset(j, u, z):
     x = along * math.cos(a) - (z - 3) * math.sin(a)
     up = 3 + along * math.sin(a) + (z - 3) * math.cos(a)
     if not north:
-        return round(x) / 64, round(-up * K) / 64
-    return 0, round((-x - up) * K) / 64
+        return x, (v - up) * K
+    return v, (-x - up) * K
+
+
+def offset(j, u, z):
+    """Where the middle of picture j belongs, in tiles from draw_data.position."""
+    if u is None:
+        return 0, 0
+    x, y = screen(j, u if j < 80 else -u, 0, z)
+    return round(x) / 64, round(y) / 64
 
 
 def read(path, mode, size):
@@ -140,10 +162,12 @@ def light(im):
     return Image.merge("RGBA", (white, white, white, alpha))
 
 
-def pictures(j, ext, size, phases, kind):
+def pictures(j, ext, size, phases, kind, u):
     """All phases of picture j."""
     if kind == "sparks":  # drawn here, the last one is empty
         return [sparks.sparks(j, k, lambda i, *p: sparks.project_ramp(i, *p)) if k < 6 else Image.new("RGBA", (sparks.W, sparks.H)) for k in range(phases)]
+    if kind == "arcs":
+        return arcs.draw_ramp(j, u, screen)
     path = f"{frames}/{j:03}.{ext}"
     w, h = size
     if isinstance(kind, int):
@@ -170,7 +194,7 @@ def part(entry):
     count = 160 if u else 80
     if kind == "sparks":
         size = sparks.W, sparks.H
-    images = [im for j in range(count) for im in pictures(j, ext, size, phases, kind)]
+    images = [im for j in range(count) for im in pictures(j, ext, size, phases, kind, u or 0)]
     if u is not None and kind != "sparks":
         check(key, images)
     # Sheets of up to 4096 pixels

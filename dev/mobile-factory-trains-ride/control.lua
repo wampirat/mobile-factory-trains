@@ -17,6 +17,10 @@ local function feed(wagon, machine)
     elseif name:find("assembler", 1, true) then machine.set_recipe("iron-gear-wheel") machine.insert{name = "iron-plate", count = 200}
     elseif name == "power-plant-wagon" then machine.insert{name = "coal", count = 50}
     elseif name == "reactor-wagon" then machine.insert{name = "uranium-fuel-cell", count = 5}
+    elseif name == "centrifuge-wagon" then machine.set_recipe("uranium-processing") machine.insert{name = "uranium-ore", count = 100}
+    elseif name == "beacon-wagon" then machine.insert{name = "speed-module-3", count = 1} machine.insert{name = "efficiency-module-2", count = 1}
+    elseif name == "roboport-wagon" then wagon.insert{name = "construction-robot", count = 10}
+    elseif name == "accumulator-wagon" then machine.energy = 6e7
     elseif name == "tender-wagon" then -- three kinds, one in each bin
         for item, count in pairs({["coal"] = 700, ["solid-fuel"] = 500, ["rocket-fuel"] = 100}) do wagon.insert{name = item, count = count} end
     elseif name == "lab-wagon" then
@@ -78,6 +82,10 @@ script.on_event(defines.events.on_tick, function(event)
         if tick == 30 then
             local machine = wagon.surface.find_entities_filtered{name = wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
             if machine then feed(wagon, machine) else log("SHOT FAIL no machine on track " .. ride.key) end
+        end
+        if tick > 30 and wagon.name == "accumulator-wagon" then -- charges on two tracks and gives power on the others
+            local machine = wagon.surface.find_entities_filtered{name = "accumulator-wagon-slave", position = wagon.position, radius = 3}[1]
+            machine.energy = machine.energy + ((ride.key == "n" or ride.key == "e") and 5e4 or -5e4)
         end
         if tick >= FIRST and tick <= LAST then
             wagon.train.manual_mode = true

@@ -778,7 +778,10 @@ local ON_RAMP = {
     ["furnace-wagon"] = {3, function(_, machine) machine.set_recipe("iron-plate") machine.insert{name = "iron-ore", count = 50} end},
     ["assembler-wagon-1"] = {1}, ["assembler-wagon-2"] = {3}, ["assembler-wagon"] = {5}, ["power-plant-wagon"] = {1}, ["reactor-wagon"] = {2},
     ["refinery-wagon"] = {2, function(_, machine) machine.set_recipe("basic-oil-processing") end}, ["chemical-wagon"] = {1}, ["radar-wagon"] = {1},
-    ["mining-wagon"] = {2, function(wagon) wagon.insert{name = "iron-ore", count = 100} end}
+    ["mining-wagon"] = {2, function(wagon) wagon.insert{name = "iron-ore", count = 100} end},
+    ["roboport-wagon"] = {5, function(wagon) wagon.insert{name = "construction-robot", count = 4} end}, ["centrifuge-wagon"] = {6},
+    ["accumulator-wagon"] = {1, function(_, machine) machine.energy = 5e7 end},
+    ["beacon-wagon"] = {4, function(_, machine) machine.insert{name = "speed-module", count = 2} end}
 }
 for name, wanted in pairs(ON_RAMP) do
     CASES[#CASES + 1] = {name = name .. " on a ramp", elevated = true, ticks = 60,

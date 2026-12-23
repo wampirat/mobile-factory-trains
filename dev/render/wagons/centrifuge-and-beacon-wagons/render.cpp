@@ -78,6 +78,7 @@ static bool iconOnly = false;    // only the centre machine, without the wagon
 enum { BODY, DRUM, CORE, MODULE, STRIPE, LAMPS, WIRES, PULSED, WHOLE };  // body without the moving parts, one of the parts, everything
 static thread_local int part = WHOLE;
 static thread_local int phase;   // picture of the moving part
+static thread_local float from = -1e9f, to = 1e9f;  // on ramps only this stretch of the wagon, along u, so that a part does not show the next one
 
 #include "scenes.h"
 
@@ -104,6 +105,11 @@ struct View {
   V model(V p) const {
     float u = p.x * s - p.y * c, z = p.z - 3;
     return {(u * pc + z * ps) / st, p.x * c + p.y * s, 3 + z * pc - u * ps};
+  }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin. In whole pixels
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = roundf(u * s); y = roundf((-u * c - z) * .70710678f + dy);
   }
   // A direction given for level track, turned with the wagon
   V tilt(V d) const {
@@ -145,7 +151,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   if (!hit) return {0, 0, 0, 0};
   bool moving = h.m & MOVING;
   h.m &= MOVING - 1;
-  if (part != BODY && part != WHOLE && !moving) return {0, 0, 0, 0};
+  if (part != BODY && part != WHOLE && (!moving || w.model(p).x < from || w.model(p).x > to)) return {0, 0, 0, 0};
   const float e = .35f;
   auto D = [&](V q) { return mapAll(w, q).d; };
   V n = norm({D(p + V{e, 0, 0}) - D(p - V{e, 0, 0}), D(p + V{0, e, 0}) - D(p - V{0, e, 0}), D(p + V{0, 0, e}) - D(p - V{0, 0, e})});
@@ -224,9 +230,10 @@ static V lightOn(const View& w, float sx, float sy, int kind) {
   sy -= w.dy;
   V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}; float t = 0;
   for (int i = 0; i < 160; i++) {
-    V p = o + d * t; if (p.z < 0) break;
+    V p = o + d * t; if (p.z < w.bottom()) break;
     H h = mapAll(w, p);
     if (h.d >= .12f) { t += h.d * .9f; continue; }
+    if (w.model(p).x < from || w.model(p).x > to) break;
     return light(kind, w.model(p), h.m & (MOVING - 1)) * (h.m == WAGON ? .5f : 1);
   }
   return {0, 0, 0};
@@ -255,22 +262,34 @@ int main(int c, char** v) {
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < 128; i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
-  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
+  // ramp-<mode>: the same for the 80 slopes, for pack_ramp.py. body goes into <outdir>/slope, in place of the mode slope, when the moving parts have own pictures
+  const bool ramp = mode.rfind("ramp-", 0) == 0; const string pre = ramp && mode != "ramp-body" ? "ramp-" : ""; if (ramp) mode = mode.substr(5);
+  sloped = mode == "slope" || ramp;
+  bool ends = false;  // on ramps 160 pictures: the front end for all slopes, then the other one
+  for (auto& q : PARTS) if (mode == q.name) ends = q.full;
+  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < (ramp && ends ? 160 : 80); i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
   if (!found) { fprintf(stderr, "no model %s here, see dev/render/wagons\n", v[1]); return 2; }
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
+  // On ramps the small canvases are 60 wider and 80 higher
   // the others: small canvases around a point of the wagon, one below the other for each picture, see PARTS. Light has its strength as alpha
   for (auto& P : PARTS) if (mode == P.name) {
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       part = P.part;
       for (int j; (j = nx++) < (int)fr.size();) {
-        View w(P.full ? fr[j] * 2 : fr[j]);
-        float cx = P.at.x * w.st * w.s - P.w / 2, cy = (-P.at.x * w.st * w.c - P.at.z) * K - P.h / 2;
-        vector<unsigned char> b(P.w * P.h * P.n * 4);
-        for (int y = 0; y < P.h; y++) for (int x = 0; x < P.w; x++) for (phase = 0; phase < P.n; phase++) {
+        const int W = P.w + (ramp ? 60 : 0), Hh = P.h + (ramp ? 80 : 0);
+        View w(ramp ? fr[j] % 80 : P.full ? fr[j] * 2 : fr[j]);
+        float cx = P.at.x * w.st * w.s, cy = (-P.at.x * w.st * w.c - P.at.z) * K;
+        if (ramp) {
+          const float end = fr[j] < 80 ? 1 : -1, near = scene == centrifuges ? PITCH / 2 : 0;
+          w.screen(end * P.at.x, P.at.z, cx, cy);
+          from = P.full ? end > 0 ? near : -1e9f : near > 0 ? -near : -1e9f; to = P.full ? end > 0 ? 1e9f : -near : near > 0 ? near : 1e9f;
+        }
+        cx -= W / 2; cy -= Hh / 2;
+        vector<unsigned char> b(W * Hh * P.n * 4);
+        for (int y = 0; y < Hh; y++) for (int x = 0; x < W; x++) for (phase = 0; phase < P.n; phase++) {
           V c{0, 0, 0}; float al = 0;
           for (int q = 0; q < ss * ss; q++) {
             float X = cx + x + (q % ss + .5f) / ss, Y = cy + y + (q / ss + .5f) / ss;
@@ -279,10 +298,10 @@ int main(int c, char** v) {
           }
           if (P.lit) { al = max(c.x, max(c.y, c.z)); if (al < .012f * ss * ss) al = 0; }
           if (al <= 0) continue;
-          unsigned char* o = &b[((phase * P.h + y) * P.w + x) * 4];
+          unsigned char* o = &b[((phase * Hh + y) * W + x) * 4];
           o[0] = 255 * cl(c.x / al); o[1] = 255 * cl(c.y / al); o[2] = 255 * cl(c.z / al); o[3] = 255 * cl(al / (ss * ss));
         }
-        save(out, fr[j], P.name, b);
+        save(out, fr[j], (pre + P.name).c_str(), b);
       }
     });
     for (auto& t : ts) t.join();
