@@ -5,6 +5,7 @@ local parts = require("scripts.effects.parts")
 local mining = {PULSE_TICKS = 5, move = parts.follow}
 
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.mining-wagon.points")
+parts.use_ramps("mining-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.mining-wagon.ramp"))
 local LEVELS = 8          -- frames of the ore sheets, from a few chunks to a heap
 local DRILL_SPIN = 0.25   -- frames per tick
 local BELT_SPEED = 0.2

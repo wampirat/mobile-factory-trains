@@ -188,7 +188,7 @@ return {
       resource_searching_radius = 3, vector_to_place_result = {0, 0},
       radius_visualisation_picture = data.raw["mining-drill"]["electric-mining-drill"].radius_visualisation_picture
     }), ore_box()},
-    effects = sprites.mining_ore()
+    effects = sprites.mining_effects()
   },
   {
     name = "pumpjack-wagon", base = "fluid-wagon", color = {0.2, 0.6, 0.6}, craft_time = 10,

@@ -52,6 +52,15 @@ local function part(wagon, key, sprite, frames, extra, turn)
   return result
 end
 
+-- The same parts on ramps, "<wagon>-<key>-ramp": the directions are the 80 slopes, for scripts/effects/parts.lua
+function sprites.ramp_parts(wagon)
+  local result = {}
+  for key, sheet in pairs(described(wagon, "ramp")) do
+    table.insert(result, part(wagon, key .. "-ramp", sheet, sheet.frame_count, {apply_projection = false}, sheet.direction_count))
+  end
+  return result
+end
+
 -- Draws the machine on the wagon, and adds its moving part and lights if it has them
 function sprites.apply(entity)
   local wagon, description = entity.name, described(entity.name)
@@ -119,11 +128,12 @@ function sprites.smelting_effects(wagon)
 end
 
 -- Ore in the bins and on the conveyors of the mining wagon. Each sheet shows one of the two ends, for a full turn
-function sprites.mining_ore()
+function sprites.mining_effects()
   local description, result = described("mining-wagon"), {}
   for i, key in ipairs({"ore", "ore2", "belt", "belt2"}) do
     result[i] = part("mining-wagon", key, description[key], 8, nil, 128)
   end
+  for _, animation in ipairs(sprites.ramp_parts("mining-wagon")) do table.insert(result, animation) end
   return result
 end
 
