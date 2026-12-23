@@ -4,7 +4,7 @@
 
 ---
 
-## What is Mobile Factory Train Suite?
+## 🚂 What is Mobile Factory Train Suite?
 
 The mod turns trains from a way to move items into factories on rails. It adds **19 wagons with working machines inside**. A train can smelt, craft, refine oil, process uranium, do research, make its own power and defend itself while it is on its way. When it stops, it can also mine ore, pump oil and build.
 
@@ -15,7 +15,7 @@ All wagons of a train work together:
 * **Power:** the whole train is one electric network. One generator wagon can supply every machine in it.
 * **Circuit network:** the machines of the train share one circuit network, which also carries the contents of every wagon.
 
-### Your first factory train
+### 🏁 Your first factory train
 
 1. Couple a locomotive, a tender, a power plant wagon, an assembler wagon and a cargo wagon.
 2. Put fuel into the tender. It fuels the locomotive and the power plant.
@@ -26,16 +26,16 @@ Each wagon is unlocked by research and crafted from an ordinary wagon and the ma
 
 ---
 
-## The wagons
+## 🚃 The wagons
 
-### Fuel and power
+### ⚡ Fuel and power
 
 * **Tender wagon:** carries fuel and hands it out to the locomotives, burner smelting wagons and power plant wagons of its train. Its open bins show which fuel it has and how much is left.
 * **Power plant wagon:** burns ordinary fuel and gives the train up to 1 MW.
 * **Nuclear reactor wagon:** gives 10 MW from uranium fuel cells, without water. Each reactor wagon coupled directly to it adds another 100%. It heats up under load, and above 900 °C it explodes if it is destroyed.
 * **Accumulator wagon:** stores 100 MJ for the train. Next to an electric pole it charges from your grid and can also give power back to it.
 
-### Production
+### 🏭 Production
 
 * **Burner smelting wagon:** smelts ore on the move with solid fuel.
 * **Electric smelting wagon:** smelts with the power of the train and has module slots.
@@ -44,14 +44,14 @@ Each wagon is unlocked by research and crafted from an ordinary wagon and the ma
 * **Centrifuge wagon:** processes uranium with the cargo of the train.
 * **Beacon wagon:** sends the effects of its modules to every machine in the train that beacons can affect, however long the train is. Buildings beside the track are not affected.
 
-### Resources
+### ⛏️ Resources
 
 * **Mining wagon:** mines the ore under and around it and passes it on to the cargo wagons.
 * **Pumpjack wagon:** pumps crude oil into the fluid wagons of the train.
 
 Both work only while the train stands on level track on the ground, not on ramps or elevated rails.
 
-### Research, building and defense
+### 🔬 Research, building and defense
 
 * **Lab wagon:** does research on the move with science packs from the cargo wagons of the train.
 * **Roboport wagon:** while the train stands, its robots build, repair and deconstruct within 25 tiles, using materials from the train. Logistic robots bring goods from the train to requester and buffer chests, and empty active provider chests. It does not join your logistic networks.
@@ -60,13 +60,13 @@ Both work only while the train stands on level track on the ground, not on ramps
 
 ---
 
-## Made to be watched
+## 🎬 Made to be watched
 
 Every wagon has its own graphics. Drills turn, pumpjacks nod, robot arms and pistons move, furnaces glow, chimneys smoke, and the ore, fuel and fluids on board are visible in their own colours. The wagons also stay animated on ramps and elevated rails.
 
 ---
 
-## Requirements and compatibility
+## 📋 Requirements and compatibility
 
 * Factorio **2.1.28** or newer.
 * The mod **Mobile Factory Train Suite: Graphics**. The game downloads it together with this mod.
@@ -78,7 +78,7 @@ Every wagon has its own graphics. Drills turn, pumpjacks nod, robot arms and pis
 
 ---
 
-## The idea behind the mod
+## 💡 The idea behind the mod
 
 The mod began with a wish to take Factorio's trains a step further and bring a **moving factory** into the game, a base that goes on expeditions.
 
@@ -86,7 +86,7 @@ The goal is a train that looks after itself. It can go deep into hostile territo
 
 ---
 
-## Join the experiment
+## 🛠️ Join the experiment
 
 The project is still changing, so feedback, bug reports and balance suggestions are very welcome. Please post them in the **Discussion** tab here on the mod portal.
 
