@@ -58,6 +58,71 @@ static void panel(H& h, V s) {
   h.add(cylz(p, {5, -6, 3}, 2.4f, 2.2f), RED); h.add(cylz(p, {11, -6, 3}, 2.4f, 2.2f), YELLOW);
   h.add(caps(p, {19, -9, 3}, {19, -3, 7}, 1.3f), STEEL); h.add(ball(p, {19, -3, 7}, 2.2f), RED);
 }
+// Pipes on the walls, in the coordinates of one sloped long wall: x along the wagon, y up the wall from its lower part to 0 at the roof, z out of it
+static V onWall(V s) { V d = s - V{0, 30, 109}; return {d.x, d.z * .866f - d.y * .5f, d.y * .866f + d.z * .5f}; }
+// Point in the coordinates of a straight pipe from a to b: x along it, y across it in the plane of the wall
+static V along(V p, V a, V b, float& L) { V d = b - a; L = len(d); d = d * (1 / L); V q = p - a; return {dot(q, d), q.y * d.x - q.x * d.y, q.z}; }
+// Heat pipes, as in the game two tubes side by side in dark clamps. From the reactor down the wall, then in a coil on both end segments
+static const float HOT = 4;  // height above the wall
+static const V COIL[] = {{37, 6, HOT}, {37, -50, HOT}, {155, -50, HOT}, {155, -34, HOT}, {97, -34, HOT}, {97, -18, HOT}, {143, -18, HOT}, {143, 4, HOT}};
+static const int COILS = 7;
+static const V UNDER{0, -50, HOT};  // the coils of both ends meet below the control panel
+static float heatPipe(V p, V a, V b, float& clamps) {
+  float L; V q = along(p, a, b, L);
+  float t = q.x - L / 2, step = L / max(1.f, roundf(L / 19)); t -= step * cl(roundf(t / step), -roundf(L / 38), roundf(L / 38));
+  clamps = min(clamps, box({t, q.y, q.z}, {0, 0, 0}, {2, 6, 3.6f}, 1));
+  return caps({q.x, fabsf(q.y), q.z}, {0, 2.6f, 0}, {L, 2.6f, 0}, 2.5f);
+}
+static float heatPipes(V a, V s, float& clamps) {
+  float d = 1e9f;
+  V w = onWall(s); w.x = fabsf(w.x);
+  float g = box(w, {96, -24, HOT}, {104, 36, 6}, 0);
+  if (g > 12) d = g;
+  else {
+    for (int i = 0; i < COILS; i++) {
+      d = min(d, heatPipe(w, COIL[i], COIL[i + 1], clamps));
+      clamps = min(clamps, box(w, COIL[i + 1], {5.6f, 5.6f, 3.7f}, 2));
+    }
+    d = min(d, heatPipe(w, UNDER, COIL[1], clamps));
+  }
+  // on the roof, from the reactor to the turbine between the hoses
+  return min(d, heatPipe(a - V{0, 0, 121}, {40, 0, 0}, {92, 0, 0}, clamps));
+}
+// Water pipe with flanges
+static void pipe(H& h, V p, V a, V b, float r, int m) {
+  float L; V q = along(p, a, b, L);
+  h.add(caps(q, {0, 0, 0}, {L, 0, 0}, r), m);
+  for (int i = 0; i < 2; i++) h.add(cylx(q, {i ? L - 4 : 4.f, 0, 0}, r + 1.8f, 1.5f, .5f), STEEL);
+}
+static void valve(H& h, V p, V c) {
+  h.add(caps(p, c, c + V{0, 0, 9}, 1.4f), STEEL);
+  h.add(ring(p, c + V{0, 0, 9}, 5, 1.2f), RED);
+  h.add(caps(p, c + V{-5, 0, 9}, c + V{5, 0, 9}, .9f), RED);
+  h.add(caps(p, c + V{0, -5, 9}, c + V{0, 5, 9}, .9f), RED);
+}
+static void pipes(H& h, V a, V s) {
+  float clamps = 1e9f, d = heatPipes(a, s, clamps);
+  h.add(d, HEATPIPE); h.add(clamps, STEEL);
+  V w = onWall(s); w.x = fabsf(w.x);
+  if (nearBox(h, w, {90, -30, 6}, {96, 40, 12})) {
+    // the water main at the bottom, and branches up to the roof in the gaps between the segments
+    pipe(h, w, {0, -62, 4}, {68, -62, 4}, 3.4f, METAL);
+    pipe(h, w, {68, -62, 4}, {120, -62, 4}, 3.4f, METAL);
+    pipe(h, w, {120, -62, 4}, {176, -62, 4}, 3.4f, METAL);
+    pipe(h, w, {68, -62, 4}, {68, -4, 9}, 3.4f, CREAM);
+    h.add(ball(w, {68, -62, 4}, 5.6f), STEEL);
+    valve(h, w, {68, -26, 8});
+    pipe(h, w, {176, -62, 4}, {176, -6, 4}, 3, COPPER);
+    h.add(ball(w, {176, -62, 4}, 5), STEEL);
+  }
+  // down the end walls
+  if (nearBox(h, a, {188, 14, 96}, {24, 8, 34})) {
+    h.add(caps(a, {168, 14, 122}, {186, 14, 118}, 3.4f), METAL);
+    h.add(caps(a, {186, 14, 118}, {207, 14, 72}, 3.4f), METAL);
+    h.add(ball(a, {186, 14, 118}, 5), STEEL);
+    h.add(ball(a, {204, 14, 78}, 5), STEEL);
+  }
+}
 // The nuclear reactor between two steam turbines
 static H reactor(V p) {
   H h{1e9f, NONE}; P3 q(p); V a = q.a, s = q.s;
@@ -84,6 +149,7 @@ static H reactor(V p) {
     h.add(caps(s, {-41, 27, 146}, {-33, 14, 156}, 2.4f), METAL);
   }
   if (iconOnly) return h;
+  pipes(h, a, s);
   // ribbed hoses carry the steam over to the turbines
   if (nearBox(h, a, {54, 0, 160}, {42, 24, 28})) {
     float x = a.x - 52, z = a.z - 152, y = a.y - 12, an = atan2f(z, x);
