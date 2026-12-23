@@ -67,8 +67,7 @@ def pack(suffix, images, origin, columns, rows, scale):
 
 
 def offset(j, u, z):
-    """Where the middle of picture j belongs, in tiles from the point where the game draws a script's object on this wagon.
-    The first lines are View in render.cpp."""
+    """Where the middle of picture j belongs, in tiles from draw_data.position. The same as View in render.cpp."""
     i, u = j % 80, u if j < 80 else -u
     k = i % 40
     a = math.radians(25 - 1.25 * k if k < 20 else -1.25 * (k - 19))
@@ -78,9 +77,7 @@ def offset(j, u, z):
     up = 3 + along * math.sin(a) + (z - 3) * math.cos(a)
     if not north:
         return round(x) / 64, round(-up * K) / 64
-    # On a track to the north the game draws the wagon below its position, but not what scripts draw on it. Measured
-    s = math.tan(a) * K  # draw_data.slope
-    return 0, round((-x - up) * K) / 64 + 0.797 + 0.76 * s - 0.74 * s * s
+    return 0, round((-x - up) * K) / 64
 
 
 def read(path, mode, size):
