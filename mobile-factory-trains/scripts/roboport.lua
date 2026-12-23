@@ -26,13 +26,24 @@ local function kept_items()
     return kept
 end
 
--- A blueprint of the wagon brings a ghost of the equipment, which nobody can deliver
 function roboport.equip(wagon)
     local grid = wagon.grid
-    local present = grid.find(EQUIPMENT)
-    if present then return end
-    grid.clear()
+    if grid.find(EQUIPMENT) then return end
+    grid.clear() -- a wagon from a blueprint has a ghost of it
     grid.put{name = EQUIPMENT}
+end
+
+-- A wagon from a blueprint also asks robots for the equipment, which nobody has. Other requests stay
+local function cancel_request(wagon)
+    local proxy = wagon.item_request_proxy
+    if not proxy then return end
+    local plan, found = {}, false
+    for _, entry in pairs(proxy.insert_plan) do
+        local id = entry.id.name
+        if (type(id) == "string" and id or id.name) == EQUIPMENT then found = true else plan[#plan + 1] = entry end
+    end
+    if not found then return end
+    if #plan > 0 then proxy.insert_plan = plan else proxy.destroy() end
 end
 
 function roboport.network(wagon)
@@ -147,6 +158,7 @@ end
 -- One round of work. stocks = the cargo wagons of the train
 function roboport.work(unit, stocks, moving)
     charge(unit)
+    cancel_request(unit.wagon)
     local network = roboport.network(unit.wagon)
     if network then call_back(unit.wagon, network) end
     if not moving and #stocks > 0 and game.tick >= (unit.next_fetch or 0) then
