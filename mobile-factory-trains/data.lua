@@ -32,6 +32,8 @@ for _, wagon in pairs(wagons) do
   if wagon.effects then data:extend(wagon.effects) end
 end
 
+data:extend(sprites.ramp_parts())
+
 require("prototypes.technologies")
 require("prototypes.connections")
 

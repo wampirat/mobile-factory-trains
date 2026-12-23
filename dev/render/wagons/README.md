@@ -7,7 +7,9 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
     g++ -O3 -march=native -ffast-math -static -o render.exe render.cpp
     render.exe <wagon> <frames dir> 3 6 all <mode>
 
-`slope` always goes into `<frames dir>/slope`, and `icon` is rendered with a single frame number instead of `all`. Create the folders first.
+`slope` always goes into `<frames dir>/slope`, and so does `ramp-body`, and `icon` is rendered with a single frame number instead of `all`. Create the folders first.
+
+For ramps there are the modes `ramp-<mode>`, for all modes of the table that draw moving parts, and `ramp-body`, the wagon without them. Pack them with `../pack_ramp.py`, after the usual packing. `ramp-body` takes the place of `slope` on the wagons that always show their moving parts: both fluid machine wagons, furnace, power plant, reactor, all assemblers and radar. The lights of the lab are `ramp-whole`.
 
 | Folder | Wagons | Modes | Packing |
 |---|---|---|---|
@@ -15,7 +17,7 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 | `defense-wagon` | `defense-wagon` | `body`, `slope`, `icon`; `head` and `lens` in own folders | `pack_body.py`, `pack_turret.py` |
 | `fluid-machine-wagons` | `refinery-wagon`, `chemical-wagon` | `body`, `fluid`, `motion`, `slope`, `icon` | `pack.py` |
 | `lab-wagon` | `lab-wagon` | `whole` (also writes the lights), `slope`, `icon` | `pack.py` |
-| `mining-wagon` | `mining-wagon` | `body`, `motion`, `load`, `belt`, `slope`, `icon`; `ramp-load`, `ramp-belt`; `mask` for `check_pour.py` | `pack.py`, then `../../pack_ramp.py` |
+| `mining-wagon` | `mining-wagon` | `body`, `motion`, `load`, `belt`, `slope`, `icon`; `mask` for `check_pour.py` | `pack.py` |
 | `power-plant-wagon` | `power-plant-wagon` | `body`, `motion`, `slope`, `icon` | `pack.py`, which adds the sparks |
 | `pumpjack-wagon` | named `pumpjack-in` here | `body`, `motion`, `slope`, `icon`, all with `PHASES=12` set | `pack_pumpjack.py` (expects `quant.exe` beside it), `pack_icon.py` |
 | `radar-wagon` | `radar-wagon` | `body`, `slope`, `icon`; `dish` in its own folder | `pack.py`, `pack_dish.py` |

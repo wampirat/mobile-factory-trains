@@ -81,6 +81,7 @@ static int part = WHOLE;
 static thread_local float load01 = 1;   // how full the bins are
 enum { CHUNKS, CUBES, LOGS, CANS };
 static int kind = CHUNKS;        // look of the fuel
+static thread_local float side = 1;  // -1 on ramps: the bin at the other end of the wagon
 static float loaded = 125;       // the bin whose fuel is drawn: 125 = the one in front, 0 = the middle one
 
 // An angular chunk of ore: a few random planes cut from a ball
@@ -119,6 +120,11 @@ struct View {
   V model(V p) const {
     float u = p.x * s - p.y * c, z = p.z - 3;
     return {(u * pc + z * ps) / st, p.x * c + p.y * s, 3 + z * pc - u * ps};
+  }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin. In whole pixels
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = roundf(u * s); y = roundf((-u * c - z) * .70710678f + dy);
   }
   // A direction given for level track, turned with the wagon
   V tilt(V d) const {
@@ -254,8 +260,11 @@ int main(int c, char** v) {
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < 128; i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
-  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
+  // ramp-<mode>: the same for the 80 slopes, for pack_ramp.py. body goes into <outdir>/slope, in place of the mode slope, when the moving parts have own pictures
+  const bool ramp = mode.rfind("ramp-", 0) == 0; const string pre = ramp && mode != "ramp-body" ? "ramp-" : ""; if (ramp) mode = mode.substr(5);
+  sloped = mode == "slope" || ramp;
+  const bool ends = mode[0] == 's' && mode != "slope";  // on ramps 160 pictures: the front end for all slopes, then the other one
+  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < (ramp && ends ? 160 : 80); i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
   if (!found) return 2;
@@ -274,12 +283,14 @@ int main(int c, char** v) {
     static const char* KINDS[] = {"chunks", "cubes", "logs", "cans"};
     for (int i = 0; i < 4; i++) if (mode.substr(dash + 1) == KINDS[i]) kind = i;
     part = LOAD; loaded = mode[0] == 's' ? 125 : 0;
-    const int w0 = 140, h0 = 150, two = kind == CANS ? 2 : 1;
+    const int w0 = ramp ? 180 : 140, h0 = ramp ? 220 : 150, two = kind == CANS ? 2 : 1;
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       for (int j; (j = nx++) < (int)fr.size();) {
-        View w(fr[j] * 2);
+        View w(ramp ? fr[j] % 80 : fr[j] * 2);
         float cx = loaded * w.st * w.s, cy = (-loaded * w.st * w.c - 128) * K;
+        side = ramp && fr[j] >= 80 ? -1 : 1;
+        if (ramp) w.screen(fr[j] < 80 ? loaded : -loaded, 128, cx, cy);
         vector<unsigned char> b(w0 * h0 * LEVELS * two * 4);
         for (int f = 0; f < LEVELS; f++) {
           level = f; load01 = (f + .5f) / (LEVELS - .5f);
@@ -301,7 +312,7 @@ int main(int c, char** v) {
             }
           }
         }
-        save(out, fr[j], mode.c_str(), b);
+        save(out, fr[j], (pre + mode).c_str(), b);
       }
     });
     for (auto& t : ts) t.join();

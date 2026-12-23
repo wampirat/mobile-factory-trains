@@ -206,6 +206,11 @@ struct View {
     float u = p.x * s - p.y * c, z = p.z - 3;
     return {(u * pc + z * ps) / st, p.x * c + p.y * s, 3 + z * pc - u * ps};
   }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin. In whole pixels
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = roundf(u * s); y = roundf((-u * c - z) * .70710678f + dy);
+  }
   // A direction given for level track, turned with the wagon
   V tilt(V d) const {
     float u = d.x * s - d.y * c, v = d.x * c + d.y * s, r = u * pc - d.z * ps;
@@ -363,7 +368,9 @@ int main(int c, char** v) {
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < 128; i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
+  // ramp-<mode>: the same for the 80 slopes, for pack_ramp.py. body goes into <outdir>/slope, in place of the mode slope, when the moving parts have own pictures
+  const bool ramp = mode.rfind("ramp-", 0) == 0; const string pre = ramp && mode != "ramp-body" ? "ramp-" : ""; if (ramp) mode = mode.substr(5);
+  sloped = mode == "slope" || ramp;
   if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
@@ -372,7 +379,7 @@ int main(int c, char** v) {
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // motion: PHASES canvases of 48 x 112 stacked in one file, origin at (24, 160)
   iconOnly = mode == "icon"; part = mode == "body" ? BODY : mode == "motion" ? MOTION : WHOLE;
-  lit = part == WHOLE && !iconOnly && !sloped && mode != "shadow" && !strcmp(v[1], "lab-wagon");
+  lit = part == WHOLE && !iconOnly && mode != "slope" && mode != "shadow" && !strcmp(v[1], "lab-wagon");
   float zoom = iconOnly ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;
   int sW = 400, sH = 224, sy0 = 110;
@@ -400,8 +407,9 @@ int main(int c, char** v) {
         unsigned char* o = &b[(y * W + x) * 4];
         o[0] = 255 * cl(s.r / s.a); o[1] = 255 * cl(s.g / s.a); o[2] = 255 * cl(s.b / s.a); o[3] = 255 * s.a / cnt;
       }
-      if (mode != "shadow") save(out, fr[j], part == MOTION ? "motion" : "rgba", b);
-      if (lit) save(out, fr[j], "lights", planes);
+      if (mode != "shadow" && !(ramp && lit)) save(out, fr[j], part == MOTION ? "motion" : "rgba", b);
+      if (lit) save(out, fr[j], (pre + "lights").c_str(), planes);
+      if (ramp && lit) continue;
       if (part == MOTION || iconOnly) continue;
       vector<unsigned char> g(sW * sH);
       for (int y = 0; y < sH; y++) for (int x = 0; x < sW; x++) {

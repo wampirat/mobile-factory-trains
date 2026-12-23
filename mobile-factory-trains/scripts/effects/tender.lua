@@ -2,6 +2,7 @@
 local ore_color = require("scripts.effects.ore-color")
 local parts = require("scripts.effects.parts")
 local tender = {move = parts.follow}
+parts.use_ramps("tender-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.tender-wagon.ramp"))
 
 local REACH = 125 / 64    -- from the middle of the wagon to the middle of an outer bin
 local LEVELS = 6          -- frames of the sheets, from a few pieces to a heap

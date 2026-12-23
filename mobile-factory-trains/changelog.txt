@@ -8,7 +8,7 @@ Date: 2026-12-23
     - Added assembler wagons with assembling machines 1 and 2. The assembler wagon of older versions is now assembler wagon 3
   Graphics:
     - New graphics of the assembler wagon: gears, pistons and robot arms move as fast as it works, and a panel shows the progress of the product
-    - The conveyors and bins of the mining wagon show their ore on ramps too
+    - All wagons stay animated on ramps: machines, fluids, glow, lights, smoke, and the ore and fuel in the bins
   Changes:
     - The mining and pumpjack wagons work only while they stand on level track on the ground, not while moving, on ramps or on elevated rails
   Bugfixes:

@@ -13,7 +13,20 @@ local function feed(wagon, machine)
     elseif name == "chemical-wagon" then
         machine.set_recipe("plastic-bar") machine.insert{name = "coal", count = 50} machine.insert_fluid{name = "petroleum-gas", amount = 1000}
     elseif name == "furnace-wagon" then machine.set_recipe("iron-plate") machine.insert{name = "iron-ore", count = 100}
-    elseif name == "burner-wagon" then machine.set_recipe("copper-plate") machine.insert{name = "coal", count = 20} machine.insert{name = "copper-ore", count = 100} end
+    elseif name == "burner-wagon" then machine.set_recipe("copper-plate") machine.insert{name = "coal", count = 20} machine.insert{name = "copper-ore", count = 100}
+    elseif name:find("assembler", 1, true) then machine.set_recipe("iron-gear-wheel") machine.insert{name = "iron-plate", count = 200}
+    elseif name == "power-plant-wagon" then machine.insert{name = "coal", count = 50}
+    elseif name == "reactor-wagon" then machine.insert{name = "uranium-fuel-cell", count = 5}
+    elseif name == "tender-wagon" then -- three kinds, one in each bin
+        for item, count in pairs({["coal"] = 700, ["solid-fuel"] = 500, ["rocket-fuel"] = 100}) do wagon.insert{name = item, count = count} end
+    elseif name == "lab-wagon" then
+        local force = wagon.force
+        if not force.current_research then
+            force.technologies["utility-science-pack"].researched = false
+            force.add_research("utility-science-pack")
+        end
+        for _, pack in pairs(force.current_research.research_unit_ingredients) do machine.insert{name = pack.name, count = 50} end
+    end
 end
 
 script.on_init(function()
@@ -45,7 +58,9 @@ script.on_init(function()
         end end
         for k = -16, 16, 16 do put("substation", k, 6) end
         local power = put("electric-energy-interface", 8, 6)
-        power.power_production, power.electric_buffer_size, power.energy = 1e6, 1e8, 1e8
+        power.electric_buffer_size = 1e8
+        if name == "power-plant-wagon" or name == "reactor-wagon" then power.power_production, power.power_usage, power.energy = 0, 1e6, 0
+        else power.power_production, power.energy = 1e6, 1e8 end
         local wagon = surface.create_entity{name = name, position = {cx - vx * START, cy - vy * START}, direction = (direction + i % 2 * 8) % 16, force = "player", raise_built = true}
         if wagon then storage.rides[#storage.rides + 1] = {key = key, wagon = wagon, up = i % 2 == 0 and 1 or -1, x = cx, y = cy} else log("SHOT FAIL no wagon on track " .. key) end
     end
@@ -68,7 +83,7 @@ script.on_event(defines.events.on_tick, function(event)
                     show_entity_info = false, force_render = true, daytime = 0}
             end
             if tick % 40 == 0 then
-                local machine = wagon.surface.find_entities_filtered{type = {"mining-drill", "assembling-machine", "furnace", "lab", "generator", "radar", "reactor", "boiler"}, position = wagon.draw_data.position, radius = 3}[1]
+                local machine = wagon.surface.find_entities_filtered{type = {"mining-drill", "assembling-machine", "furnace", "lab", "generator", "burner-generator", "radar", "reactor", "boiler"}, position = wagon.draw_data.position, radius = 3}[1]
                 local status = "?"
                 for key, value in pairs(defines.entity_status) do if machine and machine.status == value then status = key end end
                 log(string.format("SHOT INFO %s tick %d slope %.3f height %.2f %s", ride.key, tick, wagon.draw_data.slope, wagon.draw_data.height, status))
