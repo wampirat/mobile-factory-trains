@@ -64,6 +64,16 @@ PARTS = {
     "tender-wagon": [(f"{bin_}-{look}", f"ramp-{bin_}-{'cans' if look == 'glass' else look}", u, 128, (180, 220), 6, look)
                      for bin_, u in (("side", 125), ("mid", 0)) for look in ("chunks", "cubes", "logs", "cans", "glass")],
 }
+# Within a layer the game draws what is lower on the screen later, by the point where a picture belongs (measured). On level track the
+# parts of a wagon share that point, on ramps a higher part would go behind a lower one. So these get a point that many pixels lower,
+# and their pictures move up by as much. It restores the order of the level parts, which is the order in scripts/effects/
+LOWER = {
+    "burner-wagon": {"ore": -210, "pour": -80, "light": -110},
+    "furnace-wagon": {"ore": -210, "pour": -80, "light": -110, "motion": 60},
+    "refinery-wagon": {"motion": 70}, "chemical-wagon": {"vat": -200, "motion": 70},
+    "power-plant-wagon": {"sparks": 60}, "reactor-wagon": {"gauge": 120}, "centrifuge-wagon": {"core": 30, "end-core": 30},
+    "beacon-wagon": {"module": 70, "stripe": 70, "lamps": 70, "mast": 120}, "accumulator-wagon": {"glow": -200},
+}
 # More contrast, with the lit sides nearly white, so that they take on the full tint. The same as for the level sheets
 CURVE = [min(255, round(255 * (v / 255 * 1.18) ** 1.6)) for v in range(256)]
 
@@ -118,12 +128,12 @@ def screen(j, u, v, z):
     return v, (-x - up) * K
 
 
-def offset(j, u, z):
-    """Where the middle of picture j belongs, in tiles from draw_data.position."""
+def offset(j, u, z, lower):
+    """Where the middle of picture j belongs, in tiles from draw_data.position, and lower by that many pixels."""
     if u is None:
-        return 0, 0
+        return 0, lower / 64
     x, y = screen(j, u if j < 80 else -u, 0, z)
-    return round(x) / 64, round(y) / 64
+    return round(x) / 64, (round(y) + lower) / 64
 
 
 def read(path, mode, size):
@@ -202,8 +212,10 @@ def part(entry):
     w, h = max(b[2] for b in boxes) - min(b[0] for b in boxes), max(b[3] for b in boxes) - min(b[1] for b in boxes)
     columns = min(len(images), 4096 // w)
     rows = min(-(-len(images) // columns), 4096 // h)
-    text = pack(f"-ramp-{key}", images, (240, 310) if u is None else (size[0] / 2, size[1] / 2), columns, rows, 0.5)
-    offsets = ", ".join("{%.4g, %.4g}" % offset(j, u, z) for j in range(count))
+    lower = LOWER.get(name, {}).get(key, 0)
+    x, y = (240, 310) if u is None else (size[0] / 2, size[1] / 2)
+    text = pack(f"-ramp-{key}", images, (x, y + lower), columns, rows, 0.5)
+    offsets = ", ".join("{%.4g, %.4g}" % offset(j, u, z, lower) for j in range(count))
     return f'  ["{key}"] = {{{text}, frame_count = {phases}, direction_count = {count},\n    offsets = {{{offsets}}}}}'
 
 
