@@ -6,6 +6,6 @@ return {
   heat = {files = {"reactor-wagon-heat-1.png"}, width = 490, height = 389, line_length = 8, lines_per_file = 16, scale = 0.5, shift = {0.0, -0.0859375}},
   gauge = {files = {"reactor-wagon-gauge-1.png"}, width = 159, height = 63, line_length = 32, lines_per_file = 40, scale = 0.5, shift = {-0.0078125, -0.3671875}},
   fan = {files = {"reactor-wagon-fan-1.png"}, width = 112, height = 101, line_length = 16, lines_per_file = 64, scale = 0.5, shift = {0.0, -1.3515625}},
-  slope = {files = {"reactor-wagon-slope-1.png", "reactor-wagon-slope-2.png"}, width = 446, height = 475, line_length = 8, lines_per_file = 5, scale = 0.5, shift = {0.0, -0.5546875}},
-  slope_shadow = {files = {"reactor-wagon-slope-shadow-1.png"}, width = 214, height = 247, line_length = 8, lines_per_file = 10, scale = 1, shift = {0.59375, -0.015625}}
+  slope = {files = {"reactor-wagon-slope-1.png", "reactor-wagon-slope-2.png"}, width = 446, height = 474, line_length = 8, lines_per_file = 5, scale = 0.5, shift = {0.0, -0.546875}},
+  slope_shadow = {files = {"reactor-wagon-slope-shadow-1.png"}, width = 214, height = 243, line_length = 8, lines_per_file = 10, scale = 1, shift = {0.59375, -0.015625}}
 }

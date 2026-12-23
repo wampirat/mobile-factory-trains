@@ -1,9 +1,9 @@
 {
   "name": "mobile-factory-trains",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "title": "Mobile Factory Train Suite",
   "author": "wampir",
   "factorio_version": "2.1",
-  "dependencies": ["base >= 2.1.28", "mobile-factory-trains-graphics >= 1.3.0", "(?) elevated-rails"],
+  "dependencies": ["base >= 2.1.28", "mobile-factory-trains-graphics >= 1.4.0", "(?) elevated-rails"],
   "description": "Adds Tender, Furnace, Assembler, Power Plant, Defense, Chemical, Refinery, and Lab wagons for mobile automated production."
 }

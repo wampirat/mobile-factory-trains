@@ -4,7 +4,6 @@
 --   machine        the hidden machine. Cargo and fluid wagons of the game have none
 --   pole           carries power and circuit signals from wagon to wagon
 --   combinator     sends the contents of the wagon as signals
---   box            of a mining wagon on elevated rails, see drill.lua
 --   relays         of a machine in a train with beacon wagons, see beacon.lua
 --   temperature    of a reactor, see reactor.lua
 --   fx             state of the effect module
@@ -17,7 +16,7 @@ local wagon_types = require("scripts.wagon-types")
 
 local units = {}
 
-local PARTS = {"machine", "pole", "combinator", "box"}
+local PARTS = {"machine", "pole", "combinator"}
 
 -- The unit of a wagon, a new one if it has none. adopted = its unit from before an update, whose hidden entities it takes over
 function units.get_or_create(wagon, adopted)
@@ -40,7 +39,6 @@ function units.get_or_create(wagon, adopted)
         storage.owners[unit.machine.unit_number] = id
         if wagon_types[wagon.name].robots then roboport.equip(wagon) end
     end
-    unit.box = adopted.box and adopted.box.valid and adopted.box or nil
     storage.units[id] = unit
     script.register_on_object_destroyed(wagon)
     return unit
@@ -65,17 +63,15 @@ function units.of(entity)
 end
 
 local function each_stack(unit, action)
-    for _, entity in pairs({unit.machine, unit.box}) do
-        if entity.valid then
-            for index = 1, entity.get_max_inventory_index() do
-                local inventory = entity.get_inventory(index)
-                if inventory and not inventory.is_empty() then
-                    for i = 1, #inventory do
-                        if inventory[i].valid_for_read then action(inventory[i]) end
-                    end
-                    inventory.clear()
-                end
+    local machine = unit.machine
+    if not (machine and machine.valid) then return end
+    for index = 1, machine.get_max_inventory_index() do
+        local inventory = machine.get_inventory(index)
+        if inventory and not inventory.is_empty() then
+            for i = 1, #inventory do
+                if inventory[i].valid_for_read then action(inventory[i]) end
             end
+            inventory.clear()
         end
     end
 end
@@ -124,7 +120,7 @@ function units.on_cloned(event)
 end
 
 -- Names of all hidden entities
-units.HIDDEN = {["train-power-pole-slave"] = true, ["train-combinator-slave"] = true, ["mining-wagon-box"] = true, ["beacon-wagon-relay"] = true, ["defense-wagon-slave-elevated"] = true}
+units.HIDDEN = {["train-power-pole-slave"] = true, ["train-combinator-slave"] = true, ["beacon-wagon-relay"] = true, ["defense-wagon-slave-elevated"] = true}
 for _, name in pairs(logistics.HIDDEN) do units.HIDDEN[name] = true end
 for name, type in pairs(wagon_types) do
     units.HIDDEN[name .. "-slave"] = true

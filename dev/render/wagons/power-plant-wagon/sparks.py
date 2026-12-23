@@ -17,6 +17,18 @@ def project(i, u, v, z, n=128):
     return u * s + v * c, K * (-u * c + v * s - z)
 
 
+def project_ramp(i, u, v, z):
+    """The same for slope i of 80, from the middle between the gaps, like screen() in render.cpp."""
+    def place(u, v, z):
+        k, north = i % 40, i < 40
+        a = math.radians(25 - 1.25 * k if k < 20 else -1.25 * (k - 19))
+        u *= 1.245 if north else 1
+        along, up = u * math.cos(a) - (z - 3) * math.sin(a), 3 + u * math.sin(a) + (z - 3) * math.cos(a)
+        return (v, K * (-along - up)) if north else (along, K * (v - up))
+    (x, y), (x0, y0) = place(u, v, z), place(0, 0, GAP_Z)
+    return x - round(x0) + W / 2 - OX, y - round(y0) + H / 2 - OY
+
+
 def path(rng, spread):
     """Midpoint displacement: list of (v, du, dz) from ball to ball."""
     pts = [(-GAP_V, 0, 0), (GAP_V, 0, 0)]
@@ -30,7 +42,7 @@ def path(rng, spread):
     return pts
 
 
-def sparks(i, frame):
+def sparks(i, frame, project=project):
     """One frame, as RGBA. The arc has the same shape in all directions."""
     S = 4
     core, halo = Image.new("L", (W * S, H * S)), Image.new("L", (W * S, H * S))

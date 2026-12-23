@@ -5,6 +5,7 @@ local rules = require("scripts.reactor")
 local reactor = {PULSE_TICKS = 6, move = parts.follow}
 
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.reactor-wagon.points")
+parts.use_ramps("reactor-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.reactor-wagon.ramp"))
 local FAN_SPEED = 1.5         -- frames per tick at full speed: 8 frames are one blade of 12
 local SPIN_UP, SPIN_DOWN = 0.1, 0.04 -- change of the speed per pulse, 1 = full speed
 local LEVELS = 10             -- lamps of the gauge. 5 green, 3 yellow, and 2 red near the temperature at which it can explode
@@ -96,7 +97,7 @@ function reactor.pulse(unit)
     set_temperature(unit, rules.heat(unit, fx.load), running)
     parts.follow(unit)
     fx.puff = ((fx.puff or 0) + 1) % 4
-    if running and power == 1 and fx.puff == 0 and fx.level >= 0 then parts.puff(unit, "reactor-wagon-steam", points.fan) end
+    if running and power == 1 and fx.puff == 0 then parts.puff(unit, "reactor-wagon-steam", points.fan) end
 end
 
 return reactor

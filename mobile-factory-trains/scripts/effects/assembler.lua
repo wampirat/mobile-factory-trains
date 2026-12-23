@@ -4,6 +4,7 @@ local parts = require("scripts.effects.parts")
 local assembler = {PULSE_TICKS = 6, move = parts.follow}
 
 local ARM = require("__mobile-factory-trains-graphics__.graphics.entity.assembler-wagon.points").arm
+parts.use_ramps("assembler-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.assembler-wagon.ramp"))
 local SPEED, MAX_SPEED = 0.3, 1 -- frames per tick at a crafting speed of 1. 16 frames are one plate moved by the arm
 local WITHOUT_ARMS = {["assembler-wagon-1"] = true}
 
