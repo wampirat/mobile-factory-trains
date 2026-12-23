@@ -24,4 +24,4 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 
 The usage of each packer is in its first lines. The mod folder they ask for is `mobile-factory-trains-graphics`. Checked on 2026-12-23: sample frames of every folder match the final frames. The level body of the defense wagon was rendered before a camera fix and moved while packing, so a new render differs slightly.
 
-The moving parts of the fluid machine, smelting, mining and pumpjack wagons (`motion`, `pour`, `belt`) were rendered again later that day, with dirt that moves with the part. The pumpjack's `motion` uses 2 samples per axis.
+The pumpjack's `motion` uses 2 samples per axis.
