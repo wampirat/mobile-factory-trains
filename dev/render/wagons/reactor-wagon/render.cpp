@@ -1,5 +1,5 @@
 // Renders the machine that sits on top of a vanilla cargo wagon, seen by Factorio's train camera.
-// Usage: render <wagon> <outdir> <samples per axis> <threads> <frame,frame,...|all> <body|fan|glow|whole|icon|slope>
+// Usage: render <wagon> <outdir> <samples per axis> <threads> <frame,frame,...|all> <body|fan|glow|gauge|whole|icon|slope>
 // Writes raw RGBA frames; pack.py turns them into sprite sheets.
 // Units: 64 = one tile. u = along the wagon, v = across it, z = up. The roof of the wagon is at z = 109.
 #include <atomic>
@@ -58,7 +58,7 @@ static float beam(V p, V a, V b, float w, float h, float r = 1) {
   return box({dot(q, d), dot(q, s), dot(q, t)}, {0, 0, 0}, {L / 2, w, h}, r);
 }
 
-enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, BLADE, MOVING = 32 };  // MOVING is added to the material of animated parts
+enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, BLADE, GAUGE, MOVING = 32 };  // MOVING is added to the material of animated parts
 struct H { float d; int m; void add(float e, int k) { if (e < d) { d = e; m = k; } } };
 
 // The vanilla wagon body, used only to hide what is behind it and to catch shadows
@@ -165,6 +165,8 @@ static float shadowRay(const View& w, V p, V l, float k, float tmax, bool body) 
   }
   return cl(res);
 }
+// Green up to the working temperature, then yellow, then red
+static V lampColour(int i) { return i < 5 ? V{.12f, 1, .10f} : i < 8 ? V{1, .72f, .06f} : V{1, .13f, .05f}; }
 static RGBA shade(const View& w, float sx, float sy) {
   sy -= w.dy;
   V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}, p = o;
@@ -225,6 +227,7 @@ static RGBA shade(const View& w, float sx, float sy) {
     case PURPLE: alb = mix({.26f, .06f, .36f}, {.14f, .03f, .21f}, grime); break;
     case GLASS: alb = {.03f, .10f, .15f}; spec = 1.6f; gloss = 60; bare = alb; glow = {.02f, .11f, .16f}; break;
     case GLOW: alb = {.012f, .035f, .014f}; spec = 1.2f; gloss = 50; bare = alb; break;  // dark glass, lit by the glow sheet
+    case GAUGE: { V s = m.y < 0 ? V{-m.x, -m.y, m.z} : m; alb = lampColour(lampOf(s)) * .07f; bare = alb; spec = .8f; break; }
     case BLADE: alb = mix({.045f, .055f, .055f}, {.10f, .115f, .11f}, fine); spec = .7f; gloss = 30; metal = .5f; bare = {.42f, .42f, .38f}; break;
     case CREAM: alb = mix({.60f, .53f, .38f}, {.38f, .32f, .21f}, grime); spec = .3f; bare = {.22f, .19f, .15f}; break;
     case FIRE: alb = {.3f, .08f, .02f}; bare = alb; glow = V{2.4f, .50f, .035f} * (.35f + 1.1f * fine); break;
@@ -315,6 +318,39 @@ int main(int c, char** v) {
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // fan: the fan at the front end for 128 directions of the full circle, PHASES canvases of 88 x 80 around its middle
   // glow: one body canvas, colour with its strength as alpha
+  // gauge: the lamps of the control panels, LAMPS canvases of 160 x 120 around the middle of the wagon at the height of the panels
+  if (mode == "gauge") {
+    const int W = 160, Hh = 120;
+    atomic<int> nx{0}; vector<thread> ts;
+    for (int k = 0; k < th; k++) ts.emplace_back([&] {
+      for (int j; (j = nx++) < (int)fr.size();) {
+        View w(fr[j]);
+        vector<unsigned char> b(W * Hh * LAMPS * 4);
+        for (int y = 0; y < Hh; y++) for (int x = 0; x < W; x++) {
+          vector<int> seen;
+          for (int q = 0; q < ss * ss; q++) {
+            V o{x + (q % ss + .5f) / ss - W / 2, (y + (q / ss + .5f) / ss - Hh / 2 - 87 * K) / K + w.top(), w.top()}, d{0, -K, -K}; float t = 0;
+            for (int i = 0; i < 160; i++) {
+              V p = o + d * t; if (p.z < 0) break;
+              H h = mapAll(w, p);
+              if (h.d < .12f) { if (h.m == GAUGE) { V m = w.model(p); seen.push_back(lampOf(m.y < 0 ? V{-m.x, -m.y, m.z} : m)); } break; }
+              t += h.d * .9f;
+            }
+          }
+          for (int f = 0; f < LAMPS && !seen.empty(); f++) {
+            V c{0, 0, 0}; int n = 0;
+            for (int i : seen) if (i <= f) { c = c + lampColour(i); n++; }
+            if (!n) continue;
+            unsigned char* o = &b[((f * Hh + y) * W + x) * 4]; c = c * (1.f / n);
+            o[0] = 255 * c.x; o[1] = 255 * c.y; o[2] = 255 * c.z; o[3] = 255 * n / (ss * ss);
+          }
+        }
+        save(out, fr[j], "gauge", b);
+      }
+    });
+    for (auto& t : ts) t.join();
+    return 0;
+  }
   if (mode == "fan" || mode == "glow") {
     const bool fan = mode == "fan"; const int W = fan ? 88 : 480, Hh = fan ? 80 : 448, N = fan ? PHASES : 1;
     part = fan ? MOTION : BODY;

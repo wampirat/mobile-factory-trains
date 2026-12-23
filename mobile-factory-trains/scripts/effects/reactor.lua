@@ -1,10 +1,14 @@
--- Turbine fans, glowing windows, light and steam of the reactor wagon. All of it only while somebody uses the power.
+-- Turbine fans, glowing windows, light and steam of the reactor wagon, only while somebody uses the power,
+-- and the temperature on its control panel.
 local parts = require("scripts.effects.parts")
+local rules = require("scripts.reactor")
 local reactor = {PULSE_TICKS = 6, move = parts.follow}
 
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.reactor-wagon.points")
 local FAN_SPEED = 1.5         -- frames per tick at full speed: 8 frames are one blade of 12
 local SPIN_UP, SPIN_DOWN = 0.1, 0.04 -- change of the speed per pulse, 1 = full speed
+local LEVELS = 10             -- lamps of the gauge. The first 5 are green, below the temperature at which it explodes
+local FULL_BURN = 1e6         -- joules of fuel that a reactor burns per pulse at full power, whatever its bonus
 local LIGHT = {0.25, 1, 0.2}
 
 function reactor.update(unit)
@@ -18,23 +22,54 @@ function reactor.update(unit)
         })
     end
     fx.glow = parts.draw(wagon, "reactor-wagon-glow", {visible = false})
+    fx.gauge = parts.draw(wagon, "reactor-wagon-gauge", {visible = false})
     fx.light = rendering.draw_light{sprite = "utility/light_medium", color = LIGHT, intensity = 0, scale = 1.2, target = wagon, surface = wagon.surface, visible = false}
-    fx.power = 0
+    fx.power, fx.lamps = 0, 0
     parts.set(unit, fx.fans)
+end
+
+-- Gives the parts that are switched on to parts.lua, which shows them
+local function show(unit)
+    local fx, shown = unit.fx, {}
+    for _, fan in ipairs(fx.fans) do shown[#shown + 1] = fan end
+    for _, part in ipairs({{fx.glow, fx.power > 0}, {fx.gauge, fx.lamps > 0}}) do
+        if part[2] then shown[#shown + 1] = part[1] else part[1].visible = false end
+    end
+    parts.set(unit, shown)
 end
 
 local function set_power(unit, power)
     local fx = unit.fx
-    local lit = power > 0
-    if lit ~= (fx.power > 0) then
-        fx.light.visible = lit
-        if not lit then fx.glow.visible = false end
-        parts.set(unit, {fx.fans[1], fx.fans[2], lit and fx.glow or nil})
-    end
+    local switched = (power > 0) ~= (fx.power > 0)
     fx.power = power
     for _, fan in pairs(fx.fans) do fan.animation_speed = FAN_SPEED * power end
     fx.glow.color = {power, power, power}
     fx.light.intensity = 0.5 * power
+    if switched then
+        fx.light.visible = power > 0
+        show(unit)
+    end
+end
+
+-- The lamps, and the text in the window of the machine
+local function set_temperature(unit, temperature, running)
+    local fx, machine = unit.fx, unit.machine
+    local lamps = math.min(LEVELS, math.floor((temperature - rules.COLD) / (rules.HOTTEST - rules.COLD) * LEVELS + 0.5))
+    if lamps ~= fx.lamps then
+        local switched = (lamps > 0) ~= (fx.lamps > 0)
+        fx.lamps = lamps
+        if lamps > 0 then fx.gauge.animation_frame = lamps - 1 end
+        if switched then show(unit) end
+    end
+    -- Only while it works, or it would hide why it does not, for example that it has no fuel
+    local text = running and math.floor(temperature / 10) * 10 or false
+    if text ~= fx.text or machine ~= fx.labelled then
+        fx.text, fx.labelled = text, machine
+        local diode = defines.entity_status_diode
+        machine.custom_status = text and {
+            diode = temperature >= rules.WORKING and diode.yellow or diode.green, label = {"mobile-factory-trains.temperature", text}
+        } or nil
+    end
 end
 
 function reactor.pulse(unit)
@@ -42,9 +77,12 @@ function reactor.pulse(unit)
     -- As in the power plant wagon: the fuel burns only under load, while the status is "working" also without it
     local fuel = machine.burner.remaining_burning_fuel
     local running = machine.status == defines.entity_status.working and fx.fuel ~= nil and fuel ~= fx.fuel
+    if not running then fx.load = 0
+    elseif fuel < fx.fuel then fx.load = math.min(1, (fx.fuel - fuel) / FULL_BURN) end -- else a new fuel cell: the load is as before
     fx.fuel = fuel
     local power = running and math.min(1, fx.power + SPIN_UP) or math.max(0, fx.power - SPIN_DOWN)
     if power ~= fx.power then set_power(unit, power) end
+    set_temperature(unit, rules.heat(unit, fx.load), running)
     parts.follow(unit)
     fx.puff = ((fx.puff or 0) + 1) % 4
     if running and power == 1 and fx.puff == 0 and fx.level >= 0 then parts.puff(unit, "reactor-wagon-steam", points.fan) end
