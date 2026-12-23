@@ -1,8 +1,8 @@
-# Mobile Factory Train Suite: Recycler
+# Mobile Factory Trains: Recycler
 
 ![A train with a recycler wagon at work](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/90b34367bddb9cb620567501e7f3fcdc849cacd0/dev/portal/recycler/images/train.jpg)
 
-An add-on for **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)**, the mod that turns trains into factories on rails. It adds one more wagon: a **recycler that works on the move**.
+An add-on for **[Mobile Factory Trains](https://mods.factorio.com/mod/mobile-factory-trains)**, the mod that turns trains into factories on rails. It adds one more wagon: a **recycler that works on the move**.
 
 > **Developer transparency note:** Like the main mod, this add-on is an **experimental work in progress** and an exploration of AI-assisted game development. Its code, configuration and graphics were made with AI tools, under the supervision and design direction of a human software developer.
 
@@ -37,9 +37,9 @@ The jaws at both ends open in turns, carriages run over the toothed rollers in t
 ## 📋 Requirements and compatibility
 
 * Factorio **2.1.28** or newer.
-* **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)** 1.6.0 or newer.
+* **[Mobile Factory Trains](https://mods.factorio.com/mod/mobile-factory-trains)** 1.6.0 or newer.
 * The official mod **Recycler**, which is part of the Space Age expansion. You need to own the expansion, but the mod Space Age itself can stay off.
-* The mod **Mobile Factory Train Suite: Recycler Graphics**. The game downloads it together with this mod.
+* The mod **Mobile Factory Trains: Recycler Graphics**. The game downloads it together with this mod.
 * **Elevated Rails**, **Quality** and **Space Age** are optional.
 * Languages: English and Polish.
 

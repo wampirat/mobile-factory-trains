@@ -1,7 +1,7 @@
 {
   "name": "mobile-factory-trains",
   "version": "1.6.0",
-  "title": "Mobile Factory Train Suite",
+  "title": "Mobile Factory Trains",
   "author": "wampir",
   "factorio_version": "2.1",
   "dependencies": ["base >= 2.1.28", "mobile-factory-trains-graphics >= 1.4.0", "(?) elevated-rails", "? quality"],

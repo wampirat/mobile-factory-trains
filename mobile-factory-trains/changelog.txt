@@ -2,7 +2,9 @@
 Version: 1.6.0
 Date: 2026-12-23
   Features:
-    - Other mods can add wagons with machines, such as the recycler wagon of the mod Mobile Factory Train Suite: Recycler
+    - Other mods can add wagons with machines, such as the recycler wagon of the mod Mobile Factory Trains: Recycler
+  Changes:
+    - The mod is now called Mobile Factory Trains, before it was Mobile Factory Train Suite
 ---------------------------------------------------------------------------------------------------
 Version: 1.5.0
 Date: 2026-12-23
@@ -65,7 +67,7 @@ Date: 2026-12-23
 Version: 1.0.2
 Date: 2026-12-22
   Graphics:
-    - Added own graphics and icons for all wagons, in the separate mod Mobile Factory Train Suite: Graphics
+    - Added own graphics and icons for all wagons, in the separate mod Mobile Factory Trains: Graphics
     - The drill of the mining wagon turns while it is mining, and its bins fill with ore in the colour of the deposit
     - The pumpjacks of the pumpjack wagon nod while they pump
     - The dish of the radar wagon turns while it has power

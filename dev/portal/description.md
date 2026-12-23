@@ -1,4 +1,4 @@
-# Mobile Factory Train Suite
+# Mobile Factory Trains
 
 ![Three trains with all 19 wagons at work](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/trains.jpg)
 
@@ -6,7 +6,7 @@
 
 ---
 
-## 🚂 What is Mobile Factory Train Suite?
+## 🚂 What is Mobile Factory Trains?
 
 The mod turns trains from a way to move items into factories on rails. It adds **19 wagons with working machines inside**. A train can smelt, craft, refine oil, process uranium, do research, make its own power and defend itself while it is on its way. When it stops, it can also mine ore, pump oil and build.
 
@@ -72,7 +72,7 @@ Every wagon has its own graphics. Drills turn, pumpjacks nod, robot arms and pis
 ## 📋 Requirements and compatibility
 
 * Factorio **2.1.28** or newer.
-* The mod **Mobile Factory Train Suite: Graphics**. The game downloads it together with this mod.
+* The mod **Mobile Factory Trains: Graphics**. The game downloads it together with this mod.
 * Space Age is not required, but the mod works with it.
 * **Elevated Rails** and **Quality** are optional. With Quality, better wagons have more health and cargo space, and the machines inside them improve as well.
 * Languages: English and Polish.

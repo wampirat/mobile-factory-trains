@@ -1,7 +1,7 @@
 {
   "name": "mobile-factory-trains-recycler",
   "version": "1.0.0",
-  "title": "Mobile Factory Train Suite: Recycler",
+  "title": "Mobile Factory Trains: Recycler",
   "author": "wampir",
   "factorio_version": "2.1",
   "dependencies": [
@@ -13,5 +13,5 @@
     "? quality",
     "? space-age"
   ],
-  "description": "Adds the recycler wagon to Mobile Factory Train Suite: recycling on the move, with the products going to the cargo wagons of the train."
+  "description": "Adds the recycler wagon to Mobile Factory Trains: recycling on the move, with the products going to the cargo wagons of the train."
 }

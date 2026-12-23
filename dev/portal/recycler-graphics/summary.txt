@@ -1,1 +1,1 @@
-Graphics for the recycler wagon of Mobile Factory Train Suite. Adds nothing on its own and is needed by the recycler wagon mod.
+Graphics for the recycler wagon of Mobile Factory Trains. Adds nothing on its own and is needed by the recycler wagon mod.
