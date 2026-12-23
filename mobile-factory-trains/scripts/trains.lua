@@ -12,6 +12,7 @@ local fluids = require("scripts.fluids")
 local fuel = require("scripts.fuel")
 local hidden = require("scripts.hidden")
 local items = require("scripts.items")
+local reactor = require("scripts.reactor")
 local signals = require("scripts.signals")
 local units = require("scripts.units")
 local wagon_types = require("scripts.wagon-types")
@@ -36,9 +37,16 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     end
 
     local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, moving = false, travelled = 0}
-    for _, carriage in ipairs(carriages) do
+    for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
+            if unit.machine and wagon_types[unit.name].reactor then
+                local count = 0
+                for _, other in pairs({carriages[i - 1] or false, carriages[i + 1] or false}) do
+                    if other and other.name == carriage.name then count = count + 1 end
+                end
+                reactor.set_neighbours(unit, count)
+            end
             table.insert(record.units, unit)
             if unit.machine and unit.machine.burner then table.insert(record.burners, unit.machine) end
             if carriage.type == "fluid-wagon" then table.insert(record.tanks, carriage)
@@ -80,6 +88,12 @@ local function work(record)
                 end
             end
             if type.products then items.unload(unit.machine.get_output_inventory(), stocks) end
+            if type.spent_fuel then
+                -- To cargo wagons, and what does not fit there to its own cargo
+                local places = {table.unpack(stocks)}
+                places[#places + 1] = {inventory = unit.wagon.get_inventory(defines.inventory.cargo_wagon)}
+                items.unload(unit.machine.burner.burnt_result_inventory, places)
+            end
             if type.fuel then
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
                 table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))
