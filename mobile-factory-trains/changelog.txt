@@ -6,6 +6,13 @@ Date: 2026-12-23
     - The descriptions of wagons show what their machine does at each quality
     - Upgrading a wagon, with an upgrade planner or by building over it, keeps the recipe, modules and contents of its machine
 ---------------------------------------------------------------------------------------------------
+Version: 1.4.0
+Date: 2026-12-23
+  Graphics:
+    - The wagons stay animated on ramps: machines, fluids, glow, lights, smoke, and the ore and fuel in the bins
+  Changes:
+    - The mining and pumpjack wagons work only while they stand on level track on the ground, not while moving, on ramps or on elevated rails
+---------------------------------------------------------------------------------------------------
 Version: 1.3.0
 Date: 2026-12-23
   Features:
@@ -47,7 +54,6 @@ Date: 2026-12-23
     - Fixed that the contents of the machine in a wagon were lost when the wagon was mined or destroyed
     - Fixed that ingredients of higher quality were not used
     - Fixed that the pumpjack wagon kept pumping an oil field after the train had left it
-    - Fixed that the mining wagon got no ore on elevated rails
     - Fixed that the refinery wagon could not run coal liquefaction
     - Fixed that steam lost its heat between fluid wagons and machines
 ---------------------------------------------------------------------------------------------------

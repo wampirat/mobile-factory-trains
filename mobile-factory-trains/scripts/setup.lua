@@ -23,7 +23,7 @@ function setup.rebuild()
     -- Hidden entities that no wagon has any more
     local used = {}
     for _, unit in pairs(storage.units) do
-        for _, entity in pairs({unit.pole, unit.combinator, unit.machine, unit.box}) do used[entity.unit_number] = true end
+        for _, entity in pairs({unit.pole, unit.combinator, unit.machine}) do used[entity.unit_number] = true end
         for _, relay in pairs(unit.relays or {}) do used[relay.unit_number] = true end
     end
     local names = {}

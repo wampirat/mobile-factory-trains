@@ -1,5 +1,6 @@
 // Renders the machine that sits on top of a vanilla cargo wagon, seen by Factorio's train camera.
 // Usage: render <wagon> <outdir> <samples per axis> <threads> <frame,frame,...|all> <body|motion|whole|icon|shadow|slope|dish>
+// ramp-dish: the same head on the 80 slopes, DISH_PHASES pictures of a turn each, stacked
 // dish: the turning head of the radar wagon, 64 directions over a full turn; <wagon> has to be radar-wagon
 // Writes raw RGBA frames; pack.py turns them into sprite sheets.
 // Units: 64 = one tile. u = along the wagon, v = across it, z = up. The roof of the wagon is at z = 109.
@@ -191,6 +192,8 @@ static const int PHASES = 8;
 // Sloped pictures for ramps, numbered like the vanilla ones: 0-39 north and 40-79 east, each from 25 degrees up to 25 degrees down
 static bool sloped = false;
 static float slopeOf(int i) { i %= 40; return (i < 20 ? 25 - 1.25f * i : -1.25f * (i - 19)) * 3.14159265f / 180; }
+static const int DISH_PHASES = 16;
+static H dishOnRamp(V p) { float s = sinf(turn), c = cosf(turn); return dish({p.x * c + p.y * s, p.y * c - p.x * s, p.z}); }
 struct View {
   float s, c, st, dy, ps, pc, pt;  // p*: sine, cosine and tangent of the slope
   explicit View(int i, int n = 128) {
@@ -210,6 +213,11 @@ struct View {
   V model(V p) const {
     float u = p.x * s - p.y * c, z = p.z - 3;
     return {(u * pc + z * ps) / st, p.x * c + p.y * s, 3 + z * pc - u * ps};
+  }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin. In whole pixels
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = roundf(u * s); y = roundf((-u * c - z) * .70710678f + dy);
   }
   // A direction given for level track, turned with the wagon
   V tilt(V d) const {
@@ -340,7 +348,9 @@ int main(int c, char** v) {
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < (mode == "dish" ? 64 : 128); i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
+  // ramp-<mode>: the same for the 80 slopes, for pack_ramp.py. body goes into <outdir>/slope, in place of the mode slope, when the moving parts have own pictures
+  const bool ramp = mode.rfind("ramp-", 0) == 0; const string pre = ramp && mode != "ramp-body" ? "ramp-" : ""; if (ramp) mode = mode.substr(5);
+  sloped = mode == "slope" || ramp;
   if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
@@ -348,7 +358,7 @@ int main(int c, char** v) {
   fluid = !strcmp(v[1], "pumpjack-wagon");
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // motion: PHASES canvases of 48 x 112 stacked in one file, origin at (24, 160)
-  const bool turning = mode == "dish"; if (turning) scene = dish;
+  const bool turning = mode == "dish"; if (turning) scene = ramp ? dishOnRamp : dish;
   iconOnly = mode == "icon" || turning; part = mode == "body" ? BODY : mode == "motion" ? MOTION : WHOLE;
   float zoom = mode == "icon" ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;
@@ -356,29 +366,31 @@ int main(int c, char** v) {
   if (sloped) { Hh = 512; sH = 320; sy0 = 160; }  // slope: canvas 480 x 512, origin (240, 310); shadow 400 x 320, origin (140, 160); moving parts included
   if (part == MOTION) { W = 48; Hh = 112; ox = 24; oy = 160; phases = PHASES; }
   // dish: canvas 160 x 224, axis at (80, 200), z = 0; shadow of 200 x 112 at half resolution, origin at (30, 60)
-  if (turning) { W = 160; Hh = 224; ox = 80; oy = 200; sW = 200; sH = 112; sx0 = 30; sy0 = 60; }
+  if (turning) { W = 160; Hh = 224; ox = 80; oy = 200; sW = 200; sH = 112; sx0 = 30; sy0 = 60; if (ramp) { W = 220; Hh = 260; ox = 110; oy = 130; phases = DISH_PHASES; } }
   atomic<int> next{0}; vector<thread> pool;
   for (int k = 0; k < th; k++) pool.emplace_back([&] {
     for (int j; (j = next++) < (int)fr.size();) {
-      View w = turning ? View::dish(fr[j]) : View(fr[j]);
+      View w = turning && !ramp ? View::dish(fr[j]) : View(fr[j]);
+      float ax = 0, ay = 0; if (ramp && turning) { w.st = 1; w.screen(0, 124, ax, ay); }  // the middle of the canvas
       vector<unsigned char> b(W * Hh * phases * 4);
       if (mode != "shadow") for (int y = 0; y < Hh * phases; y++) for (int x = 0; x < W; x++) {
         turn = 3.14159265f * (y / Hh) / phases;  // the double screw looks the same after half a turn
+        if (ramp) turn = 2 * turn - (fr[j] < 40 ? 0 : 3.14159265f / 2);  // from the direction of the wagon
         RGBA s{0, 0, 0, 0};
         int cnt = 0;
         for (int k = 0; k < ss * ss; k++) {
           if (ss == 3 && k == 4 && s.a < 1e-3f) break;  // corners first: skip the rest where nothing is there
           static const int order[9] = {0, 2, 6, 8, 1, 3, 4, 5, 7};
           int a = ss == 3 ? order[k] : k; cnt++;
-          RGBA q = shade(w, (x + (a % ss + .5f) / ss) / zoom - ox, (y % Hh + (a / ss + .5f) / ss) / zoom - oy);
+          RGBA q = shade(w, (x + (a % ss + .5f) / ss) / zoom - ox + ax, (y % Hh + (a / ss + .5f) / ss) / zoom - oy + ay);
           s.r += q.r * q.a; s.g += q.g * q.a; s.b += q.b * q.a; s.a += q.a;
         }
         if (s.a <= 0) continue;
         unsigned char* o = &b[(y * W + x) * 4];
         o[0] = 255 * cl(s.r / s.a); o[1] = 255 * cl(s.g / s.a); o[2] = 255 * cl(s.b / s.a); o[3] = 255 * s.a / cnt;
       }
-      if (mode != "shadow") save(out, fr[j], part == MOTION ? "motion" : "rgba", b);
-      if (part == MOTION || mode == "icon") continue;
+      if (mode != "shadow") save(out, fr[j], part == MOTION ? "motion" : ramp && turning ? "ramp-dish" : "rgba", b);
+      if (part == MOTION || mode == "icon" || ramp) continue;  // on ramps the shadow stays the one of the mode slope, with the dish at rest
       vector<unsigned char> g(sW * sH);
       for (int y = 0; y < sH; y++) for (int x = 0; x < sW; x++) {
         float s = 0;

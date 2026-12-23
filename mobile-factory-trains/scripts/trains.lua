@@ -33,7 +33,6 @@ local function place_machine(unit, position)
     local before = machine.position
     if math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 then unit.moved = true end
     if not wagon_types[unit.name].places_machine then machine.teleport(position) end
-    if unit.box then unit.box.teleport(position) end
     beacon.move(unit)
     local direction = hidden.direction_of(wagon)
     if machine.direction ~= direction then machine.direction = direction end
@@ -77,6 +76,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
 
     for _, unit in ipairs(record.units) do
         if unit.machine then place_machine(unit, hidden.position_of(unit.wagon)) end
+        if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local effect = unit.machine and wagon_types[unit.name].effect
         if effect then
             effect.update(unit, record)
@@ -141,6 +141,8 @@ local function follow(record, speed)
         if unit.machine then
             local type = wagon_types[unit.name]
             place_machine(unit, position)
+            -- Drills stop at once when the train starts, and so do their moving parts
+            if type.drill and drill.switch(unit) then type.effect.update(unit, record) end
             parts.align(unit, speed ~= 0)
             if type.effect and type.effect.move then type.effect.move(unit, speed ~= 0) end
         end

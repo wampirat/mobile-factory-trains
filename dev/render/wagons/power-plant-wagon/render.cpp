@@ -206,6 +206,11 @@ struct View {
     float u = p.x * s - p.y * c, z = p.z - 3;
     return {(u * pc + z * ps) / st, p.x * c + p.y * s, 3 + z * pc - u * ps};
   }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin. In whole pixels
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = roundf(u * s); y = roundf((-u * c - z) * .70710678f + dy);
+  }
   // A direction given for level track, turned with the wagon
   V tilt(V d) const {
     float u = d.x * s - d.y * c, v = d.x * c + d.y * s, r = u * pc - d.z * ps;
@@ -342,7 +347,9 @@ int main(int c, char** v) {
   if (!strcmp(v[5], "all")) for (int i = 0; i < 128; i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
   wheel = !strcmp(v[1], "power-plant-wagon");
-  sloped = mode == "slope";
+  // ramp-<mode>: the same for the 80 slopes, for pack_ramp.py. body goes into <outdir>/slope, in place of the mode slope, when the moving parts have own pictures
+  const bool ramp = mode.rfind("ramp-", 0) == 0; const string pre = ramp && mode != "ramp-body" ? "ramp-" : ""; if (ramp) mode = mode.substr(5);
+  sloped = mode == "slope" || ramp;
   if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
@@ -356,11 +363,12 @@ int main(int c, char** v) {
   int sW = 400, sH = 224, sy0 = 110;
   if (sloped) { Hh = 512; sH = 320; sy0 = 160; }  // slope: canvas 480 x 512, origin (240, 310); shadow 400 x 320, origin (140, 160); moving parts included
   if (part == MOTION) { W = 48; Hh = 112; ox = 24; oy = 160; phases = PHASES; }
-  if (part == MOTION && wheel) { W = 88; Hh = 100; ox = 44; oy = 144; }
+  if (part == MOTION && wheel) { W = 88; Hh = 100; ox = 44; oy = 144; if (ramp) { W = 140; Hh = 160; ox = 70; oy = 80; } }
   atomic<int> next{0}; vector<thread> pool;
   for (int k = 0; k < th; k++) pool.emplace_back([&] {
     for (int j; (j = next++) < (int)fr.size();) {
       View w(fr[j]);
+      float ax = 0, ay = 0; if (ramp && part == MOTION) w.screen(0, 133, ax, ay);  // the middle of the canvas
       vector<unsigned char> b(W * Hh * phases * 4);
       if (mode != "shadow") for (int y = 0; y < Hh * phases; y++) for (int x = 0; x < W; x++) {
         turn = 3.14159265f * (y / Hh) / phases / (wheel ? 3 : 1);  // the double screw looks the same after half a turn
@@ -370,14 +378,14 @@ int main(int c, char** v) {
           if (ss == 3 && k == 4 && s.a < 1e-3f) break;  // corners first: skip the rest where nothing is there
           static const int order[9] = {0, 2, 6, 8, 1, 3, 4, 5, 7};
           int a = ss == 3 ? order[k] : k; cnt++;
-          RGBA q = shade(w, (x + (a % ss + .5f) / ss) / zoom - ox, (y % Hh + (a / ss + .5f) / ss) / zoom - oy);
+          RGBA q = shade(w, (x + (a % ss + .5f) / ss) / zoom - ox + ax, (y % Hh + (a / ss + .5f) / ss) / zoom - oy + ay);
           s.r += q.r * q.a; s.g += q.g * q.a; s.b += q.b * q.a; s.a += q.a;
         }
         if (s.a <= 0) continue;
         unsigned char* o = &b[(y * W + x) * 4];
         o[0] = 255 * cl(s.r / s.a); o[1] = 255 * cl(s.g / s.a); o[2] = 255 * cl(s.b / s.a); o[3] = 255 * s.a / cnt;
       }
-      if (mode != "shadow") save(out, fr[j], part == MOTION ? "motion" : "rgba", b);
+      if (mode != "shadow") save(out, fr[j], (pre + (part == MOTION ? "motion" : "rgba")).c_str(), b);
       if (part == MOTION || iconOnly) continue;
       vector<unsigned char> g(sW * sH);
       for (int y = 0; y < sH; y++) for (int x = 0; x < sW; x++) {

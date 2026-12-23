@@ -52,6 +52,28 @@ local function part(wagon, key, sprite, frames, extra, turn)
   return result
 end
 
+-- Wagons whose parts have pictures for ramps, ramp.lua
+local WITH_RAMPS = {
+  "tender-wagon", "burner-wagon", "furnace-wagon", "assembler-wagon", "power-plant-wagon", "reactor-wagon", "lab-wagon",
+  "refinery-wagon", "chemical-wagon", "radar-wagon", "mining-wagon",
+  "roboport-wagon", "accumulator-wagon", "centrifuge-wagon", "beacon-wagon"
+}
+
+-- The same parts on ramps, "<wagon>-<key>-ramp": the directions are the 80 slopes, for scripts/effects/parts.lua.
+-- Copies of the parts for level track, so this comes after them
+function sprites.ramp_parts()
+  local result = {}
+  for _, wagon in ipairs(WITH_RAMPS) do
+    for key, description in pairs(described(wagon, "ramp")) do
+      local copy = part(wagon, key .. "-ramp", description, description.frame_count, {apply_projection = false}, description.direction_count)
+      local level = data.raw["rotated-animation"][wagon .. "-" .. key] or {} -- the dish of the radar has no directions
+      copy.blend_mode, copy.draw_as_glow, copy.frame_sequence = level.blend_mode, level.draw_as_glow, level.frame_sequence
+      table.insert(result, copy)
+    end
+  end
+  return result
+end
+
 -- Draws the machine on the wagon, and adds its moving part and lights if it has them.
 function sprites.apply(entity)
   local wagon, description = entity.name, described(entity.name)
@@ -119,7 +141,7 @@ function sprites.smelting_effects(wagon)
 end
 
 -- Ore in the bins and on the conveyors of the mining wagon. Each sheet shows one of the two ends, for a full turn
-function sprites.mining_ore()
+function sprites.mining_effects()
   local description, result = described("mining-wagon"), {}
   for i, key in ipairs({"ore", "ore2", "belt", "belt2"}) do
     result[i] = part("mining-wagon", key, description[key], 8, nil, 128)

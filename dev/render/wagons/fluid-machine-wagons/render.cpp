@@ -205,6 +205,11 @@ struct View {
     float u = p.x * s - p.y * c, z = p.z - 3;
     return {(u * pc + z * ps) / st, p.x * c + p.y * s, 3 + z * pc - u * ps};
   }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin. In whole pixels
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = roundf(u * s); y = roundf((-u * c - z) * .70710678f + dy);
+  }
   // A direction given for level track, turned with the wagon
   V tilt(V d) const {
     float u = d.x * s - d.y * c, v = d.x * c + d.y * s, r = u * pc - d.z * ps;
@@ -250,7 +255,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}, p = o;
   if (part == MOTION) {  // most rays miss the moving parts
     bool near = false;
-    for (float t = 0; t < 180;) { H q{1e9f, NONE}; movingParts(q, w.model(o + d * t)); if (q.d < .5f) { near = true; break; } t += max(q.d * .8f, .4f); }
+    for (float t = 0; t < (sloped ? 460 : 180);) { H q{1e9f, NONE}; movingParts(q, w.model(o + d * t)); if (q.d < .5f) { near = true; break; } t += max(q.d * .8f, .4f); }
     if (!near) return {0, 0, 0, 0};
   }
   float t = 0; H h{0, NONE}; bool hit = false;
@@ -339,9 +344,9 @@ static RGBA shade(const View& w, float sx, float sy) {
 struct Seen { int m; V p; float light; };
 static Seen look(const View& w, float sx, float sy) {
   sy -= w.dy;
-  V o{sx, sy / K + 222, 222}, d{0, -K, -K}, p = o; float t = 0;
+  V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}, p = o; float t = 0;
   for (int i = 0; i < 160; i++) {
-    p = o + d * t; if (p.z < 0) break;
+    p = o + d * t; if (p.z < w.bottom()) break;
     H h = mapAll(w, p);
     if (h.d < .12f) {
       if (h.m != FLUID && h.m != VAT) break;
@@ -407,7 +412,9 @@ int main(int c, char** v) {
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < 128; i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
+  // ramp-<mode>: the same for the 80 slopes, for pack_ramp.py. body goes into <outdir>/slope, in place of the mode slope, when the moving parts have own pictures
+  const bool ramp = mode.rfind("ramp-", 0) == 0; const string pre = ramp && mode != "ramp-body" ? "ramp-" : ""; if (ramp) mode = mode.substr(5);
+  sloped = mode == "slope" || ramp;
   if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
@@ -421,10 +428,11 @@ int main(int c, char** v) {
     for (int k = 0; k < th; k++) pl.emplace_back([&] {
       for (int j; (j = nx++) < (int)fr.size();) {
         View w(fr[j]);
-        const int FW = 160, FH = 200, N = ss * ss;
-        vector<unsigned char> f(FW * FH * PHASES * 2), g(f.size()), v2(480 * 448 * 2);
+        const int FW = ramp ? 220 : 160, FH = ramp ? 240 : 200, CH = ramp ? 512 : 448, N = ss * ss;
+        float ax = 0, ay = -70; if (ramp) w.screen(0, 99, ax, ay);  // the middle of the canvas
+        vector<unsigned char> f(FW * FH * PHASES * 2), g(f.size()), v2(480 * CH * 2);
         vector<Seen> s(N);
-        for (int y = 0; y < 448; y++) for (int x = 0; x < 480; x++) {
+        for (int y = 0; y < CH; y++) for (int x = 0; x < 480; x++) {
           int n = 0, nv = 0;
           for (int q = 0; q < N; q++) {
             s[q] = look(w, x + (q % ss + .5f) / ss - 240, y + (q / ss + .5f) / ss - 310);
@@ -435,7 +443,7 @@ int main(int c, char** v) {
             for (auto& q : s) if (q.m == VAT) { float e, o, f; fluidAt(q, 0, e, f, o); a += e; l += f; }
             v2[(y * 480 + x) * 2] = 255 * cl(a / nv); v2[(y * 480 + x) * 2 + 1] = 255 * l / N;
           }
-          int X = x - 240 + 80, Y = y - 310 + 170;
+          int X = x - 240 - (int)ax + FW / 2, Y = y - 310 - (int)ay + FH / 2;
           if (!n || X < 0 || X >= FW || Y < 0 || Y >= FH) continue;
           for (int t = 0; t < PHASES; t++) {
             float a = 0, b = 0, l = 0;
@@ -444,7 +452,7 @@ int main(int c, char** v) {
             f[i] = 255 * cl(a / n); f[i + 1] = 255 * l / N; g[i] = 255; g[i + 1] = 255 * cl(b / N);
           }
         }
-        save(out, fr[j], "fluid", f); save(out, fr[j], "foam", g); if (scene == chemical) save(out, fr[j], "vat", v2);
+        save(out, fr[j], (pre + "fluid").c_str(), f); save(out, fr[j], (pre + "foam").c_str(), g); if (scene == chemical) save(out, fr[j], (pre + "vat").c_str(), v2);
       }
     });
     for (auto& t : pl) t.join();
@@ -455,11 +463,12 @@ int main(int c, char** v) {
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;
   int sW = 400, sH = 224, sy0 = 110;
   if (sloped) { Hh = 512; sH = 320; sy0 = 160; }  // slope: canvas 480 x 512, origin (240, 310); shadow 400 x 320, origin (140, 160); moving parts included
-  if (part == MOTION) { W = 160; Hh = 200; ox = 80; oy = 205; phases = PHASES; }
+  if (part == MOTION) { W = 160; Hh = 200; ox = 80; oy = 205; phases = PHASES; if (ramp) { W = 220; Hh = 240; ox = 110; oy = 120; } }
   atomic<int> next{0}; vector<thread> pool;
   for (int k = 0; k < th; k++) pool.emplace_back([&] {
     for (int j; (j = next++) < (int)fr.size();) {
       View w(fr[j]);
+      float ax = 0, ay = 0; if (ramp && part == MOTION) w.screen(0, 148, ax, ay);  // the middle of the canvas
       vector<unsigned char> b(W * Hh * phases * 4);
       for (int y = 0; y < Hh * phases; y++) for (int x = 0; x < W; x++) {
         turn = 6.2831853f * (y / Hh) / phases;
@@ -469,14 +478,14 @@ int main(int c, char** v) {
           if (ss == 3 && k == 4 && s.a < 1e-3f) break;  // corners first: skip the rest where nothing is there
           static const int order[9] = {0, 2, 6, 8, 1, 3, 4, 5, 7};
           int a = ss == 3 ? order[k] : k; cnt++;
-          RGBA q = shade(w, (x + (a % ss + .5f) / ss) / zoom - ox, (y % Hh + (a / ss + .5f) / ss) / zoom - oy);
+          RGBA q = shade(w, (x + (a % ss + .5f) / ss) / zoom - ox + ax, (y % Hh + (a / ss + .5f) / ss) / zoom - oy + ay);
           s.r += q.r * q.a; s.g += q.g * q.a; s.b += q.b * q.a; s.a += q.a;
         }
         if (s.a <= 0) continue;
         unsigned char* o = &b[(y * W + x) * 4];
         o[0] = 255 * cl(s.r / s.a); o[1] = 255 * cl(s.g / s.a); o[2] = 255 * cl(s.b / s.a); o[3] = 255 * s.a / cnt;
       }
-      save(out, fr[j], part == MOTION ? "motion" : "rgba", b);
+      save(out, fr[j], (pre + (part == MOTION ? "motion" : "rgba")).c_str(), b);
       if (part == MOTION || iconOnly) continue;
       vector<unsigned char> g(sW * sH);
       for (int y = 0; y < sH; y++) for (int x = 0; x < sW; x++) {

@@ -2,11 +2,11 @@
 # Usage: python pack.py <wagon> <frames dir> <icon .rgba> <mod dir> <quant.exe>
 import math
 import os
-import random
 import subprocess
 import sys
 import tempfile
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image
+import arcs
 
 name, frames, icon, mod, quant = sys.argv[1:6]
 out = os.path.join(mod, "graphics", "entity", name)
@@ -98,51 +98,15 @@ def stretch(t):
     return 1 + 0.245 * math.cos(t) ** 2  # View.st in render.cpp
 
 
-# ---- lightning between the electrodes of one accumulator, drawn as lines between points of the model
-TIP = (47, 48, 194)     # as in scenes.h
-ARCS, PITCH = 8, 128
-
-
-def bolt(rng, a, b, rough):
-    """Crooked line from a to b."""
-    if math.dist(a, b) < 9:
-        return [a]
-    m = [(p + q) / 2 + rng.uniform(-rough, rough) for p, q in zip(a, b)]
-    return bolt(rng, a, m, rough * 0.55) + bolt(rng, m, b, rough * 0.55)
-
-
-def bolts(k):
-    """The lightning of picture k: along some sides of the square of electrodes, and sometimes down to a cell."""
-    rng = random.Random(100 + k)
-    u, v, z = TIP
-    corners = [(-u, -v, z), (u, -v, z), (u, v, z), (-u, v, z)]
-    lines = [(bolt(rng, corners[i], corners[(i + 1) % 4], 13) + [corners[(i + 1) % 4]], 1) for i in range(4) if (k + i) % 3]
-    c = corners[rng.randrange(4)]
-    end = (math.copysign(25, c[0]), math.copysign(24, c[1]), 172)
-    lines.append((bolt(rng, c, end, 7) + [end], 0.7))
-    return lines
-
-
+# ---- lightning between the electrodes of one accumulator
 def arcs_sheet(kind, reach, full):
-    images, S, W, H = [], 3, 300, 260
-    shapes = [bolts(k) for k in range(ARCS)]
+    images = []
     for n in range(128):
         t = (2 if full else 1) * math.pi * n / 128
         s, c, st = math.sin(t), math.cos(t), stretch(t)
         x0, y0 = rest_of_way(t, reach, 0)
-        for lines in shapes:
-            big = Image.new("L", (W * S, H * S))
-            halo = Image.new("L", (W, H))
-            draw, soft = ImageDraw.Draw(big), ImageDraw.Draw(halo)
-            for points, strength in lines:
-                flat = [(W / 2 + x0 + u * st * s + v * c, 230 + y0 + (-u * st * c + v * s - z) * K) for u, v, z in points]
-                draw.line([(x * S, y * S) for x, y in flat], fill=round(255 * strength), width=round(5 * strength), joint="curve")
-                soft.line(flat, fill=round(210 * strength), width=5)
-            core, halo = big.resize((W, H), Image.Resampling.LANCZOS), halo.filter(ImageFilter.GaussianBlur(4))
-            alpha = ImageChops.lighter(core, halo)
-            white = core.point(lambda a: round(a * 0.75))
-            images.append(Image.merge("RGBA", (white.point(lambda a: 40 + a), white.point(lambda a: min(255, 185 + a)), Image.new("L", (W, H), 255), alpha)))
-    return f"{kind} = " + pack(f"-{kind}", images, (W // 2, 230), 16, 32, 0.5)
+        images += arcs.draw(lambda u, v, z: (arcs.W / 2 + x0 + u * st * s + v * c, 230 + y0 + (-u * st * c + v * s - z) * K))
+    return f"{kind} = " + pack(f"-{kind}", images, (arcs.W // 2, 230), 16, 32, 0.5)
 
 
 parts = [
@@ -164,7 +128,7 @@ else:
     parts.append("glow = " + pack("-glow", glow, (296, 310), 8, 16, 0.5))
     parts.append(part_sheet("gauge", (160, 160), 10, 32, 40, (0, 86), False))
     parts.append(arcs_sheet("arcs", 0, False))
-    parts.append(arcs_sheet("end_arcs", PITCH, True))
+    parts.append(arcs_sheet("end_arcs", arcs.PITCH, True))
 slope = os.path.join(frames, "slope")  # from render <wagon> <frames dir>/slope <samples> <threads> all slope
 if os.path.isdir(slope):
     parts.append("slope = " + pack("-slope", load("rgba", "RGBA", (480, 512), 80, slope), (240, 310), 8, 5, 0.5))
