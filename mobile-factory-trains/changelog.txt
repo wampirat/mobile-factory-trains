@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.6.0
+Date: 2026-12-23
+  Features:
+    - Other mods can add wagons with machines, such as the recycler wagon of the mod Mobile Factory Train Suite: Recycler
+---------------------------------------------------------------------------------------------------
 Version: 1.5.0
 Date: 2026-12-23
   Features:

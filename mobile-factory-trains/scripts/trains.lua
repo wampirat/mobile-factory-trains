@@ -101,7 +101,7 @@ local function work(record)
             end
             if type.fluids then fluids.exchange(unit.machine, record.tanks) end
             if type.inputs then
-                local input, wanted = type.inputs(unit.machine)
+                local input, wanted = type.inputs(unit.machine, unit.wagon)
                 if input and #wanted > 0 then
                     items.supply(input, wanted, {items.stock_of(unit.wagon), table.unpack(stocks)})
                 end

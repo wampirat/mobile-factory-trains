@@ -4,5 +4,5 @@
   "title": "Mobile Factory Trains - cases (development only)",
   "author": "wampir",
   "factorio_version": "2.1",
-  "dependencies": ["base", "mobile-factory-trains"]
+  "dependencies": ["base", "mobile-factory-trains", "? mobile-factory-trains-recycler"]
 }

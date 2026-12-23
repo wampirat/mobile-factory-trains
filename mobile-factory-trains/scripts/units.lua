@@ -38,7 +38,7 @@ end
 local function carry_over(old, new)
     if old.type ~= new.type then return end
     new.copy_settings(old)
-    if old.type == "assembling-machine" then
+    if old.type == "assembling-machine" or old.type == "furnace" then
         -- The ingredients of what it is making come back
         local recipe, quality = old.get_recipe()
         for _, ingredient in pairs(recipe and old.is_crafting() and recipe.ingredients or {}) do

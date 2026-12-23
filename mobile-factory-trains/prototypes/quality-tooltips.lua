@@ -19,7 +19,7 @@ local function millions(energy) return util.parse_energy(energy) / 1e6 end
 
 -- {text, sentence about quality, function that gives the value at a quality}
 local function field_of(name, machine)
-  if machine.type == "assembling-machine" then
+  if machine.type == "assembling-machine" or machine.type == "furnace" then
     return {"crafting-speed", "crafting-speed", function(q) return number(machine.crafting_speed * multiplier(q, "crafting_machine_speed_multiplier")) end}
   elseif machine.type == "lab" then
     return {"research-speed", "increases", function(q) return number(machine.researching_speed * multiplier(q, "lab_research_speed_multiplier")) end}
@@ -57,7 +57,7 @@ local function describe(wagon, machine)
 end
 
 for _, type in pairs({
-  "assembling-machine", "lab", "burner-generator", "accumulator", "beacon", "electric-turret", "mining-drill", "electric-energy-interface"
+  "assembling-machine", "furnace", "lab", "burner-generator", "accumulator", "beacon", "electric-turret", "mining-drill", "electric-energy-interface"
 }) do
   for name, machine in pairs(data.raw[type]) do
     local wagon = name:match("^(.+%-wagon.*)%-slave$")

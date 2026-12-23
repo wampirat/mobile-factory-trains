@@ -4,6 +4,6 @@
   "title": "Mobile Factory Trains: ride over ramps",
   "author": "wampir",
   "factorio_version": "2.1",
-  "dependencies": ["mobile-factory-trains", "elevated-rails"],
+  "dependencies": ["mobile-factory-trains", "? mobile-factory-trains-recycler", "elevated-rails"],
   "description": "Development only: working wagons drive up a ramp in 4 directions."
 }

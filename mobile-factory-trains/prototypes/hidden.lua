@@ -37,6 +37,10 @@ local strip = {
   ["container"] = function(machine) machine.picture = util.empty_sprite() end,
   ["burner-generator"] = function(machine) machine.idle_animation, machine.animation = util.empty_sprite(), util.empty_sprite() end,
   ["assembling-machine"] = function(machine) machine.graphics_set = nil end,
+  ["furnace"] = function(machine)
+    machine.graphics_set, machine.graphics_set_flipped = nil, nil
+    machine.vector_to_place_result = nil -- or a recycler would throw the products out of the train
+  end,
   ["beacon"] = function(machine)
     machine.graphics_set = {animation_list = {}}
     machine.radius_visualisation_picture = nil
