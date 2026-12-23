@@ -1,3 +1,5 @@
+require("prototypes.quality-tooltips")
+
 -- Copies of what recipes and resources define, made last so that those of other mods are in them.
 
 -- Which of the four colours a recipe leaves out: the game draws those white, but gives scripts black for them.

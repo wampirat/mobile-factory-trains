@@ -293,6 +293,9 @@ return {
       {type = "item", name = "pipe", amount = 10},
       {type = "item", name = "steel-plate", amount = 10}
     },
-    machines = {hidden.machine("mining-drill", "pumpjack", "pumpjack-wagon", {resource_searching_radius = 3, vector_to_place_result = {0, 0}})}
+    machines = {hidden.machine("mining-drill", "pumpjack", "pumpjack-wagon", {
+      resource_searching_radius = 3, vector_to_place_result = {0, 0},
+      allowed_effects = {"consumption", "speed", "productivity", "pollution"} -- oil has no quality
+    })}
   }
 }

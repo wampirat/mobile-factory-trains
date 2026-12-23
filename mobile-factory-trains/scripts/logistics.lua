@@ -66,8 +66,8 @@ local function charge(unit, port)
     end
 end
 
-local function create(wagon, name, position, force)
-    local entity = wagon.surface.create_entity{name = name, position = position, force = force, create_build_effect_smoke = false}
+local function create(wagon, name, position, force, quality)
+    local entity = wagon.surface.create_entity{name = name, position = position, force = force, quality = quality, create_build_effect_smoke = false}
     entity.destructible = false
     return entity
 end
@@ -226,7 +226,7 @@ local function open(unit)
     if not force then return end
     local p = hidden.position_of(wagon)
     unit.logistics = {
-        port = create(wagon, PORT, p, force), provider = create(wagon, PROVIDER, p, force), storage = create(wagon, STORAGE, p, force), chests = {}
+        port = create(wagon, PORT, p, force, wagon.quality), provider = create(wagon, PROVIDER, p, force), storage = create(wagon, STORAGE, p, force), chests = {}
     }
     return unit.logistics
 end

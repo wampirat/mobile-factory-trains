@@ -16,14 +16,23 @@ script.on_event(events.on_train_created, function(event) trains.register(event.t
 
 -- The contents of the hidden machine go the way of the wagon's own cargo
 local function on_mined(event) units.empty_into(event.entity, event.buffer) end
-script.on_event(events.on_player_mined_entity, on_mined, wagons_only)
-script.on_event(events.on_robot_mined_entity, on_mined, wagons_only)
+-- The game also mines a wagon that a player builds over, or that robots upgrade. Its machine then keeps the contents for the new wagon
+local built = {} -- the tick in which each player last built something. Compared only within a tick, so it need not be saved
+script.on_event(events.on_pre_build, function(event) built[event.player_index] = event.tick end)
+script.on_event(events.on_player_mined_entity, function(event)
+    if built[event.player_index] == event.tick then units.spare(event.entity) else on_mined(event) end
+end, wagons_only)
+script.on_event(events.on_robot_mined_entity, function(event)
+    if event.entity.to_be_upgraded() then units.spare(event.entity) else on_mined(event) end
+end, wagons_only)
 script.on_event(events.on_entity_died, function(event)
     local unit = units.of(event.entity)
     units.spill(event.entity, true)
     if unit and unit.machine and wagon_types[unit.name].reactor then reactor.on_died(unit) end
 end, wagons_only)
-script.on_event(events.script_raised_destroy, function(event) units.spill(event.entity, false) end, wagons_only)
+script.on_event(events.script_raised_destroy, function(event)
+    if event.entity.to_be_upgraded() then units.spare(event.entity) else units.spill(event.entity, false) end
+end, wagons_only)
 script.on_event(events.on_object_destroyed, function(event)
     if event.type == defines.target_type.entity then units.remove(event.useful_id) end
 end)
