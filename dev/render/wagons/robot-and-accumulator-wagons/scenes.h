@@ -166,26 +166,27 @@ static void accumulator(H& h, V p) {
   for (int i = 0; i < 3; i++) h.add(cylz(a, {47, 48, 154.f + i * 5}, 4.6f, 1.2f, .6f), WHITE);
   h.add(ball(a, {47, 48, 172}, 4), WHITE);
 }
-// Cabinet with a window for the ten lamps of the charge, and below it switches, a dial and two lights
+// Like the panels of the other wagons: a worn frame around a dark face, with the ten lamps of the charge, dials, buttons and a lever
 static void panel(H& h, V s) {
-  V p = onPanel(s);
-  if (!nearBox(h, p, {0, 0, 4}, {44, 26, 12})) return;
-  h.add(box(p, {0, 0, 2}, {40, 21, 7}, 2), METAL);
-  h.add(max(box(p, {0, 0, 8}, {40, 21, 3}, 1.5f), -box(p, {0, 7, 10}, {34.5f, 9.5f, 4}, .5f)), PLATE);
-  h.add(box(p, {0, 7, 7}, {34.5f, 9.5f, 1.5f}, .5f), BLACK);
-  h.add(box(p, {(lampOf({p.x, 1, 0}) - 4.5f) * LAMP_STEP, 7, 9}, {2.5f, 7.5f, 1.4f}, .6f), GAUGE);
-  h.add(cylz(p, {-29, -11.5f, 11}, 6, 1.6f, .6f), STEEL);
-  h.add(cylz(p, {-29, -11.5f, 12}, 4.6f, 1.2f, .3f), WHITE);
-  h.add(caps(p, {-29, -12, 13.4f}, {-26.5f, -9, 13.4f}, .7f), RED);
-  for (int i = 0; i < 3; i++) {
-    h.add(box(p, {-14.f + i * 9, -11.5f, 11}, {3, 5, 1}, .5f), BLACK);
-    h.add(caps(p, {-14.f + i * 9, -11.5f, 11}, {-14.f + i * 9, i == 1 ? -14.f : -9.f, 16}, 1.4f), METAL);
+  V p = onPanel(s), a{fabsf(p.x), fabsf(p.y), p.z};
+  if (!nearBox(h, p, {0, 4, 4}, {44, 32, 14})) return;
+  h.add(max(box(p, {0, 0, 4}, {41.5f, 22.5f, 7}, 2.5f), -box(p, {0, 0, 12}, {36.5f, 17.5f, 5}, 1)), PANEL);
+  h.add(box(p, {0, 0, 3}, {37, 18, 4.4f}, .5f), BLACK);
+  h.add(cylz(a, {39.2f, 20.2f, 11}, 1.3f, .8f, .4f), STEEL);                                        // screws
+  for (int i = -1; i <= 1; i += 2) h.add(caps(p, {i * 27.f, 19, 3}, {i * 27.f, 34, -2}, 2.8f), STEEL);  // it hangs on the deck
+  // the lamps in a frame
+  h.add(max(box(p, {0, 7, 8}, {35.5f, 9.6f, 2.2f}, .8f), -box(p, {0, 7, 10}, {33.2f, 7.6f, 4}, 0)), METAL);
+  h.add(box(p, {(lampOf({p.x, 1, 0}) - 4.5f) * LAMP_STEP, 7, 8.4f}, {2.5f, 6.8f, 1.4f}, .6f), GAUGE);
+  for (int i = 0; i < 2; i++) {
+    V c{-27.f + i * 15, -9.5f, 8};
+    h.add(cylz(p, c, 6, 1.6f, .6f), METAL); h.add(cylz(p, c, 4.7f, 2, .3f), CREAM);
+    h.add(caps(p, c + V{0, -1.5f, 2.4f}, c + V{i ? 2.6f : -2.4f, 2.2f, 2.4f}, .7f), RED);
   }
-  h.add(cylz(p, {17, -11.5f, 11}, 3, 2.4f, 1), RED);
-  h.add(cylz(p, {27, -11.5f, 11}, 3, 2.4f, 1), GREEN);
-  // cables from the cabinet up to the accumulators
-  h.add(cable(s, {-30, 50, 104}, {-30, 40, 120}, 5, 2), RED);
-  h.add(cable(s, {-22, 50, 104}, {-22, 40, 120}, 5, 2), YELLOW);
+  h.add(cylz(p, {3, -9.5f, 8.5f}, 2.9f, 2.4f, 1), RED);
+  h.add(cylz(p, {12, -9.5f, 8.5f}, 2.9f, 2.4f, 1), YELLOW);
+  h.add(box(p, {26, -9.5f, 7.5f}, {3, 6, 1.4f}, .5f), METAL);
+  h.add(caps(p, {26, -12, 8}, {26, -7, 14}, 1.5f), STEEL);
+  h.add(ball(p, {26, -7, 14}, 2.6f), RED);
 }
 static H accumulators(V p) {
   H h{1e9f, NONE};

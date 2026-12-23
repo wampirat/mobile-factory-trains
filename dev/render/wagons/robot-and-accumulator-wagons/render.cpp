@@ -58,7 +58,7 @@ static float beam(V p, V a, V b, float w, float h, float r = 1) {
   return box({dot(q, d), dot(q, s), dot(q, t)}, {0, 0, 0}, {L / 2, w, h}, r);
 }
 
-enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, BLADE, GAUGE, BATTERY, CAP, BLUE, PLATE, MOVING = 32 };  // MOVING is added to the material of animated parts
+enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, BLADE, GAUGE, BATTERY, CAP, BLUE, PANEL, MOVING = 32 };  // MOVING is added to the material of animated parts
 struct H { float d; int m; void add(float e, int k) { if (e < d) { d = e; m = k; } } };
 
 // The vanilla wagon body, used only to hide what is behind it and to catch shadows
@@ -192,7 +192,7 @@ static RGBA shade(const View& w, float sx, float sy) {
       spec = .7f; gloss = 26; metal = .5f; bare = {.36f, .35f, .34f}; break;
     }
     case CAP: alb = mix({.36f, .27f, .20f}, {.15f, .105f, .08f}, sstep(.35f, .65f, grime)); spec = .45f; metal = .4f; bare = {.46f, .40f, .35f}; break;
-    case PLATE: alb = mix({.47f, .51f, .55f}, {.30f, .33f, .36f}, grime); spec = .7f; gloss = 30; metal = .4f; bare = {.62f, .65f, .68f}; break;  // iron plate of the game
+    case PANEL: alb = mix({.045f, .085f, .23f}, {.03f, .045f, .11f}, grime); spec = .4f; bare = {.34f, .34f, .36f}; break;
     case BLUE: alb = mix({.045f, .085f, .23f}, {.03f, .045f, .11f}, grime); spec = .5f; bare = {.34f, .34f, .36f}; break;
     case BLADE: alb = mix({.045f, .055f, .055f}, {.10f, .115f, .11f}, fine); spec = .7f; gloss = 30; metal = .5f; bare = {.42f, .42f, .38f}; break;
     case CREAM: alb = mix({.60f, .53f, .38f}, {.38f, .32f, .21f}, grime); spec = .3f; bare = {.22f, .19f, .15f}; break;
@@ -202,9 +202,26 @@ static RGBA shade(const View& w, float sx, float sy) {
     default: return {1, .95f, .75f, 1};  // lamp
   }
   alb = mix(alb, bare, sstep(.62f, .80f, edge * .55f + fine * .62f) * .85f);
-  if (h.m == YELLOW || h.m == CYAN || h.m == GREEN || h.m == PURPLE || h.m == CREAM) {
+  if (h.m == YELLOW || h.m == CYAN || h.m == GREEN || h.m == PURPLE || h.m == CREAM || h.m == PANEL) {
     float rust = sstep(.54f, .68f, fbm(m * .27f + V{30, 5, 9}));
     alb = mix(alb, {.13f, .065f, .03f}, rust * (h.m == CREAM ? .45f : .75f)); spec *= 1 - rust * .7f;
+  }
+  if (scene == accumulators && fabsf(m.x) < 43 && fabsf(m.y) > 44 && m.z < 112 && h.m != GAUGE) {  // soot and dried mud on the control panel, most at the bottom
+    float run = fbm({m.x * .3f, 7, m.z * .06f});
+    alb = mix(alb, {.055f, .042f, .032f}, cl(sstep(.42f, .68f, run) * .6f + sstep(82, 66, m.z) * .45f * fine));
+    spec *= .6f;
+  }
+  if (scene == accumulators && h.m != GAUGE && !(fabsf(m.x) < 43 && fabsf(m.y) > 44 && m.z < 112)) {  // soot and rust, also on the accumulators
+    const V SOOT{.050f, .041f, .034f}, RUST{.17f, .075f, .03f};
+    float blot = sstep(.44f, .64f, fbm(m * .12f + V{3, 8, 5})), rust = sstep(.55f, .67f, fbm(m * .24f + V{30, 5, 9}));
+    if (h.m == BATTERY) {  // rust runs down from the cap, soot has settled at the foot
+      float run = fbm({m.x * .32f + 11, m.y * .32f, m.z * .022f}), foot = sstep(138, 110, m.z);
+      alb = mix(alb, RUST, sstep(.50f, .64f, run) * sstep(112, 158, m.z) * .75f);
+      alb = mix(alb, SOOT, max(foot * (.35f + .6f * fine), blot * .5f));
+      spec *= .6f;
+    } else if (h.m == CAP) alb = mix(mix(alb, RUST, rust * .6f), SOOT, blot * .72f);
+    else if (h.m == BLUE) alb = mix(mix(alb, RUST, rust * .8f), SOOT, blot * .5f);
+    else if (h.m != STEEL) alb = mix(alb, SOOT, blot * .55f);
   }
   alb = alb * ((.45f + .9f * grime) * (.78f + .44f * tiny));
   if (h.m != ORE && fabsf(n.z) > .8f) {  // panel seams on flat tops
