@@ -7,7 +7,7 @@ local reactor = {PULSE_TICKS = 6, move = parts.follow}
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.reactor-wagon.points")
 local FAN_SPEED = 1.5         -- frames per tick at full speed: 8 frames are one blade of 12
 local SPIN_UP, SPIN_DOWN = 0.1, 0.04 -- change of the speed per pulse, 1 = full speed
-local LEVELS = 10             -- lamps of the gauge. The first 5 are green, below the temperature at which it explodes
+local LEVELS = 10             -- lamps of the gauge. 5 green, 3 yellow, and 2 red near the temperature at which it can explode
 local FULL_BURN = 1e6         -- joules of fuel that a reactor burns per pulse at full power, whatever its bonus
 local LIGHT = {0.25, 1, 0.2}
 
@@ -76,7 +76,7 @@ local function set_temperature(unit, temperature, running)
         fx.text, fx.labelled = text, machine
         local diode = defines.entity_status_diode
         machine.custom_status = text and {
-            diode = temperature >= rules.WORKING and diode.yellow or diode.green, label = {"mobile-factory-trains.temperature", text}
+            diode = temperature > rules.EXPLOSIVE and diode.red or diode.green, label = {"mobile-factory-trains.temperature", text}
         } or nil
     end
 end

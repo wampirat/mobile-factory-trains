@@ -3,7 +3,8 @@ local hidden = require("scripts.hidden")
 
 local reactor = {}
 
-reactor.COLD, reactor.WORKING, reactor.HOTTEST = 15, 500, 1000 -- degrees, like the reactor of the game
+-- Degrees, like the reactor of the game. It gets hot enough to explode only after about a minute at more than 80% of its power
+reactor.COLD, reactor.WORKING, reactor.EXPLOSIVE, reactor.HOTTEST = 15, 500, 900, 1000
 reactor.MAX_NEIGHBOURS = 2
 local INERTIA = 0.0035 -- how much of the difference goes away per call, every 6 ticks: about half in 20 seconds
 
@@ -15,9 +16,9 @@ function reactor.heat(unit, load)
     return unit.temperature
 end
 
--- Destroyed at working temperature it explodes like an atomic bomb. A cold one just breaks
+-- Destroyed when it is too hot it explodes like an atomic bomb. Otherwise it just breaks
 function reactor.on_died(unit)
-    if (unit.temperature or reactor.COLD) < reactor.WORKING then return end
+    if (unit.temperature or reactor.COLD) <= reactor.EXPLOSIVE then return end
     local wagon = unit.wagon
     unit.temperature = nil
     wagon.surface.create_entity{name = "atomic-rocket", position = wagon.position, target = wagon.position, speed = 1, force = "neutral"}
