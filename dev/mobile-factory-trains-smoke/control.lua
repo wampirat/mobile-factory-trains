@@ -3,7 +3,7 @@ local TRAIN = {
     "locomotive", "tender-wagon", "power-plant-wagon", "power-plant-wagon", "power-plant-wagon",
     "burner-wagon", "furnace-wagon", "assembler-wagon", "lab-wagon", "refinery-wagon", "chemical-wagon",
     "radar-wagon", "defense-wagon", "mining-wagon", "pumpjack-wagon",
-    "cargo-wagon", "cargo-wagon", "fluid-wagon", "fluid-wagon", "reactor-wagon"
+    "cargo-wagon", "cargo-wagon", "fluid-wagon", "fluid-wagon", "reactor-wagon", "accumulator-wagon", "roboport-wagon"
 }
 local CRUDE = 10000
 local X, TOP = 1, -60

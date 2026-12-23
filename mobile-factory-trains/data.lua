@@ -2,7 +2,7 @@ local sprites = require("prototypes.sprites")
 local wagons = require("prototypes.wagons")
 
 for _, wagon in pairs(wagons) do
-  local icons = sprites.icons(wagon.name, wagon.base)
+  local icons = sprites.icons(wagon.name, wagon.base, wagon.whole)
 
   local item = table.deepcopy(data.raw["item-with-entity-data"][wagon.base])
   item.name = wagon.name
@@ -17,7 +17,8 @@ for _, wagon in pairs(wagons) do
   entity.icon, entity.icons = nil, icons
   entity.icon_draw_specification = {scale = 0.8, shift = {0, -0.5}}
   if wagon.base == "fluid-wagon" then entity.capacity = wagon.capacity else entity.inventory_size = wagon.slots end
-  sprites.apply(entity)
+  for key, value in pairs(wagon.fields or {}) do entity[key] = value end
+  sprites.apply(entity, wagon.whole)
 
   data:extend({item, entity, {
     type = "recipe",
@@ -30,6 +31,7 @@ for _, wagon in pairs(wagons) do
   }})
   data:extend(wagon.machines)
   if wagon.effects then data:extend(wagon.effects) end
+  if wagon.prototypes then data:extend(wagon.prototypes) end
 end
 
 require("prototypes.technologies")

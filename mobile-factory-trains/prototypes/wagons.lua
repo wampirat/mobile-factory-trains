@@ -4,7 +4,11 @@
 --   slots      size of its own cargo space; capacity on a fluid wagon
 --   machines   hidden entities, the first one named "<wagon>-slave"
 --   effects    animations and smoke that the script draws
+--   fields     more fields of the wagon itself
+--   whole      true: the graphics are a whole wagon, not a machine on the vanilla one
+--   prototypes  whatever else it needs
 local hidden = require("prototypes.hidden")
+local roboport = require("prototypes.roboport")
 local sprites = require("prototypes.sprites")
 local turret = require("prototypes.turret")
 
@@ -116,6 +120,34 @@ return {
     },
     machines = reactor_machines(),
     effects = sprites.reactor_effects()
+  },
+  {
+    -- As much as the accumulators in its recipe
+    name = "accumulator-wagon", base = "fluid-wagon", color = {0.3, 0.4, 0.8}, craft_time = 10,
+    capacity = 0, whole = true,
+    ingredients = {
+      {type = "item", name = "fluid-wagon", amount = 1},
+      {type = "item", name = "accumulator", amount = 20},
+      {type = "item", name = "copper-cable", amount = 20},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("accumulator", "accumulator", "accumulator-wagon", {
+      energy_source = {type = "electric", usage_priority = "tertiary", buffer_capacity = "100MJ", input_flow_limit = "6MW", output_flow_limit = "6MW"}
+    })},
+    effects = sprites.accumulator_effects()
+  },
+  {
+    name = "roboport-wagon", base = "cargo-wagon", color = {0.8, 0.6, 0.1}, craft_time = 15,
+    slots = 30, fields = roboport.wagon,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "roboport", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 10},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {roboport.machine()},
+    prototypes = roboport.prototypes(),
+    effects = sprites.roboport_effects()
   },
   {
     name = "defense-wagon", base = "cargo-wagon", color = {0.7, 0.1, 0.1}, craft_time = 10,

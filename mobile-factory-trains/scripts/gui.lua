@@ -1,6 +1,7 @@
 -- Windows. A click on a wagon of this mod opens its machine. The machine's window gets a button for the wagon itself:
 -- one that opens its cargo, or on the pumpjack wagon, which has none, one that empties it.
 local units = require("scripts.units")
+local wagon_types = require("scripts.wagon-types")
 
 local gui = {}
 
@@ -55,7 +56,7 @@ function gui.on_opened(event)
     local entity = event.entity
     if opening_cargo or not (entity and entity.valid) then return end
     local unit = units.of(entity)
-    if not (unit and unit.machine) then return end
+    if not (unit and unit.machine) or wagon_types[unit.name].own_window then return end
     local player = game.get_player(event.player_index)
 
     if entity ~= unit.machine then

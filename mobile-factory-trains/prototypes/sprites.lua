@@ -8,8 +8,9 @@ local function described(wagon, file)
   return require(MOD .. ".graphics.entity." .. wagon .. "." .. (file or "sprite"))
 end
 
--- Icon layers: the vanilla wagon with the machine on top
-function sprites.icons(wagon, base)
+-- Icon layers: the vanilla wagon with the machine on top. whole = the graphics are a whole wagon, and the machine is most of it
+function sprites.icons(wagon, base, whole)
+  if whole then return {{icon = MOD .. "/graphics/icons/" .. wagon .. "-machine.png", icon_size = 64}} end
   return {
     {icon = "__base__/graphics/icons/" .. base .. ".png", icon_size = 64, scale = 0.5, shift = {0, 4}},
     {icon = MOD .. "/graphics/icons/" .. wagon .. "-machine.png", icon_size = 64, scale = 0.36, shift = {0, -5}}
@@ -52,9 +53,13 @@ local function part(wagon, key, sprite, frames, extra, turn)
   return result
 end
 
--- Draws the machine on the wagon, and adds its moving part and lights if it has them
-function sprites.apply(entity)
+-- Draws the machine on the wagon, and adds its moving part and lights if it has them. whole = in place of the vanilla wagon, only its wheels stay
+function sprites.apply(entity, whole)
   local wagon, description = entity.name, described(entity.name)
+  if whole then
+    entity.pictures.rotated.layers = {}
+    if entity.pictures.sloped then entity.pictures.sloped.layers = {} end
+  end
   local layers = entity.pictures.rotated.layers
   table.insert(layers, body_layer(wagon, description.body))
   table.insert(layers, body_layer(wagon, description.shadow, {draw_as_shadow = true}))
@@ -187,6 +192,27 @@ function sprites.power_plant_effects()
   smoke.color = {r = 0.22, g = 0.21, b = 0.2, a = 0.35}
   smoke.start_scale, smoke.end_scale = 0.2, 0.9
   return {sparks, smoke}
+end
+
+function sprites.roboport_effects()
+  local wagon = "roboport-wagon"
+  local description = described(wagon)
+  return {
+    part(wagon, "door", description.door, 8),
+    part(wagon, "antenna", description.antenna, 8, nil, 128),
+    part(wagon, "robots", description.robots, 2, nil, 128)
+  }
+end
+
+function sprites.accumulator_effects()
+  local wagon = "accumulator-wagon"
+  local description, light = described(wagon), {draw_as_glow = true, blend_mode = "additive"}
+  return {
+    part(wagon, "glow", description.glow, 1, light),
+    part(wagon, "gauge", description.gauge, 10, light),
+    part(wagon, "arcs", description.arcs, 8, light),
+    part(wagon, "end-arcs", description.end_arcs, 8, light, 128)
+  }
 end
 
 function sprites.reactor_effects()
