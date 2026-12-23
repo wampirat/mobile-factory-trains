@@ -39,8 +39,10 @@ local function send(record, i, forced)
 end
 
 -- Keeps the relays of a machine with it
-function beacon.move(unit, position)
-    for _, relay in pairs(unit.relays or {}) do relay.teleport({position.x + ASIDE, position.y + ASIDE}) end
+function beacon.move(unit)
+    if not unit.relays then return end
+    local position = unit.machine.position
+    for _, relay in pairs(unit.relays) do relay.teleport({position.x + ASIDE, position.y + ASIDE}) end
 end
 
 -- For a new train
@@ -51,7 +53,7 @@ function beacon.connect(record)
         for i = #relays, count + 1, -1 do table.remove(relays).destroy() end
         for i = #relays + 1, count do relays[i] = hidden.create("beacon-wagon-relay", unit.wagon) end
         unit.relays = count > 0 and relays or nil
-        beacon.move(unit, unit.machine and unit.machine.position)
+        beacon.move(unit)
     end
     for i in ipairs(record.beacons) do send(record, i, true) end
 end

@@ -215,6 +215,18 @@ function sprites.beacon_effects()
   }
 end
 
+-- The machinery and the robot arms, used by all three assembler wagons. The arm sheet shows one end, for a full turn
+function sprites.assembler_effects()
+  local wagon = "assembler-wagon"
+  local description = described(wagon)
+  return {
+    part(wagon, "works", description.works, 16),
+    part(wagon, "arm", description.arm, 16, nil, 128),
+    part(wagon, "pistons", description.pistons, 16, nil, 128), -- one end as well
+    part(wagon, "gauge", description.gauge, 10, {draw_as_glow = true, blend_mode = "additive"})
+  }
+end
+
 function sprites.reactor_effects()
   local wagon = "reactor-wagon"
   local description = described(wagon)

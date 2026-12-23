@@ -92,7 +92,30 @@ return {
     effects = sprites.smelting_effects("furnace-wagon")
   },
   {
-    name = "assembler-wagon", base = "cargo-wagon", color = {0.2, 0.5, 0.8}, craft_time = 12,
+    name = "assembler-wagon-1", base = "cargo-wagon", color = {0.4, 0.38, 0.3}, craft_time = 6,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "assembling-machine-1", amount = 1},
+      {type = "item", name = "electronic-circuit", amount = 5},
+      {type = "item", name = "iron-gear-wheel", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "assembling-machine-1", "assembler-wagon-1")}
+  },
+  {
+    name = "assembler-wagon-2", base = "cargo-wagon", color = {0.1, 0.3, 0.6}, craft_time = 9,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "assembling-machine-2", amount = 1},
+      {type = "item", name = "electronic-circuit", amount = 10},
+      {type = "item", name = "iron-gear-wheel", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "assembling-machine-2", "assembler-wagon-2")}
+  },
+  -- Assembling machine 3. It was the only assembler wagon at first, so its name has no number
+  {
+    name = "assembler-wagon", base = "cargo-wagon", color = {0.3, 0.45, 0.1}, craft_time = 12,
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -100,7 +123,8 @@ return {
       {type = "item", name = "advanced-circuit", amount = 5},
       {type = "item", name = "iron-gear-wheel", amount = 10}
     },
-    machines = {hidden.machine("assembling-machine", "assembling-machine-3", "assembler-wagon", {crafting_speed = 1.25})}
+    machines = {hidden.machine("assembling-machine", "assembling-machine-3", "assembler-wagon")},
+    effects = sprites.assembler_effects()
   },
   {
     name = "centrifuge-wagon", base = "cargo-wagon", color = {0.4, 0.45, 0.25}, craft_time = 15,

@@ -1,6 +1,7 @@
 -- Parts that the script draws on top of a wagon: hidden on ramps, where the pictures of the wagon have them in them,
 -- and in a higher layer on elevated rails. The parts follow the wagon's height by themselves.
--- State in unit.fx: parts, level, near, seen, root, clear.
+-- State in unit.fx: parts, level, near, seen, root, clear, attached, pose, applied.
+local hidden = require("scripts.hidden")
 local parts = {}
 
 -- The game takes the pictures for ramps when the slope is above this (measured)
@@ -15,6 +16,73 @@ local SEARCH_TICKS = 120
 local ON_GROUND, ELEVATED = "higher-object-under", "elevated-higher-object"
 local K = math.sqrt(0.5) -- the camera looks down at 45 degrees
 
+-- The game puts the parts by wagon.position and wagon.orientation, but the wagon itself by draw_data, so what is between them has
+-- to be added: x and y for the parts that turn with the wagon, which leave out the usual shift of the picture by themselves,
+-- drawn_x and drawn_y for the upright ones, which do not, and turn, up to 4 degrees in a curve.
+local function pose_of(wagon)
+    local drawn, position = wagon.draw_data, wagon.position
+    local x, y = hidden.slip_of(wagon)
+    return {
+        x = x, y = y, drawn_x = drawn.position.x - position.x, drawn_y = drawn.position.y + drawn.height - position.y,
+        turn = (drawn.orientation - wagon.orientation + 0.5) % 1 - 0.5
+    }
+end
+
+local function apply(part, wagon, pose)
+    local offset = part.offset
+    if offset then
+        part.object.target = {entity = wagon, offset = {pose.drawn_x + offset[1], pose.drawn_y + offset[2]}}
+        return
+    end
+    part.object.target = {entity = wagon, offset = {pose.x, pose.y}}
+    part.object.orientation = (part.orientation + pose.turn) % 1
+    local reach = part.reach
+    if reach then
+        local s, c = math.sin(pose.turn * 2 * math.pi), math.cos(pose.turn * 2 * math.pi)
+        part.object.oriented_offset = {reach[1] * c - reach[2] * s, reach[1] * s + reach[2] * c}
+    end
+end
+
+local function attach(wagon, part)
+    local fx, attached = storage.units[wagon.unit_number].fx, {}
+    for _, other in pairs(fx.attached or {}) do
+        if other.object.valid then attached[#attached + 1] = other end
+    end
+    attached[#attached + 1] = part
+    fx.attached = attached
+    apply(part, wagon, fx.applied or pose_of(wagon))
+    return part.object
+end
+
+-- Keeps an object that does not turn with the wagon, such as smoke or a light, at this offset from where the wagon is drawn
+function parts.attach_upright(wagon, object, offset)
+    return attach(wagon, {object = object, offset = offset or {0, 0}})
+end
+
+local function is_same(a, b)
+    return math.abs(a.x - b.x) < 0.01 and math.abs(a.y - b.y) < 0.01 and math.abs(a.turn - b.turn) < 0.0005
+        and math.abs(a.drawn_x - b.drawn_x) < 0.01 and math.abs(a.drawn_y - b.drawn_y) < 0.01
+end
+
+-- Puts all objects of the wagon where it is drawn. Runs every tick while the wagon moves, and once when it has stopped.
+-- Trains move after the scripts, so for a moving one it goes by the last step.
+function parts.align(unit, moving)
+    local fx, wagon = unit.fx, unit.wagon
+    if not fx.attached then return end
+    local pose, last = pose_of(wagon), fx.pose
+    fx.pose = moving and pose or nil
+    if moving and last then
+        local next_pose = {}
+        for key, value in pairs(pose) do next_pose[key] = 2 * value - last[key] end
+        pose = next_pose
+    end
+    if fx.applied and is_same(pose, fx.applied) then return end
+    fx.applied = pose
+    for _, part in pairs(fx.attached) do
+        if part.object.valid then apply(part, wagon, pose) end
+    end
+end
+
 -- Draws an animation on the wagon, turned with it, standing still at first. properties = more fields of rendering.draw_animation.
 function parts.draw(wagon, animation, properties)
     local result = {
@@ -22,7 +90,9 @@ function parts.draw(wagon, animation, properties)
         orientation_target = wagon, use_target_orientation = true
     }
     for key, value in pairs(properties or {}) do result[key] = value end
-    return rendering.draw_animation(result)
+    return attach(wagon, {
+        object = rendering.draw_animation(result), orientation = result.orientation or 0, reach = result.oriented_offset
+    })
 end
 
 function parts.set_elevated(object, elevated)
