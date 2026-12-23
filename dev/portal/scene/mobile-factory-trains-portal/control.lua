@@ -1,9 +1,15 @@
--- Development only: a picture of every wagon at work, for the description on the mod portal.
+-- Development only: a picture of every wagon at work, for the description on the mod portal, and one of three trains with all of them, for the gallery.
 -- dev/shoot.ps1 -Scene dev/portal/scene/mobile-factory-trains-portal -Ticks 1300 -Zoom 2
 local options = require("options")
 local D = defines.direction
 local CELL, COLUMNS = 22, 5 -- farther apart than a substation connects, so every wagon has its own power network
-local VIEWS = {east = {D.east, 2, 0, {9, 5.5}}, diagonal = {D.northeast, 2, -2, {8, 7.5}}}
+local VIEWS = {east = {D.east, 2, 0, {9, 5.5}}}
+local TRAINS_AT, TRAIN_GAP, TRAINS_SIZE = {101, 1}, 8, {60, 30}
+local TRAINS = {
+    {"locomotive", "tender-wagon", "power-plant-wagon", "burner-wagon", "refinery-wagon", "chemical-wagon", "lab-wagon", "defense-wagon"},
+    {"locomotive", "reactor-wagon", "beacon-wagon", "centrifuge-wagon", "assembler-wagon-1", "assembler-wagon-2", "assembler-wagon", "furnace-wagon"},
+    {"locomotive", "accumulator-wagon", "roboport-wagon", "radar-wagon", "mining-wagon", "cargo-wagon", "pumpjack-wagon", "fluid-wagon"}
+}
 local SHOTS = {1200, 1230}
 local PACKS = {"automation-science-pack", "logistic-science-pack", "chemical-science-pack"}
 
@@ -29,8 +35,39 @@ local WAGONS = {
     {"radar-wagon"}
 }
 
+local SETUPS = {}
+for i, setup in ipairs(WAGONS) do SETUPS[setup[1]] = i end
+
 local function machine_of(wagon)
     return wagon.surface.find_entities_filtered{name = wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+end
+
+local function add_resource(surface, setup, x, y)
+    for dx = -1, 1 do
+        if setup.resource and (dx == 0 or setup.resource ~= "crude-oil") then
+            surface.create_entity{name = setup.resource, position = {x + dx, y}, amount = 1000000}
+        end
+    end
+end
+
+-- Three trains that live on their own power, one above the other
+local function add_trains(surface)
+    for i, names in ipairs(TRAINS) do
+        local y = TRAINS_AT[2] + (i - 2) * TRAIN_GAP
+        for x = -36, 36, 2 do surface.create_entity{name = "straight-rail", position = {TRAINS_AT[1] + x, y}, direction = D.east, force = "player"} end
+        local last
+        for k, name in ipairs(names) do
+            local x = TRAINS_AT[1] + (#names + 1) * 3.5 - 7 * k
+            local setup = SETUPS[name] and WAGONS[SETUPS[name]] or {}
+            add_resource(surface, setup, x, y)
+            local wagon = surface.create_entity{name = name, position = {x, y}, direction = D.east, force = "player", raise_built = true}
+            if not wagon then log("SHOT FAIL no " .. name .. " in a train") return end
+            for item, count in pairs(setup.cargo or {}) do wagon.insert{name = item, count = count} end
+            if setup[1] then storage.wagons[#storage.wagons + 1] = {wagon = wagon, view = "train", setup = SETUPS[name]} end
+            last = wagon
+        end
+        if #last.train.carriages ~= #names then log("SHOT FAIL train " .. i .. " has " .. #last.train.carriages .. " carriages") end
+    end
 end
 
 local function start_research(force)
@@ -77,13 +114,7 @@ script.on_init(function()
                 return surface.create_entity{name = entity, position = {px, py}, direction = direction, force = "player"}
             end
             for k = -4, 4 do put("straight-rail", x + track[2] * k, y + track[3] * k, track[1]) end
-            if setup.resource then
-                for dx = -1, 1 do
-                    if dx == 0 or setup.resource ~= "crude-oil" then
-                        surface.create_entity{name = setup.resource, position = {x + dx, y}, amount = 1000000}
-                    end
-                end
-            end
+            add_resource(surface, setup, x, y)
             local wagon = surface.create_entity{name = name, position = {x, y}, direction = track[1], force = "player", raise_built = true}
             if not wagon then
                 log("SHOT FAIL no " .. name)
@@ -101,6 +132,7 @@ script.on_init(function()
         end
         block = block + 1
     end
+    add_trains(surface)
 end)
 
 -- Everything a machine needs, and room for what it makes
@@ -148,11 +180,13 @@ script.on_event(defines.events.on_tick, function(event)
     end
     for i, shot in ipairs(SHOTS) do
         if tick == shot then
+            game.take_screenshot{surface = storage.surface, position = TRAINS_AT, zoom = options.zoom, path = "trains-" .. i .. ".png",
+                resolution = {TRAINS_SIZE[1] * 32 * options.zoom, TRAINS_SIZE[2] * 32 * options.zoom}, show_entity_info = false, force_render = true, daytime = 0}
             for _, record in pairs(storage.wagons) do
-                local size, position = VIEWS[record.view][4], record.wagon.position
-                game.take_screenshot{surface = storage.surface, position = {position.x, position.y - 0.7}, zoom = options.zoom,
+                local size, position = VIEWS[record.view] and VIEWS[record.view][4], record.wagon.position
+                if size then game.take_screenshot{surface = storage.surface, position = {position.x, position.y - 0.7}, zoom = options.zoom,
                     path = record.view .. "-" .. record.wagon.name .. "-" .. i .. ".png",
-                    resolution = {size[1] * 32 * options.zoom, size[2] * 32 * options.zoom}, show_entity_info = false, force_render = true, daytime = 0}
+                    resolution = {size[1] * 32 * options.zoom, size[2] * 32 * options.zoom}, show_entity_info = false, force_render = true, daytime = 0} end
             end
             game.set_wait_for_screenshots_to_finish()
         end
