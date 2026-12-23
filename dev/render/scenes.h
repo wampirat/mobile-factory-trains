@@ -19,30 +19,6 @@ static void deck(H& h, V a, float c, float hu, float hv, int trim) {
   h.add(beam(q, {hu - 8, 50, 86}, {hu - 8, 60, 68}, 4, 4.5f), trim);
 }
 
-static H tender(V p) {
-  H h{1e9f, NONE}; P3 q(p); V a = q.a;
-  if (!iconOnly) hopper(h, p, 125, COAL, RED);
-  deck(h, a, 0, 57, 36, RED);
-  if (nearBox(h, p, {0, 0, 145}, {60, 40, 34})) {
-    // drums of fuel in a rack, and a bunker of coal between them
-    for (int i = 0; i < 2; i++) {
-      V c{40, 0, i ? 142.f : 125.f}; float d = cyly(a, c, 9.5f, 27, 2);
-      h.add(d, i ? YELLOW : RED);
-      h.add(max(cyly(a, c, 10.4f, 21), -cyly(a, c, 20, 18, 0)), METAL);
-      h.add(max(cyly(a, c, 10.4f, 9), -cyly(a, c, 20, 6, 0)), METAL);
-      h.add(cyly(a, c, 4, 28.5f), BLACK);
-    }
-    h.add(box(a, {53, 22, 136}, {2, 3, 20}), STEEL);
-    h.add(box(a, {27, 22, 136}, {2, 3, 20}), STEEL);
-    h.add(beam(a, {27, 22, 155}, {53, 22, 155}, 3, 2), RED);
-    float in = max(max(a.x - 21, a.y - 27), 116 - p.z);
-    h.add(max(max(max(a.x - 24, a.y - 30), fabsf(p.z - 130) - 14), -in), STEEL);
-    h.add(max(max(max(a.x - 26, a.y - 32), fabsf(p.z - 143) - 2.2f), -max(a.x - 21, a.y - 27)), YELLOW);
-    if (in < 12) h.add(max(lumps(q.r, {0, 0}, 24, 30, 147, 9), max(a.x - 21.5f, a.y - 27.5f)) * .8f, COAL);
-  }
-  return h;
-}
-
 static float gear(V p, V c, float R, float hz, int n) {
   V d = p - c; float ro = hypotf(d.x, d.y), an = atan2f(d.y, d.x);
   float rim = R + 2.6f * cl(cosf(an * n) * 2.2f, -1, 1);

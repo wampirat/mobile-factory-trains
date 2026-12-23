@@ -34,7 +34,8 @@ return {
       {type = "item", name = "inserter", amount = 2},
       {type = "item", name = "steel-plate", amount = 10}
     },
-    machines = {hidden.machine("container", "steel-chest", "tender-wagon")}
+    machines = {hidden.machine("container", "steel-chest", "tender-wagon")},
+    effects = sprites.tender_fuel()
   },
   {
     name = "burner-wagon", base = "cargo-wagon", color = {0.5, 0.3, 0.2}, craft_time = 5,
