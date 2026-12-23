@@ -13,6 +13,7 @@ local fuel = require("scripts.fuel")
 local hidden = require("scripts.hidden")
 local items = require("scripts.items")
 local reactor = require("scripts.reactor")
+local roboport = require("scripts.roboport")
 local signals = require("scripts.signals")
 local units = require("scripts.units")
 local wagon_types = require("scripts.wagon-types")
@@ -94,6 +95,7 @@ local function work(record)
                 places[#places + 1] = {inventory = unit.wagon.get_inventory(defines.inventory.cargo_wagon)}
                 items.unload(unit.machine.burner.burnt_result_inventory, places)
             end
+            if type.robots then roboport.work(unit, stocks, record.moving) end
             if type.fuel then
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
                 table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))

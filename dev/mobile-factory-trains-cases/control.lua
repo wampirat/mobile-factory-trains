@@ -316,6 +316,72 @@ local CASES = {
             check("one at 40% of its power does not", c.warm.chest.valid)
             check("a cold one does not", c.cold.chest.valid)
         end},
+    {name = "roboport wagon", ticks = 1500,
+        build = function(x, c)
+            track(x)
+            c.wagon, c.cargo, c.source = put("roboport-wagon", x, 0), put("cargo-wagon", x, 7), put("power-plant-wagon", x, 14)
+            hidden(c.source).insert{name = "coal", count = 50}
+            c.wagon.insert{name = "construction-robot", count = 10}
+            c.cargo.insert{name = "wooden-chest", count = 50}
+            c.cargo.insert{name = "repair-pack", count = 50}
+            for i = 0, 5 do put("entity-ghost", x + 6, i + 8, {inner_name = "wooden-chest"}) end
+            -- A network of the player around it, with robots but nothing to build with
+            c.port = put("roboport", x - 5, 8)
+            c.port.insert{name = "construction-robot", count = 5}
+        end,
+        check = function(c)
+            local own, other = c.wagon.logistic_cell.logistic_network, c.port.logistic_network
+            check("network of its own", own.network_id ~= other.network_id and #own.cells == 1 and #other.cells == 1)
+            check("robots stay in it", own.all_construction_robots == 10 and other.all_construction_robots == 5, {own.all_construction_robots, other.all_construction_robots})
+            check("builds from the cargo wagon", surface.count_entities_filtered{name = "wooden-chest", position = c.wagon.position, radius = 20} == 6)
+            check("takes only what it needs", cargo(c.cargo).get_item_count("wooden-chest") == 44 and cargo(c.cargo).get_item_count("repair-pack") == 30, cargo(c.cargo).get_contents())
+            check("all robots are back", cargo(c.wagon).get_item_count("construction-robot") == 10, cargo(c.wagon).get_contents())
+            check("charged by the train", c.wagon.grid.equipment[1].energy > 5e6, c.wagon.grid.equipment[1].energy)
+        end},
+    {name = "accumulator wagon", ticks = 900,
+        build = function(x, c)
+            track(x)
+            c.store, c.source, c.furnace, c.cargo = put("accumulator-wagon", x, 0), put("power-plant-wagon", x, 7), put("furnace-wagon", x, 14), put("cargo-wagon", x, 21)
+            hidden(c.source).insert{name = "coal", count = 1}
+            hidden(c.furnace).set_recipe("iron-plate")
+        end,
+        each = function(c, tick)
+            if tick == 400 then
+                c.full = hidden(c.store).energy
+                hidden(c.source).burner.inventory.clear()
+                hidden(c.source).burner.currently_burning = nil
+                c.cargo.insert{name = "iron-ore", count = 50}
+            end
+        end,
+        check = function(c)
+            check("charges from the train", c.full > 1e6, c.full)
+            check("powers the train", hidden(c.furnace).products_finished > 1 and hidden(c.store).energy < c.full, {hidden(c.furnace).products_finished, hidden(c.store).energy})
+        end},
+    {name = "robots left behind", ticks = 500,
+        build = function(x, c)
+            track(x)
+            c.wagon = put("roboport-wagon", x, 34)
+            c.wagon.insert{name = "construction-robot", count = 8}
+            c.wagon.insert{name = "wooden-chest", count = 20}
+            c.wagon.grid.equipment[1].energy = 35e6
+            for i = 0, 7 do put("entity-ghost", x + 6, 36 - i * 2, {inner_name = "wooden-chest"}) end
+        end,
+        each = function(c, tick)
+            local train = c.wagon.train
+            if tick == 60 then c.out = #c.wagon.logistic_cell.logistic_network.construction_robots end
+            if tick >= 60 and tick < 400 then
+                train.manual_mode = true
+                if not c.sign then train.speed = 0.2 c.y = c.wagon.position.y c.sign = 1 return end
+                if tick == 62 and c.wagon.position.y > c.y then c.sign = -1 end
+                train.speed = c.wagon.position.y > -30 and 0.5 * c.sign or 0
+            end
+        end,
+        check = function(c)
+            local network = c.wagon.logistic_cell.logistic_network
+            check("robots were out", c.out > 0, c.out)
+            check("they are in the wagon again", c.wagon.position.y < -25 and #network.construction_robots == 0 and cargo(c.wagon).get_item_count("construction-robot") == 8,
+                {c.wagon.position.y, #network.construction_robots, cargo(c.wagon).get_contents()})
+        end},
     {name = "tender", ticks = 60,
         build = function(x, c)
             track(x)

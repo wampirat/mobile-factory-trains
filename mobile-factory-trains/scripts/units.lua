@@ -10,6 +10,7 @@
 -- Only trains with a wagon of this mod have units.
 local hidden = require("scripts.hidden")
 local reactor = require("scripts.reactor")
+local roboport = require("scripts.roboport")
 local wagon_types = require("scripts.wagon-types")
 
 local units = {}
@@ -35,6 +36,7 @@ function units.get_or_create(wagon, adopted)
         unit.machine = part("machine", wagon.name .. "-slave")
         unit.machine.direction = hidden.direction_of(wagon)
         storage.owners[unit.machine.unit_number] = id
+        if wagon_types[wagon.name].robots then roboport.equip(wagon) end
     end
     unit.box = adopted.box and adopted.box.valid and adopted.box or nil
     storage.units[id] = unit
