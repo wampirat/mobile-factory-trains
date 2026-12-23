@@ -437,10 +437,13 @@ local CASES = {
             local function ask(chest) chest.get_logistic_sections().add_section().set_slot(1, {value = {type = "item", name = "iron-plate", quality = "normal"}, min = 30}) return chest end
             c.chest, c.giver = ask(put("requester-chest", x + 6, -16)), put("active-provider-chest", x + 6, -20)
             c.giver.insert{name = "copper-plate", count = 40}
-            -- A network of the player with a chest of its own, which is left to it
+            -- A network of the player that covers some chests too. It has what one of them asks for
             c.port = put("roboport", x - 5, 21)
             c.port.insert{name = "logistic-robot", count = 5}
-            c.covered = ask(put("requester-chest", x + 4, 0))
+            c.covered, c.shared = ask(put("requester-chest", x + 4, 0)), put("requester-chest", x + 7, 2)
+            c.shared.get_logistic_sections().add_section().set_slot(1, {value = {type = "item", name = "iron-gear-wheel", quality = "normal"}, min = 20})
+            c.cargo.insert{name = "iron-gear-wheel", count = 100}
+            put("passive-provider-chest", x - 4, 10).insert{name = "iron-gear-wheel", count = 100}
         end,
         each = function(c, tick)
             if tick == 200 then
@@ -455,7 +458,8 @@ local CASES = {
             check("brings what a chest asks for", count(c.chest, "iron-plate") == 30, count(c.chest, "iron-plate"))
             check("takes what a chest gives", count(c.giver, "copper-plate") == 0 and cargo(c.cargo).get_item_count("copper-plate") + cargo(c.wagon).get_item_count("copper-plate") == 40, count(c.giver, "copper-plate"))
             check("nothing is lost", cargo(c.cargo).get_item_count("iron-plate") + cargo(c.wagon).get_item_count("iron-plate") + count(c.covered, "iron-plate") == 70)
-            check("leaves the chests of other networks alone", c.covered.logistic_network ~= nil and count(c.covered, "iron-plate") == 0, {c.covered.logistic_network ~= nil, count(c.covered, "iron-plate")})
+            check("nothing is delivered twice", count(c.shared, "iron-gear-wheel") == 20, count(c.shared, "iron-gear-wheel"))
+            check("serves a chest of another network too", c.covered.logistic_network ~= nil and count(c.covered, "iron-plate") == 30, {c.covered.logistic_network ~= nil, count(c.covered, "iron-plate")})
             check("logistic robots are back", cargo(c.wagon).get_item_count("logistic-robot") == 10 and c.port.logistic_network.all_logistic_robots == 5, cargo(c.wagon).get_contents())
         end},
     {name = "leaving with logistic robots out", ticks = 400,

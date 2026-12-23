@@ -1,7 +1,7 @@
 -- Logistic robots of the roboport wagon. The game gives them nothing to do in a personal roboport, so while the train stands they get a
 -- hidden roboport. It belongs to a hidden force, which keeps its network apart from those of the player and of other trains.
--- They serve only logistic chests that no other network covers: requester and buffer chests get what the train carries, and the
--- contents of active provider chests go into the train. Each of these chests has a hidden one, its proxy, which the robots fly to.
+-- They serve all logistic chests in range, also those of other networks: requester and buffer chests get what the train carries, and
+-- the contents of active provider chests go into the train. What robots of another network already bring or fetch is left to them. Each of these chests has a hidden one, its proxy, which the robots fly to.
 -- unit.logistics: port, provider, storage, chests[unit number] = {chest, proxy, gives}
 local items = require("scripts.items")
 
@@ -71,14 +71,14 @@ local function create(wagon, name, position, force)
     return entity
 end
 
--- Chests in range that no network covers and no other train serves
+-- Chests in range that no other train serves
 local function find_chests(unit)
     local p, found = unit.wagon.position, {}
     for _, chest in pairs(unit.wagon.surface.find_entities_filtered{
         type = "logistic-container", force = unit.wagon.force, area = {{p.x - RADIUS, p.y - RADIUS}, {p.x + RADIUS, p.y + RADIUS}}
     }) do
         local mode, owner = chest.prototype.logistic_mode, storage.served[chest.unit_number]
-        if (mode == "requester" or mode == "buffer" or mode == "active-provider") and not chest.logistic_network and (not owner or owner == unit.id) then
+        if (mode == "requester" or mode == "buffer" or mode == "active-provider") and (not owner or owner == unit.id) then
             found[chest.unit_number] = chest
         end
     end
@@ -142,12 +142,23 @@ function logistics.close(unit, targets)
     if state.port.valid then state.port.destroy() end
 end
 
+-- What robots of other networks bring to a chest (key = targeted_items_deliver) or fetch from it (targeted_items_pickup)
+local function targeted(chest, key)
+    local counts = {}
+    local point = chest.get_logistic_point(MEMBER)
+    for _, item in pairs(point and point[key] or {}) do
+        counts[key_of(item)] = (counts[key_of(item)] or 0) + item.count
+    end
+    return counts
+end
+
 -- What a requester or buffer chest is still missing: a list of {name, quality, count}
 local function missing_in(chest)
     local inventory, point, list = chest.get_inventory(CHEST), chest.get_logistic_point(MEMBER), {}
+    local coming = targeted(chest, "targeted_items_deliver")
     for _, filter in pairs(point and point.enabled and point.filters or {}) do
         local quality = filter.quality or "normal"
-        local count = filter.count - inventory.get_item_count{name = filter.name, quality = quality}
+        local count = filter.count - inventory.get_item_count{name = filter.name, quality = quality} - (coming[filter.name .. "/" .. quality] or 0)
         if count > 0 then list[#list + 1] = {name = filter.name, quality = quality, count = count} end
     end
     return list
@@ -160,14 +171,23 @@ local function has_room(stack, targets)
     return false
 end
 
+-- The first stack of an active provider chest that the train has room for, and how much of it no other robot fetches
+local function free_stack(chest, targets)
+    local inventory, fetched = chest.get_inventory(CHEST), targeted(chest, "targeted_items_pickup")
+    for i = 1, #inventory do
+        local stack = inventory[i]
+        if stack.valid_for_read then
+            local free = inventory.get_item_count{name = stack.name, quality = stack.quality.name} - (fetched[stack.name .. "/" .. stack.quality.name] or 0)
+            if free > 0 and has_room(stack, targets) then return stack, math.min(free, stack.count) end
+        end
+    end
+end
+
 -- Whether the train has something for one of the chests or room for what is in them
 local function has_work(chests, targets)
     for _, chest in pairs(chests) do
         if chest.prototype.logistic_mode == "active-provider" then
-            local inventory = chest.get_inventory(CHEST)
-            for i = 1, #inventory do
-                if inventory[i].valid_for_read and has_room(inventory[i], targets) then return true end
-            end
+            if free_stack(chest, targets) then return true end
         else
             for _, item in ipairs(missing_in(chest)) do
                 for _, target in ipairs(targets) do
@@ -226,15 +246,10 @@ end
 
 -- Shows the robots one stack of an active provider chest at a time, as long as the train has room for it
 local function offer(entry, targets)
-    local from, to = entry.chest.get_inventory(CHEST), entry.proxy.get_inventory(CHEST)
-    if from.is_empty() or not to.is_empty() then return end
-    for i = 1, #from do
-        local stack = from[i]
-        if stack.valid_for_read and has_room(stack, targets) then
-            to[1].transfer_stack(stack)
-            return
-        end
-    end
+    local to = entry.proxy.get_inventory(CHEST)
+    if not to.is_empty() then return end
+    local stack, count = free_stack(entry.chest, targets)
+    if stack then to[1].transfer_stack(stack, count) end
 end
 
 -- One round of work. stocks = the cargo wagons of the train
