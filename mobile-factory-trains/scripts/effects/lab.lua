@@ -78,10 +78,10 @@ function lab.update(unit)
   if fx.lights then return end
   fx.lights, fx.lit, fx.elevated = {}, false, false
   for i = 1, 6 do fx.lights[i] = parts.draw(wagon, "lab-wagon-light-" .. i, {light_mode = "glow", visible = false}) end
-  fx.lights[GLOW] = rendering.draw_light{
+  fx.lights[GLOW] = parts.attach_upright(wagon, rendering.draw_light{
     sprite = "utility/light_medium", scale = 0.9, intensity = 0.55, minimum_darkness = 0.2,
-    target = {entity = wagon, offset = {0, -1.5}}, surface = wagon.surface, visible = false
-  }
+    target = wagon, surface = wagon.surface, visible = false
+  }, {0, -1.5})
 end
 
 local function switch(fx, on)

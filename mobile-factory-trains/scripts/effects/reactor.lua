@@ -24,7 +24,9 @@ function reactor.update(unit)
     fx.glow = parts.draw(wagon, "reactor-wagon-glow", {visible = false})
     fx.heat = parts.draw(wagon, "reactor-wagon-heat", {visible = false})
     fx.gauge = parts.draw(wagon, "reactor-wagon-gauge", {visible = false})
-    fx.light = rendering.draw_light{sprite = "utility/light_medium", color = LIGHT, intensity = 0, scale = 1.2, target = wagon, surface = wagon.surface, visible = false}
+    fx.light = parts.attach_upright(wagon, rendering.draw_light{
+        sprite = "utility/light_medium", color = LIGHT, intensity = 0, scale = 1.2, target = wagon, surface = wagon.surface, visible = false
+    })
     fx.power, fx.lamps, fx.red = 0, 0, 0
     parts.set(unit, fx.fans)
 end
