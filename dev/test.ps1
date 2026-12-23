@@ -19,7 +19,11 @@ if (-not (Test-Path $FactorioExe)) { throw "Factorio not found: $FactorioExe. Se
 $data = (Resolve-Path (Join-Path (Split-Path $FactorioExe) '..\..\data')).Path -replace '\\', '/'
 $prefix = ''
 if ($Mod) { $modDir = Get-Item $Mod; $prefix = "$($modDir.Parent.Name)-" } # own run folder, so copies can be tested side by side
-else { $modDir = Get-ChildItem $root -Directory -Filter 'mobile-factory-trains_*' | Select-Object -First 1 }
+else { $modDir = Get-Item "$root\mobile-factory-trains" }
+$graphics = "$($modDir.Parent.FullName)\mobile-factory-trains-graphics" # the graphics next to the tested copy, or the ones of this repo
+if (-not (Test-Path $graphics)) { $graphics = "$root\mobile-factory-trains-graphics" }
+& "$PSScriptRoot\check-graphics.ps1" -Graphics $graphics
+if ($LASTEXITCODE) { Write-Output 'RESULT: FAILED (graphics files)'; exit 1 }
 $variants = if ($Variant -eq 'all') { 'base', 'space-age' } else { , $Variant }
 
 function Start-Factorio($run, $arguments, $log) {
@@ -39,10 +43,10 @@ $runs = foreach ($v in $variants) {
     $dir = Join-Path $root ".factorio-test\$prefix$v"
     New-Item -ItemType Directory -Force "$dir\mods" | Out-Null
     Get-ChildItem "$dir\mods" -Directory | ForEach-Object { $_.Delete() } # links of the last run
-    foreach ($src in $modDir.FullName, "$PSScriptRoot\mobile-factory-trains-smoke") {
+    foreach ($src in $modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-smoke") {
         New-Item -ItemType Junction -Path "$dir\mods\$(Split-Path $src -Leaf)" -Target $src | Out-Null
     }
-    $list = @(@{name = 'base'; enabled = $true }, @{name = 'mobile-factory-trains'; enabled = $true }, @{name = 'mobile-factory-trains-smoke'; enabled = $true })
+    $list = @(@{name = 'base'; enabled = $true }, @{name = 'mobile-factory-trains'; enabled = $true }, @{name = 'mobile-factory-trains-graphics'; enabled = $true }, @{name = 'mobile-factory-trains-smoke'; enabled = $true })
     foreach ($m in 'elevated-rails', 'quality', 'recycler', 'space-age') { $list += @{name = $m; enabled = ($v -eq 'space-age') } }
     [IO.File]::WriteAllText("$dir\mods\mod-list.json", (@{mods = $list } | ConvertTo-Json -Depth 4))
     [IO.File]::WriteAllText("$dir\config.ini", "[path]`nread-data=$data`nwrite-data=$($dir -replace '\\', '/')`n[other]`ncache-prototype-data=true`n")

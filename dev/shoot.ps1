@@ -28,8 +28,9 @@ if (-not (Test-Path $FactorioExe)) { throw "Factorio not found: $FactorioExe. Se
 $data = (Resolve-Path (Join-Path (Split-Path $FactorioExe) '..\..\data')).Path -replace '\\', '/'
 $prefix = ''
 if ($Mod) { $modDir = Get-Item $Mod; $prefix = "$($modDir.Parent.Name)-" } # own run folder, so copies can run side by side
-else { $modDir = Get-ChildItem $root -Directory -Filter 'mobile-factory-trains_*' | Select-Object -First 1 }
-if (-not $modDir) { throw 'No mobile-factory-trains_* folder found. Pass -Mod.' }
+else { $modDir = Get-Item "$root\mobile-factory-trains" }
+$graphics = "$($modDir.Parent.FullName)\mobile-factory-trains-graphics" # the graphics next to the tested copy, or the ones of this repo
+if (-not (Test-Path $graphics)) { $graphics = "$root\mobile-factory-trains-graphics" }
 
 $d = Join-Path $root ".factorio-test\${prefix}shots-$(if ($Elevated) { 'elevated' } else { 'level' })"
 New-Item -ItemType Directory -Force "$d\mods" | Out-Null
@@ -47,7 +48,7 @@ $zoomText = $Zoom.ToString([Globalization.CultureInfo]::InvariantCulture)
 [IO.File]::WriteAllText("$copy\options.lua", "return {zoom = $zoomText, wagons = $(if ($names) { "{$names}" } else { 'nil' })}`n")
 
 $enabled = @('base')
-foreach ($src in @($modDir.FullName) + $Extra + $copy) {
+foreach ($src in @($modDir.FullName, $graphics) + $Extra + $copy) {
     $src = (Resolve-Path $src).Path
     New-Item -ItemType Junction -Path "$d\mods\$(Split-Path $src -Leaf)" -Target $src | Out-Null
     $enabled += (Get-Content "$src\info.json" -Raw | ConvertFrom-Json).name
