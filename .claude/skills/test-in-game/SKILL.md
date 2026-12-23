@@ -18,6 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File dev/shoot.ps1 -Wagon lab-wag
 ```
 
 - `-Mod <folder>` tests another copy of the mod, such as one in a work folder. Copies with different parent folder names can run at the same time; two runs of the same copy and mode cannot.
+- The graphics mod is taken from the folder next to the tested copy, or from this repo if there is none there.
 - `-Extra <folder>` adds an overlay mod to the screenshots.
 - Read the last line: `RESULT: OK` or `RESULT: FAILED`. Then open the pictures and look at them. OK only means that they were taken.
 - In each picture the tracks go in the order of the `LEVEL` or `ELEVATED` list in `dev/mobile-factory-trains-shots/control.lua`.
