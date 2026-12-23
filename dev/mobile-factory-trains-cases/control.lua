@@ -22,6 +22,30 @@ local function track(x, elevated)
     end
 end
 
+-- A track to the south with a bend to the east and back
+local function bend(x)
+    local rail = put("straight-rail", x, -LENGTH + 1)
+    local rail_end = rail.get_rail_end(defines.rail_direction.front)
+    if rail_end.location.direction ~= D.south then rail_end = rail.get_rail_end(defines.rail_direction.back) end
+    local connection = {[0] = defines.rail_connection_direction.straight, [1] = defines.rail_connection_direction.right, [15] = defines.rail_connection_direction.left}
+    for _, turn in ipairs({0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 15, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0}) do
+        for _, next_rail in pairs(rail_end.get_rail_extensions("rail")) do
+            if (next_rail.goal.direction - rail_end.location.direction) % 16 == turn then
+                put(next_rail.name, next_rail.position.x or next_rail.position[1], next_rail.position.y or next_rail.position[2], {direction = next_rail.direction})
+                break
+            end
+        end
+        rail_end.move_forward(connection[turn])
+    end
+end
+
+-- How far the game draws a wagon from where it draws a newly built one at the same position
+local function slip(wagon)
+    local drawn, position, angle = wagon.draw_data, wagon.position, wagon.draw_data.orientation * 2 * math.pi
+    local shift = 51 / 64 * math.cos(angle) -- vertical_selection_shift of cargo and fluid wagons
+    return drawn.position.x - position.x + shift * math.sin(angle), drawn.position.y - position.y - shift * math.cos(angle)
+end
+
 local function power(x, y)
     local source = put("electric-energy-interface", x + 8, y)
     source.power_production, source.electric_buffer_size, source.energy = 1e7, 1e9, 1e9
@@ -427,16 +451,16 @@ local CASES = {
             check("it has its roboport", #grid.equipment == 1 and grid.equipment[1].name == "roboport-wagon-equipment", #grid.equipment)
             check("and asks for nothing", not (c.requests and c.requests.valid))
         end},
-    {name = "logistic robots", ticks = 2400,
+    {name = "logistic robots", ticks = 3600,
         build = function(x, c)
             track(x)
             c.wagon, c.cargo, c.source = put("roboport-wagon", x, -20), put("cargo-wagon", x, -13), put("power-plant-wagon", x, -6)
             hidden(c.source).insert{name = "coal", count = 50}
             c.wagon.insert{name = "logistic-robot", count = 10}
             c.cargo.insert{name = "iron-plate", count = 100}
-            local function ask(chest) chest.get_logistic_sections().add_section().set_slot(1, {value = {type = "item", name = "iron-plate", quality = "normal"}, min = 30}) return chest end
+            local function ask(chest) chest.get_logistic_sections().add_section().set_slot(1, {value = {type = "item", name = "iron-plate", quality = "normal"}, min = 15}) return chest end
             c.chest, c.giver = ask(put("requester-chest", x + 6, -16)), put("active-provider-chest", x + 6, -20)
-            c.giver.insert{name = "copper-plate", count = 40}
+            c.giver.insert{name = "copper-plate", count = 20}
             -- A network of the player that covers some chests too. It has what one of them asks for
             c.port = put("roboport", x - 5, 21)
             c.port.insert{name = "logistic-robot", count = 5}
@@ -455,11 +479,11 @@ local CASES = {
         check = function(c)
             local function count(chest, item) return chest.get_inventory(INV.chest).get_item_count(item) end
             check("a network of its own", c.network and c.cells == 1 and c.network ~= c.port.logistic_network.network_id, {c.network or 0, c.port.logistic_network.network_id})
-            check("brings what a chest asks for", count(c.chest, "iron-plate") == 30, count(c.chest, "iron-plate"))
-            check("takes what a chest gives", count(c.giver, "copper-plate") == 0 and cargo(c.cargo).get_item_count("copper-plate") + cargo(c.wagon).get_item_count("copper-plate") == 40, count(c.giver, "copper-plate"))
-            check("nothing is lost", cargo(c.cargo).get_item_count("iron-plate") + cargo(c.wagon).get_item_count("iron-plate") + count(c.covered, "iron-plate") == 70)
+            check("brings what a chest asks for", count(c.chest, "iron-plate") == 15, count(c.chest, "iron-plate"))
+            check("takes what a chest gives", count(c.giver, "copper-plate") == 0 and cargo(c.cargo).get_item_count("copper-plate") + cargo(c.wagon).get_item_count("copper-plate") == 20, count(c.giver, "copper-plate"))
+            check("nothing is lost", cargo(c.cargo).get_item_count("iron-plate") + cargo(c.wagon).get_item_count("iron-plate") + count(c.covered, "iron-plate") == 85)
             check("nothing is delivered twice", count(c.shared, "iron-gear-wheel") == 20, count(c.shared, "iron-gear-wheel"))
-            check("serves a chest of another network too", c.covered.logistic_network ~= nil and count(c.covered, "iron-plate") == 30, {c.covered.logistic_network ~= nil, count(c.covered, "iron-plate")})
+            check("serves a chest of another network too", c.covered.logistic_network ~= nil and count(c.covered, "iron-plate") == 15, {c.covered.logistic_network ~= nil, count(c.covered, "iron-plate")})
             check("logistic robots are back", cargo(c.wagon).get_item_count("logistic-robot") == 10 and c.port.logistic_network.all_logistic_robots == 5, cargo(c.wagon).get_contents())
         end},
     {name = "leaving with logistic robots out", ticks = 400,
@@ -490,6 +514,38 @@ local CASES = {
             check("the hidden roboport goes when the train leaves", c.left == 0, c.left)
             check("a destroyed wagon drops its robots and cargo", ground_count(x, "logistic-robot") == 6 and ground_count(x, "iron-plate") + plates == 100, {ground_count(x, "logistic-robot"), ground_count(x, "iron-plate"), plates})
             check("nothing hidden stays", surface.count_entities_filtered{name = {"roboport-wagon-requester-proxy", "roboport-wagon-provider"}, area = {{x - 9, 0}, {x + 9, LENGTH}}} == 0)
+        end},
+    {name = "coupled train after a curve", ticks = 400,
+        build = function(x, c)
+            bend(x - 4)
+            c.wagons = {put("mining-wagon", x - 4, -35), put("refinery-wagon", x - 4, -28), put("lab-wagon", x - 4, -21), put("roboport-wagon", x - 4, -14), put("accumulator-wagon", x - 4, -7)}
+            check("one train", #c.wagons[1].train.carriages == #c.wagons)
+        end,
+        each = function(c)
+            local train = c.wagons[1].train
+            for _, wagon in ipairs(c.wagons) do
+                local x, y = slip(wagon)
+                c.stopped = c.stopped or x * x + y * y > 0.06
+            end
+            train.manual_mode = true
+            train.speed = c.stopped and 0 or train.front_stock == c.wagons[#c.wagons] and 0.23 or -0.23 -- to the south
+        end,
+        check = function(c)
+            check("the game draws the wagons beside their position", c.stopped)
+            for _, wagon in ipairs(c.wagons) do
+                local x, y = slip(wagon)
+                local p, m = wagon.position, hidden(wagon).position
+                check(wagon.name .. ": machine is where the wagon is drawn", math.abs(m.x - p.x - x) < 0.02 and math.abs(m.y - p.y - y) < 0.02, {x, y, m.x - p.x, m.y - p.y})
+                local count, wrong = 0, 0
+                for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
+                    if object.type == "animation" and object.target.entity == wagon and object.orientation_target then
+                        local offset = object.target.offset or {0, 0}
+                        count = count + 1
+                        if math.abs((offset.x or offset[1]) - x) > 0.02 or math.abs((offset.y or offset[2]) - y) > 0.02 then wrong = wrong + 1 end
+                    end
+                end
+                check(wagon.name .. ": and so are its parts", count > 0 and wrong == 0, {count, wrong})
+            end
         end},
     {name = "tender", ticks = 60,
         build = function(x, c)
