@@ -58,7 +58,7 @@ static float beam(V p, V a, V b, float w, float h, float r = 1) {
   return box({dot(q, d), dot(q, s), dot(q, t)}, {0, 0, 0}, {L / 2, w, h}, r);
 }
 
-enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, TINT, RUST, MOVING = 32 };  // MOVING is added to the material of animated parts
+enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, TINT, RUST, GAUGE, MOVING = 32 };  // MOVING is added to the material of animated parts
 struct H { float d; int m; void add(float e, int k) { if (e < d) { d = e; m = k; } } };
 
 // The vanilla wagon body, used only to hide what is behind it and to catch shadows
@@ -166,6 +166,7 @@ static float shadowRay(const View& w, V p, V l, float k, float tmax, bool body) 
   }
   return cl(res);
 }
+static const V LAMP_COLOUR{.12f, 1, .25f};
 static RGBA shade(const View& w, float sx, float sy) {
   sy -= w.dy;
   V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}, p = o;
@@ -180,7 +181,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   if (!hit) return {0, 0, 0, 0};
   bool moving = h.m & MOVING;
   h.m &= MOVING - 1;
-  if (part == MOTION && (!moving || (only == 2) != (fabsf(w.model(p).x) > 70))) return {0, 0, 0, 0};
+  if (part == MOTION && (!moving || only != (fabsf(w.model(p).x) < 70 ? 1 : w.model(p).z > 112 ? 2 : 3))) return {0, 0, 0, 0};
   const float e = .35f;
   auto D = [&](V q) { return mapAll(w, q).d; };
   V n = norm({D(p + V{e, 0, 0}) - D(p - V{e, 0, 0}), D(p + V{0, e, 0}) - D(p - V{0, e, 0}), D(p + V{0, 0, e}) - D(p - V{0, 0, e})});
@@ -224,6 +225,7 @@ static RGBA shade(const View& w, float sx, float sy) {
       else if (tier == 2) alb = mix({.035f, .11f, .235f}, {.02f, .06f, .125f}, grime);
       else alb = mix({.165f, .255f, .025f}, {.085f, .135f, .02f}, grime);
       break;
+    case GAUGE: alb = LAMP_COLOUR * .07f; bare = alb; spec = .8f; break;
     case RUST: alb = mix({.33f, .18f, .08f}, {.15f, .08f, .04f}, fine); spec = .4f; metal = .4f; bare = {.45f, .33f, .22f}; break;
     case CREAM: alb = mix({.60f, .53f, .38f}, {.38f, .32f, .21f}, grime); spec = .3f; bare = {.22f, .19f, .15f}; break;
     case FIRE: alb = {.3f, .08f, .02f}; bare = alb; glow = V{2.4f, .50f, .035f} * (.35f + 1.1f * fine); break;
@@ -288,14 +290,47 @@ int main(int c, char** v) {
   if (!strcmp(v[1], "assembler-wagon-2")) tier = 2;
   // The moving parts, the same for all tiers: PHASES canvases of 130 x 130.
   // works: the machinery in the housing, around {0, 0, 136}. arm: the front end, around {125, 0, 140}, for 128 directions of the full circle
-  if (mode == "works" || mode == "arm") {
-    const bool full = mode == "arm"; const int W = 130, Hh = 130, N = PHASES;
-    part = MOTION; only = full ? 2 : 1;
+  // pistons: the walls of the front end, around {125, 0, 84}, like arm but 180 x 180. Only tier 3
+  // gauge: the lamps of the control panels of tier 3, LAMPS canvases of 160 x 120 around the middle of the wagon at the height of the panels
+  if (mode == "gauge") {
+    const int W = 160, Hh = 120;
+    atomic<int> nx{0}; vector<thread> ts;
+    for (int k = 0; k < th; k++) ts.emplace_back([&] {
+      for (int j; (j = nx++) < (int)fr.size();) {
+        View w(fr[j]);
+        vector<unsigned char> b(W * Hh * LAMPS * 4);
+        for (int y = 0; y < Hh; y++) for (int x = 0; x < W; x++) {
+          vector<int> seen;
+          for (int q = 0; q < ss * ss; q++) {
+            V o{x + (q % ss + .5f) / ss - W / 2, (y + (q / ss + .5f) / ss - Hh / 2 - 87 * K) / K + w.top(), w.top()}, d{0, -K, -K}; float t = 0;
+            for (int i = 0; i < 160; i++) {
+              V p = o + d * t; if (p.z < 0) break;
+              H h = mapAll(w, p);
+              if (h.d < .12f) { if (h.m == GAUGE) { V m = w.model(p); seen.push_back(lampOf(m.y < 0 ? V{-m.x, -m.y, m.z} : m)); } break; }
+              t += h.d * .9f;
+            }
+          }
+          for (int f = 0; f < LAMPS; f++) {
+            int n = 0; for (int i : seen) n += i <= f;
+            if (!n) continue;
+            unsigned char* o = &b[((f * Hh + y) * W + x) * 4];
+            o[0] = 255 * LAMP_COLOUR.x; o[1] = 255 * LAMP_COLOUR.y; o[2] = 255 * LAMP_COLOUR.z; o[3] = 255 * n / (ss * ss);
+          }
+        }
+        save(out, fr[j], "gauge", b);
+      }
+    });
+    for (auto& t : ts) t.join();
+    return 0;
+  }
+  if (mode == "works" || mode == "arm" || mode == "pistons") {
+    const bool full = mode != "works", wall = mode == "pistons"; const int W = wall ? 180 : 130, Hh = W, N = PHASES;
+    part = MOTION; only = wall ? 3 : full ? 2 : 1;
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       for (int j; (j = nx++) < (int)fr.size();) {
         View w(full ? fr[j] * 2 : fr[j]);
-        float cu = full ? 125 : 0, cz = full ? 140 : 136, cx = cu * w.st * w.s - W / 2, cy = (-cu * w.st * w.c - cz) * K - Hh / 2;
+        float cu = full ? 125 : 0, cz = wall ? 84 : full ? 140 : 136, cx = cu * w.st * w.s - W / 2, cy = (-cu * w.st * w.c - cz) * K - Hh / 2;
         vector<unsigned char> b(W * Hh * N * 4);
         for (int f = 0; f < N; f++) for (int y = 0; y < Hh; y++) for (int x = 0; x < W; x++) {
           turn = (float)f / N;

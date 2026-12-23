@@ -193,7 +193,12 @@ end
 function sprites.assembler_effects()
   local wagon = "assembler-wagon"
   local description = described(wagon)
-  return {part(wagon, "works", description.works, 16), part(wagon, "arm", description.arm, 16, nil, 128)}
+  return {
+    part(wagon, "works", description.works, 16),
+    part(wagon, "arm", description.arm, 16, nil, 128),
+    part(wagon, "pistons", description.pistons, 16, nil, 128), -- one end as well
+    part(wagon, "gauge", description.gauge, 10, {draw_as_glow = true, blend_mode = "additive"})
+  }
 end
 
 return sprites
