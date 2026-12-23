@@ -24,6 +24,7 @@ script.on_event(events.on_object_destroyed, function(event)
 end)
 script.on_event(events.on_entity_cloned, units.on_cloned)
 
+script.on_event("mobile-factory-trains-open", gui.on_open_control)
 script.on_event(events.on_gui_opened, gui.on_opened)
 script.on_event(events.on_gui_closed, gui.on_closed)
 script.on_event(events.on_gui_click, gui.on_click)

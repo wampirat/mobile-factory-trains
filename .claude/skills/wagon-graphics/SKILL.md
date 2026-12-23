@@ -31,9 +31,9 @@ Run `dev/check-graphics.ps1` and raise the version of the graphics mod as `dev/R
 
 ## Connecting it in the mod
 
-- `wagon-graphics.lua`: add the wagon and the vanilla wagon under it to `wagons`. `graphics.apply` adds body, shadow, ramps and `motion`, and removes the doors, which would be drawn over the machine.
+- `prototypes/wagons.lua`: the wagon's entry names the vanilla wagon under it. `prototypes/sprites.lua` adds body, shadow, ramps and `motion`, and removes the doors, which would be drawn over the machine.
 - Points of the model that scripts need, such as the top of a chimney, go into `points.lua` next to the wagon's `sprite.lua`. Code reads both with `require("__mobile-factory-trains-graphics__.graphics.entity.<wagon>.points")`.
-- Effects get a module of their own. Copy the pattern of `smelting-fx.lua` (glow, tint, parts that switch on and off) or `power-plant-fx.lua` (smoke, sparks, running only under load), and call it from control.lua like those.
+- Effects get a module of their own in `scripts/effects/`, named as `effect` in `scripts/wagon-types.lua`, where the functions it can have are described. Copy the pattern of `smelting.lua` (glow, tint, parts that switch on and off) or `power-plant.lua` (smoke, sparks, running only under load).
 
 ## Parts drawn at runtime
 
@@ -42,7 +42,7 @@ Drawn with `rendering.draw_animation`, with the wagon as target and orientation 
 - **Two angles.** `oriented_offset` is turned by the map orientation `o`, but the picture is chosen for the view angle `t`, where `tan t = tan o * sqrt(0.5)`. Treating them as equal puts parts beside the wagon on curves and diagonals. A draft in only 8 directions can hide it, so also look at `half-diagonal-rail` tracks.
 - **Drawn position.** The game draws a wagon away from its `position`. Use `draw_data.position` for smoke and hidden entities; LuaRendering parts carry the shift in their frames (`drawn_shift` in `pack.py`).
 - **Layers.** `higher-object-under` on the ground, `elevated-higher-object` on elevated rails. The game lifts the parts by itself, so add no height.
-- **Ramps.** The game switches to the sloped pictures at `|slope| > 0.0076`, not at 0, and scripts run before trains move. `ramp.lua` handles this: pass the parts to `ramp.set_parts` and call `ramp.follow` every tick while the wagon moves. Pass only parts that are switched on, because it makes all of them visible after a ramp. For now parts are hidden on ramps and the sloped picture shows them at rest.
-- **Turrets and other hidden entities that draw themselves** keep one render layer for life, so elevated rails need a second prototype. See `defense-wagon.lua`, and `turret_position` in control.lua, which also follows the tilt of a ramp.
-- **Colours.** Render fluid or ore in light grey and tint it at runtime, so one sheet serves every recipe. Ore colours are in `ore-color.lua`. Scripts read black for recipe tints that the recipe leaves out, while the game draws white.
+- **Ramps.** The game switches to the sloped pictures at `|slope| > 0.0076`, not at 0, and scripts run before trains move. `scripts/effects/parts.lua` handles this: draw with `parts.draw`, pass the parts to `parts.set` and call `parts.follow` from the effect's `move`. Pass only parts that are switched on, because it makes all of them visible after a ramp. For now parts are hidden on ramps and the sloped picture shows them at rest.
+- **Turrets and other hidden entities that draw themselves** keep one render layer for life, so elevated rails need a second prototype. See `prototypes/turret.lua`, and `scripts/effects/turret.lua`, which also follows the tilt of a ramp.
+- **Colours.** Render fluid or ore in light grey and tint it at runtime, so one sheet serves every recipe. Ore colours are in `scripts/effects/ore-color.lua`. Scripts read black for recipe tints that the recipe leaves out, while the game draws white.
 - **When it runs.** A generator reports `working` also without load, so compare its fuel instead. Change `animation_speed` only when the state changes, and hide what an idle machine would not show.

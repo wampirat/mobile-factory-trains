@@ -1,0 +1,8 @@
+{
+  "name": "mobile-factory-trains-upgrade",
+  "version": "0.0.1",
+  "title": "Mobile Factory Trains - upgrade (development only)",
+  "author": "wampir",
+  "factorio_version": "2.1",
+  "dependencies": ["base", "mobile-factory-trains"]
+}
