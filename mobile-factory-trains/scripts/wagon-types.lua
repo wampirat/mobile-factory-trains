@@ -5,6 +5,7 @@
 --   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
 --   fluids    true: fluids are exchanged with fluid wagons
 --   drill     true: the machine looks for resources under the wagon, see drill.lua
+--   beacon    true: the modules in it affect all machines of the train, see beacon.lua
 --   fuel      true: its cargo fuels the whole train
 --   effect    module that draws the moving parts, all functions but update are optional:
 --               update(unit, train)  when the wagon is new, then every 15 ticks
@@ -22,6 +23,8 @@ return {
     ["burner-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
     ["furnace-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
     ["assembler-wagon"] = {inputs = items.for_recipe, products = true, fluids = true},
+    ["centrifuge-wagon"] = {inputs = items.for_recipe, products = true, effect = require("scripts.effects.centrifuge")},
+    ["beacon-wagon"] = {beacon = true, effect = require("scripts.effects.beacon")},
     ["power-plant-wagon"] = {effect = require("scripts.effects.power-plant")},
     ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, effect = require("scripts.effects.reactor")},
     ["defense-wagon"] = {effect = require("scripts.effects.turret"), places_machine = true},

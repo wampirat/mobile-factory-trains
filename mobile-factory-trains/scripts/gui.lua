@@ -11,6 +11,7 @@ local CARGO, FLUSH = "mobile-factory-trains-cargo", "mobile-factory-trains-flush
 local windows = defines.relative_gui_type
 local WINDOWS = {
     ["assembling-machine"] = {windows.assembling_machine_gui, windows.assembling_machine_select_recipe_gui},
+    ["beacon"] = {windows.beacon_gui},
     ["burner-generator"] = {windows.entity_with_energy_source_gui},
     ["container"] = {windows.container_gui},
     ["electric-turret"] = {windows.turret_gui},
