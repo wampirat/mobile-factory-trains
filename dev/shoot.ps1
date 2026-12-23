@@ -29,8 +29,10 @@ $data = (Resolve-Path (Join-Path (Split-Path $FactorioExe) '..\..\data')).Path -
 $prefix = ''
 if ($Mod) { $modDir = Get-Item $Mod; $prefix = "$($modDir.Parent.Name)-" } # own run folder, so copies can run side by side
 else { $modDir = Get-Item "$root\mobile-factory-trains" }
-$graphics = "$($modDir.Parent.FullName)\mobile-factory-trains-graphics" # the graphics next to the tested copy, or the ones of this repo
-if (-not (Test-Path $graphics)) { $graphics = "$root\mobile-factory-trains-graphics" }
+# The other mods next to the tested copy, or the ones of this repo
+function Find-Mod($name) { $near = "$($modDir.Parent.FullName)\$name"; if (Test-Path $near) { $near } else { "$root\$name" } }
+$graphics = Find-Mod 'mobile-factory-trains-graphics'
+$recycler = @('mobile-factory-trains-recycler', 'mobile-factory-trains-recycler-graphics' | ForEach-Object { Find-Mod $_ })
 
 $d = Join-Path $root ".factorio-test\${prefix}shots-$(if ($Elevated) { 'elevated' } else { 'level' })"
 New-Item -ItemType Directory -Force "$d\mods" | Out-Null
@@ -48,13 +50,13 @@ $zoomText = $Zoom.ToString([Globalization.CultureInfo]::InvariantCulture)
 [IO.File]::WriteAllText("$copy\options.lua", "return {zoom = $zoomText, wagons = $(if ($names) { "{$names}" } else { 'nil' })}`n")
 
 $enabled = @('base')
-foreach ($src in @($modDir.FullName, $graphics) + $Extra + $copy) {
+foreach ($src in @($modDir.FullName, $graphics) + $recycler + $Extra + $copy) {
     $src = (Resolve-Path $src).Path
     New-Item -ItemType Junction -Path "$d\mods\$(Split-Path $src -Leaf)" -Target $src | Out-Null
     $enabled += (Get-Content "$src\info.json" -Raw | ConvertFrom-Json).name
 }
 $list = @($enabled | ForEach-Object { @{name = $_; enabled = $true } }) + @{name = 'elevated-rails'; enabled = [bool]$Elevated }
-$list += foreach ($m in 'quality', 'recycler', 'space-age') { @{name = $m; enabled = $false } }
+$list += foreach ($m in 'quality', 'recycler', 'space-age') { @{name = $m; enabled = ($m -eq 'recycler') } }
 [IO.File]::WriteAllText("$d\mods\mod-list.json", (@{mods = $list } | ConvertTo-Json -Depth 4))
 [IO.File]::WriteAllText("$d\config.ini", "[path]`nread-data=$data`nwrite-data=$($d -replace '\\', '/')`n[graphics]`nfull-screen=false`n[other]`ncache-prototype-data=true`n")
 

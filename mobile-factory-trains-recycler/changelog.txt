@@ -1,0 +1,6 @@
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-12-23
+  Features:
+    - Added the recycler wagon. It recycles what is in its own cargo space and puts the products into the cargo wagons of the train
+    - Filters on the slots of its cargo space make it take these items from the cargo wagons too

@@ -60,6 +60,7 @@ PARTS = {
     "roboport-wagon": [small("door", 0, 163, 72, 60, 8), small("antenna", 166, 158, 64, 56, 8), small("robots", 118, 134, 112, 104, 2)],
     "accumulator-wagon": [("glow", "ramp-glow", *WHOLE, RGBA), small("gauge", 0, 86, 160, 160, 10),
                           ("arcs", None, 0, arcs.MIDDLE, (arcs.W, arcs.H), 8, "arcs"), ("end-arcs", None, arcs.PITCH, arcs.MIDDLE, (arcs.W, arcs.H), 8, "arcs")],
+    "recycler-wagon": [small("works", 0, 140, 120, 120, 16), small("jaw", 126, 134, 124, 124, 8), small("glow", 100, 140, 180, 180, 1)],
     "radar-wagon": [("dish", "ramp-dish", 0, 124, (220, 260), 16, RGBA)],
     "tender-wagon": [(f"{bin_}-{look}", f"ramp-{bin_}-{'cans' if look == 'glass' else look}", u, 128, (180, 220), 6, look)
                      for bin_, u in (("side", 125), ("mid", 0)) for look in ("chunks", "cubes", "logs", "cans", "glass")],
@@ -72,7 +73,7 @@ LOWER = {
     "furnace-wagon": {"ore": -210, "pour": -80, "light": -110, "motion": 60},
     "refinery-wagon": {"motion": 70}, "chemical-wagon": {"vat": -200, "motion": 70},
     "power-plant-wagon": {"sparks": 60}, "reactor-wagon": {"gauge": 120}, "centrifuge-wagon": {"core": 30, "end-core": 30},
-    "beacon-wagon": {"module": 70, "stripe": 70, "lamps": 70, "mast": 120}, "accumulator-wagon": {"glow": -200},
+    "beacon-wagon": {"module": 70, "stripe": 70, "lamps": 70, "mast": 120}, "accumulator-wagon": {"glow": -200}, "recycler-wagon": {"glow": 120},
 }
 # More contrast, with the lit sides nearly white, so that they take on the full tint. The same as for the level sheets
 CURVE = [min(255, round(255 * (v / 255 * 1.18) ** 1.6)) for v in range(256)]

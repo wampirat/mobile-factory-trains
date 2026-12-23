@@ -17,6 +17,7 @@ local WINDOWS = {
     ["burner-generator"] = {windows.entity_with_energy_source_gui},
     ["container"] = {windows.container_gui},
     ["electric-turret"] = {windows.turret_gui},
+    ["furnace"] = {windows.furnace_gui},
     ["lab"] = {windows.lab_gui},
     ["mining-drill"] = {windows.mining_drill_gui},
     ["radar"] = {windows.radar_gui}
