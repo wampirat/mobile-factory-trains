@@ -1,0 +1,33 @@
+---
+name: release-mod
+description: Prepare a release of Mobile Factory Trains for the mod portal - check versions, changelogs and tests of both mods, build the zips, bring the portal description up to date, and tag the graphics after publishing. Use when the user wants to publish or release the mod or asks what is missing for it ("wydaj moda", "przygotuj wydanie", "opublikuj", "strona moda", "opis na portal"). Only the user uploads. To try the mod in the local game, use deploy-mod.
+---
+
+# Prepare a release
+
+Only the user publishes, on mods.factorio.com. Claude prepares everything and gives a short list of clicks.
+
+1. **What is live.** The versions on the portal, without a login:
+
+   ```sh
+   curl -s https://mods.factorio.com/api/mods/mobile-factory-trains/full
+   curl -s https://mods.factorio.com/api/mods/mobile-factory-trains-graphics/full
+   ```
+
+   "Mod not found" means that it was never published.
+2. **State of main.** Release only what is merged. Ask about open branches that the changelog or the description already counts on.
+3. **Versions**, by the rules in `dev/README.md`. Both `info.json` files are newer than the portal, each has its entry in `changelog.txt`, and the main mod asks for the graphics version that its code needs. If the graphics did not change since their last release, only the main mod is released. Several unpublished versions can go out as the last one; keep all their entries.
+4. **Tests:** all of `dev/test.ps1`, and pictures with `dev/shoot.ps1`, level and `-Elevated`.
+5. **Zips.** This builds both into the repository folder without touching the user's game:
+
+   ```powershell
+   New-Item -ItemType Directory -Force .factorio-test\release | Out-Null
+   powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/deploy-mod/deploy.ps1 -ModsDir .factorio-test\release
+   ```
+
+   It refuses graphics that changed under a published version. Delete `.factorio-test\release` afterwards.
+6. **Portal page.** The description, summary and pictures are in `dev/portal`. The text must describe exactly the released version: compare it with the changelog since the live one. Its pictures are links to a fixed commit on GitHub. Never delete or rewrite that commit, and after new pictures push first, then change the links.
+7. **Give the user** the two zip paths and the order: graphics mod first, then the main mod, because it cannot be installed without the graphics; then the description, summary and gallery picture.
+8. **After they say it is published,** check step 1 again, then tag the commit of the graphics and push the tag: `graphics-v<version>`.
+
+Do not write to players or answer in the portal's discussion. Offer the user a draft instead.
