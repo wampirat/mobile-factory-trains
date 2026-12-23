@@ -1,0 +1,40 @@
+---------------------------------------------------------------------------------------------------
+Version: 1.0.2
+Date: 2026-12-22
+  Graphics:
+    - Added own graphics and icons for all wagons
+    - The drill of the mining wagon turns while it is mining, and its bins fill with ore in the colour of the deposit
+    - The pumpjacks of the pumpjack wagon nod while they pump
+    - The dish of the radar wagon turns while it has power
+    - The turret of the defense wagon turns to its target
+    - The smelting wagons show their ore, glow while they work, and turn their fans or smoke
+    - The flywheels of the power plant wagon turn and its chimneys smoke while it makes power
+    - The refinery and chemical wagons show their fluid in the colour of the recipe, run their pumps and smoke while they work
+    - The lab wagon shines in the colours of the science packs it uses
+  Changes:
+    - Requires Factorio 2.1.28 or newer
+    - Burner smelting wagon no longer has module slots
+  Bugfixes:
+    - Fixed that the lab wagon returned science packs to cargo wagons instead of researching
+    - Fixed that the mining wagon kept mining the first ore patch it found after the train had left it
+    - Fixed that machines in wagons faced the wrong way on trains not heading north
+    - Fixed that the lab was drawn on top of the lab wagon
+    - Fixed that marks of the hidden drill showed on the ground next to the mining wagon
+---------------------------------------------------------------------------------------------------
+Version: 1.0.1
+Date: 2026-09-02
+  Features:
+    - Added Pumpjack, Mining, and Radar wagons
+    - Updated GUI icons
+    - First balance pass for crafting cost
+    - First balance pass for technologies
+    - Slight optimizations
+  Locale:
+    - Updated English and Polish localizations
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-08-25
+  Features:
+    - Added Tender, Furnace, Assembler, Power Plant, Defense, Chemical, Refinery, and Lab wagons for mobile automated production.
+  Locale:
+    - Added English and Polish localizations
