@@ -49,6 +49,11 @@ end
 local function cargo(wagon) return wagon.get_inventory(INV.cargo_wagon) end
 
 -- build(x, case) at the start, then check(case, x) after so many ticks. case.each runs every tick
+-- The hidden machine of a reactor wagon has another name when it has neighbours
+local function reactor_of(wagon)
+    return surface.find_entities_filtered{type = "burner-generator", position = wagon.position, radius = 2}[1]
+end
+
 local CASES = {
     {name = "mixed deposit without cargo wagon", ticks = 2400,
         build = function(x, c)
@@ -214,6 +219,102 @@ local CASES = {
         end,
         check = function(c)
             check("takes its own", cargo(c.wagon).get_item_count() == 42 and cargo(c.cargo).get_item_count() == 50, {cargo(c.wagon).get_item_count(), cargo(c.cargo).get_item_count()})
+        end},
+    {name = "reactor", ticks = 300,
+        build = function(x, c)
+            track(x)
+            c.reactor, c.furnace, c.cargo = put("reactor-wagon", x, -7), put("furnace-wagon", x, 0), put("cargo-wagon", x, 7)
+            c.reactor.insert{name = "uranium-fuel-cell", count = 2}
+            c.cargo.insert{name = "uranium-fuel-cell", count = 10}
+            c.cargo.insert{name = "iron-ore", count = 50}
+            hidden(c.furnace).set_recipe("iron-plate")
+            hidden(c.reactor).burner.burnt_result_inventory.insert{name = "depleted-uranium-fuel-cell", count = 3}
+        end,
+        check = function(c)
+            local burner = hidden(c.reactor).burner
+            check("own cells first, then from cargo wagons", cargo(c.reactor).is_empty() and cargo(c.cargo).get_item_count("uranium-fuel-cell") < 10, cargo(c.cargo).get_contents())
+            check("no more cells than needed", burner.inventory.get_item_count() == 5, burner.inventory.get_contents())
+            check("spent cells in cargo wagon", cargo(c.cargo).get_item_count("depleted-uranium-fuel-cell") == 3, cargo(c.cargo).get_contents())
+            check("powers the train", hidden(c.furnace).products_finished > 0, hidden(c.furnace).products_finished)
+        end},
+    {name = "reactor without cargo wagon", ticks = 60,
+        build = function(x, c)
+            track(x)
+            c.reactor = put("reactor-wagon", x, 0)
+            hidden(c.reactor).burner.burnt_result_inventory.insert{name = "depleted-uranium-fuel-cell", count = 3}
+        end,
+        check = function(c)
+            check("spent cells in its own cargo", cargo(c.reactor).get_item_count("depleted-uranium-fuel-cell") == 3, cargo(c.reactor).get_contents())
+        end},
+    {name = "reactor bonus", ticks = 200,
+        build = function(x, c)
+            track(x)
+            c.reactors = {}
+            for i = 1, 3 do
+                c.reactors[i] = put("reactor-wagon", x, (i - 2) * 7)
+                c.reactors[i].insert{name = "uranium-fuel-cell", count = 1}
+            end
+            local load = surface.create_entity{name = "electric-energy-interface", position = {x + 4, 0}, force = "player"}
+            load.power_production, load.power_usage, load.electric_buffer_size = 0, 100e6 / 60, 100e6
+            c.load = load
+        end,
+        each = function(c, tick)
+            local function made(name)
+                local pole = surface.find_entities_filtered{name = "train-power-pole-slave", position = c.reactors[2].position, radius = 2}[1]
+                return pole.electric_network_statistics.output_counts[name] or 0
+            end
+            if tick == 50 then c.before = {made("reactor-wagon-slave-1"), made("reactor-wagon-slave-2")} end
+            if tick == 100 then
+                c.made = {made("reactor-wagon-slave-1"), made("reactor-wagon-slave-2")}
+                for i = 1, 2 do c.made[i] = math.floor((c.made[i] - c.before[i]) / 50 * 60 / 1e6 + 0.5) end -- megawatts
+                for _, wagon in ipairs(c.reactors) do c.fuel = (c.fuel or 0) + reactor_of(wagon).burner.remaining_burning_fuel end
+                c.reactors[1].disconnect_rolling_stock(defines.rail_direction.front)
+                c.reactors[1].disconnect_rolling_stock(defines.rail_direction.back)
+            end
+        end,
+        check = function(c)
+            check("100% for each neighbour", c.made[1] == 40 and c.made[2] == 30, c.made) -- both ends together, and the middle
+            local names, fuel = {}, 0
+            for i, wagon in ipairs(c.reactors) do
+                names[i] = reactor_of(wagon).name
+                fuel = fuel + reactor_of(wagon).burner.remaining_burning_fuel
+            end
+            check("less after uncoupling", serpent.line(names) == serpent.line({"reactor-wagon-slave", "reactor-wagon-slave-1", "reactor-wagon-slave-1"}), names)
+            check("the burning cells are kept", fuel < c.fuel and fuel > 0.98 * c.fuel, {c.fuel, fuel})
+        end},
+    {name = "reactor explosion", ticks = 4400,
+        build = function(_, c)
+            for _, key in ipairs({"hot", "warm", "cold"}) do -- each on its own surface, far from the other cases
+                local place = game.create_surface("reactor-" .. key, {width = 128, height = 128, default_enable_all_autoplace_controls = false,
+                    autoplace_settings = {entity = {treat_missing_as_default = false}, decorative = {treat_missing_as_default = false}}})
+                place.request_to_generate_chunks({0, 0}, 2)
+                place.force_generate_chunk_requests()
+                local tiles = {}
+                for x = -60, 60 do for y = -60, 60 do tiles[#tiles + 1] = {name = "lab-dark-1", position = {x, y}} end end
+                place.set_tiles(tiles)
+                for _, entity in pairs(place.find_entities()) do entity.destroy() end
+                local function add(name, x, y) return place.create_entity{name = name, position = {x, y}, force = "player", raise_built = true} end
+                for y = -9, 9, 2 do add("straight-rail", 1, y) end
+                local wagon = add("reactor-wagon", 1, 0)
+                wagon.insert{name = "uranium-fuel-cell", count = 5}
+                if key ~= "cold" then
+                    local load = add("electric-energy-interface", 5, 0)
+                    load.power_production, load.power_usage, load.electric_buffer_size = 0, (key == "hot" and 100e6 or 4e6) / 60, key == "hot" and 100e6 or 1e5
+                end
+                c[key] = {wagon = wagon, chest = add("steel-chest", 11, 0)}
+            end
+        end,
+        each = function(c, tick)
+            if tick == 4200 then
+                c.hot.wagon.die()
+                c.warm.wagon.die()
+                c.cold.wagon.die()
+            end
+        end,
+        check = function(c)
+            check("a hot reactor explodes", not c.hot.chest.valid)
+            check("one at 40% of its power does not", c.warm.chest.valid)
+            check("a cold one does not", c.cold.chest.valid)
         end},
     {name = "tender", ticks = 60,
         build = function(x, c)

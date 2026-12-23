@@ -24,6 +24,20 @@ local function ore_box()
   return box
 end
 
+-- One for each number of neighbouring reactor wagons. More power from the same fuel, like the bonus of the game's reactors
+local function reactor_machines()
+  local result = {}
+  for neighbours = 0, 2 do
+    local machine = hidden.machine("burner-generator", "burner-generator", "reactor-wagon", {
+      max_power_output = 10 * (1 + neighbours) .. "MW",
+      burner = {type = "burner", fuel_categories = {"nuclear"}, effectivity = 1 + neighbours, fuel_inventory_size = 1, burnt_inventory_size = 1}
+    })
+    if neighbours > 0 then machine.name = machine.name .. "-" .. neighbours end
+    result[neighbours + 1] = machine
+  end
+  return result
+end
+
 return {
   {
     name = "tender-wagon", base = "cargo-wagon", color = {0.2, 0.2, 0.2}, craft_time = 5,
@@ -89,6 +103,19 @@ return {
       burner = without_smoke(data.raw["burner-generator"]["burner-generator"].burner)
     })},
     effects = sprites.power_plant_effects()
+  },
+  {
+    -- The output of one heat exchanger with its two turbines. The water stays in the wagon
+    name = "reactor-wagon", base = "cargo-wagon", color = {0.75, 0.7, 0.5}, craft_time = 20,
+    slots = 20,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "nuclear-reactor", amount = 1},
+      {type = "item", name = "heat-exchanger", amount = 1},
+      {type = "item", name = "steam-turbine", amount = 2}
+    },
+    machines = reactor_machines(),
+    effects = sprites.reactor_effects()
   },
   {
     name = "defense-wagon", base = "cargo-wagon", color = {0.7, 0.1, 0.1}, craft_time = 10,
