@@ -66,7 +66,7 @@ end
 
 local function count_hidden(x)
     local names = {"train-power-pole-slave", "train-combinator-slave"}
-    for name in pairs(prototypes.entity) do if name:find("%-wagon%-slave") or name == "mining-wagon-box" then names[#names + 1] = name end end
+    for name in pairs(prototypes.entity) do if name:find("%-wagon%-slave") or name == "mining-wagon-box" or name == "beacon-wagon-relay" then names[#names + 1] = name end end
     return surface.count_entities_filtered{name = names, area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}}
 end
 
@@ -76,6 +76,42 @@ local function cargo(wagon) return wagon.get_inventory(INV.cargo_wagon) end
 -- The hidden machine of a reactor wagon has another name when it has neighbours
 local function reactor_of(wagon)
     return surface.find_entities_filtered{type = "burner-generator", position = wagon.position, radius = 2}[1]
+end
+
+local function curve_case(names)
+    return {name = "coupled train after a curve: " .. names[1], ticks = 400,
+        build = function(x, c)
+            bend(x - 4)
+            c.wagons = {}
+            for i, name in ipairs(names) do c.wagons[i] = put(name, x - 4, -42 + i * 7) end
+            check("one train", #c.wagons[1].train.carriages == 3)
+        end,
+        each = function(c)
+            local train = c.wagons[1].train
+            for _, wagon in ipairs(c.wagons) do
+                local x, y = slip(wagon)
+                c.stopped = c.stopped or x * x + y * y > 0.06
+            end
+            train.manual_mode = true
+            train.speed = c.stopped and 0 or train.front_stock == c.wagons[3] and 0.23 or -0.23 -- to the south
+        end,
+        check = function(c)
+            check("the game draws the wagons beside their position", c.stopped)
+            for _, wagon in ipairs(c.wagons) do
+                local x, y = slip(wagon)
+                local p, m = wagon.position, hidden(wagon).position
+                check(wagon.name .. ": machine is where the wagon is drawn", math.abs(m.x - p.x - x) < 0.02 and math.abs(m.y - p.y - y) < 0.02, {x, y, m.x - p.x, m.y - p.y})
+                local count, wrong = 0, 0
+                for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
+                    if object.type == "animation" and object.target.entity == wagon and object.orientation_target then
+                        local offset = object.target.offset or {0, 0}
+                        count = count + 1
+                        if math.abs((offset.x or offset[1]) - x) > 0.02 or math.abs((offset.y or offset[2]) - y) > 0.02 then wrong = wrong + 1 end
+                    end
+                end
+                check(wagon.name .. ": and so are its parts", count > 0 and wrong == 0, {count, wrong})
+            end
+        end}
 end
 
 local CASES = {
@@ -515,37 +551,117 @@ local CASES = {
             check("a destroyed wagon drops its robots and cargo", ground_count(x, "logistic-robot") == 6 and ground_count(x, "iron-plate") + plates == 100, {ground_count(x, "logistic-robot"), ground_count(x, "iron-plate"), plates})
             check("nothing hidden stays", surface.count_entities_filtered{name = {"roboport-wagon-requester-proxy", "roboport-wagon-provider"}, area = {{x - 9, 0}, {x + 9, LENGTH}}} == 0)
         end},
-    {name = "coupled train after a curve", ticks = 400,
+    {name = "centrifuge", ticks = 1000,
         build = function(x, c)
-            bend(x - 4)
-            c.wagons = {put("mining-wagon", x - 4, -35), put("refinery-wagon", x - 4, -28), put("lab-wagon", x - 4, -21), put("roboport-wagon", x - 4, -14), put("accumulator-wagon", x - 4, -7)}
-            check("one train", #c.wagons[1].train.carriages == #c.wagons)
-        end,
-        each = function(c)
-            local train = c.wagons[1].train
-            for _, wagon in ipairs(c.wagons) do
-                local x, y = slip(wagon)
-                c.stopped = c.stopped or x * x + y * y > 0.06
-            end
-            train.manual_mode = true
-            train.speed = c.stopped and 0 or train.front_stock == c.wagons[#c.wagons] and 0.23 or -0.23 -- to the south
+            track(x) power(x, 0)
+            c.wagon, c.cargo = put("centrifuge-wagon", x, 0), put("cargo-wagon", x, 7)
+            hidden(c.wagon).set_recipe("uranium-processing")
+            hidden(c.wagon).insert{name = "speed-module", count = 1}
+            c.wagon.insert{name = "uranium-ore", count = 20}
+            c.cargo.insert{name = "uranium-ore", count = 100}
         end,
         check = function(c)
-            check("the game draws the wagons beside their position", c.stopped)
-            for _, wagon in ipairs(c.wagons) do
-                local x, y = slip(wagon)
-                local p, m = wagon.position, hidden(wagon).position
-                check(wagon.name .. ": machine is where the wagon is drawn", math.abs(m.x - p.x - x) < 0.02 and math.abs(m.y - p.y - y) < 0.02, {x, y, m.x - p.x, m.y - p.y})
-                local count, wrong = 0, 0
-                for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
-                    if object.type == "animation" and object.target.entity == wagon and object.orientation_target then
-                        local offset = object.target.offset or {0, 0}
-                        count = count + 1
-                        if math.abs((offset.x or offset[1]) - x) > 0.02 or math.abs((offset.y or offset[2]) - y) > 0.02 then wrong = wrong + 1 end
-                    end
-                end
-                check(wagon.name .. ": and so are its parts", count > 0 and wrong == 0, {count, wrong})
+            local out = cargo(c.cargo).get_item_count("uranium-238") + cargo(c.cargo).get_item_count("uranium-235")
+            check("uranium in the cargo wagon", out > 0 and out == hidden(c.wagon).products_finished, {out, hidden(c.wagon).products_finished})
+        end},
+    {name = "mining with a beacon", ticks = 900,
+        build = function(x, c)
+            for dx = -3, 2 do for y = -3, 2 do put("iron-ore", x + dx, y, {amount = 10000}) end end
+            track(x) power(x, 0)
+            c.wagon, c.cargo = put("mining-wagon", x, 0), put("cargo-wagon", x, 7)
+            hidden(put("beacon-wagon", x, -7)).insert{name = "speed-module", count = 2}
+        end,
+        check = function(c)
+            local count = cargo(c.cargo).get_item_count("iron-ore")
+            check("faster than without", hidden(c.wagon).speed_bonus > 0.59 and count > 10, {hidden(c.wagon).speed_bonus, count})
+        end},
+    {name = "beacon", ticks = 400,
+        build = function(x, c)
+            track(x)
+            c.beacon, c.middle, c.lab = put("beacon-wagon", x, -21), put("cargo-wagon", x, -14), put("lab-wagon", x, -7)
+            c.burner, c.reactor, c.far = put("burner-wagon", x, 0), put("reactor-wagon", x, 7), put("assembler-wagon", x, 28)
+            put("cargo-wagon", x, 14) put("radar-wagon", x, 21)
+            c.building = put("assembling-machine-3", x - 3, -21)
+            check("one train", #c.beacon.train.carriages == 8)
+            c.reactor.insert{name = "uranium-fuel-cell", count = 1}
+            hidden(c.beacon).insert{name = "speed-module", count = 2}
+        end,
+        each = function(c, tick)
+            local function bonus(wagon) return math.floor(hidden(wagon).speed_bonus * 100 + 0.5) end
+            local function all() return {bonus(c.far), bonus(c.lab), bonus(c.burner)} end
+            if tick == 60 then
+                c.near = all()
+                c.others = c.building.beacons_count
+                hidden(c.beacon).get_module_inventory()[1].set_stack({name = "efficiency-module", count = 1})
+                c.beacon.train.manual_mode = true
             end
+            if tick > 60 and tick < 100 then c.beacon.train.speed = 0.15 * (c.far.position.y < 27 and -1 or 1) * (c.back and -1 or 1) end
+            if tick == 80 then c.back = true end
+            if tick == 100 then
+                c.beacon.train.speed = 0
+                c.moved = all()
+                c.saving = hidden(c.far).consumption_bonus
+                c.second = put("beacon-wagon", c.far.position.x, c.beacon.position.y - 7)
+                check("nine wagons", #c.beacon.train.carriages == 9)
+                hidden(c.second).insert{name = "speed-module", count = 2}
+            end
+            if tick == 160 then
+                c.two = {bonus(c.far), hidden(c.far).beacons_count}
+                c.second.destroy()
+                hidden(c.beacon).get_module_inventory().clear()
+            end
+            if tick == 200 then
+                c.none = all()
+                hidden(c.beacon).insert{name = "speed-module", count = 2}
+            end
+            if tick == 260 then
+                c.again = bonus(c.far)
+                reactor_of(c.reactor).burner.inventory.clear()
+                reactor_of(c.reactor).burner.remaining_burning_fuel = 0
+            end
+            if tick == 320 then c.dark = bonus(c.far) c.middle.destroy() end
+        end,
+        check = function(c)
+            check("every machine of the train", serpent.line(c.near) == "{60, 60, 60}", c.near)
+            check("no building beside the track", c.others == 0, c.others)
+            check("other modules, while it moves", serpent.line(c.moved) == "{30, 30, 30}", c.moved)
+            check("two beacon wagons", c.two[1] == math.floor(90 * 0.7071 + 0.5) and c.two[2] == 2, c.two)
+            check("no modules", serpent.line(c.none) == "{0, 0, 0}", c.none)
+            check("and back again", c.again == 60, c.again)
+            check("not without power", c.dark == 0, c.dark)
+            check("not after uncoupling", hidden(c.far).beacons_count == 0, hidden(c.far).beacons_count)
+        end},
+    curve_case({"mining-wagon", "refinery-wagon", "lab-wagon"}),
+    curve_case({"beacon-wagon", "assembler-wagon", "centrifuge-wagon"}),
+    curve_case({"lab-wagon", "roboport-wagon", "accumulator-wagon"}),
+    {name = "beacon with roboport and accumulator wagons", ticks = 800,
+        build = function(x, c)
+            track(x)
+            c.source, c.beacon, c.port = put("reactor-wagon", x, -21), put("beacon-wagon", x, -14), put("roboport-wagon", x, -7)
+            c.store, c.furnace, c.cargo = put("accumulator-wagon", x, 0), put("furnace-wagon", x, 7), put("cargo-wagon", x, 14)
+            check("one train", #c.beacon.train.carriages == 6)
+            c.source.insert{name = "uranium-fuel-cell", count = 1} -- a power plant is too weak to fill the roboport and the accumulator in this time
+            hidden(c.beacon).insert{name = "speed-module", count = 2}
+            hidden(c.furnace).set_recipe("iron-plate")
+            c.port.insert{name = "construction-robot", count = 5}
+            c.cargo.insert{name = "wooden-chest", count = 10}
+            for i = 0, 3 do put("entity-ghost", x + 6, i - 4, {inner_name = "wooden-chest"}) end
+        end,
+        each = function(c, tick)
+            if tick == 600 then
+                c.with_source = hidden(c.furnace).speed_bonus
+                c.full = hidden(c.store).energy
+                reactor_of(c.source).burner.inventory.clear()
+                reactor_of(c.source).burner.remaining_burning_fuel = 0
+                c.cargo.insert{name = "iron-ore", count = 50}
+            end
+        end,
+        check = function(c, x)
+            check("affects the machine behind them", c.with_source > 0.59, c.with_source)
+            check("also with power of the accumulator wagon", c.full > 1e6 and hidden(c.furnace).speed_bonus > 0.59 and hidden(c.furnace).products_finished > 0,
+                {c.full, hidden(c.store).energy, hidden(c.furnace).speed_bonus, hidden(c.furnace).products_finished})
+            check("only the furnace has a relay", surface.count_entities_filtered{name = "beacon-wagon-relay", area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}} == 1)
+            check("robots build", surface.count_entities_filtered{name = "wooden-chest", area = {{x, -LENGTH}, {x + 9, LENGTH}}} == 4)
         end},
     {name = "tender", ticks = 60,
         build = function(x, c)

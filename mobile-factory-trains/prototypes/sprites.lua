@@ -189,6 +189,32 @@ function sprites.power_plant_effects()
   return {sparks, smoke}
 end
 
+-- Drums that turn, their green light, and the cores that an arm pumps up and down: in the middle and at both ends
+function sprites.centrifuge_effects()
+  local wagon, result = "centrifuge-wagon", {}
+  local description = described(wagon)
+  for prefix, turn in pairs({[""] = false, ["end-"] = 128}) do
+    local key = prefix == "" and "" or "end_"
+    table.insert(result, part(wagon, prefix .. "drum", description[key .. "drum"], 8, nil, turn))
+    table.insert(result, part(wagon, prefix .. "glow", description[key .. "glow"], 8, {draw_as_glow = true, blend_mode = "additive"}, turn))
+    table.insert(result, part(wagon, prefix .. "core", description[key .. "core"], 5, nil, turn))
+  end
+  return result
+end
+
+-- The module in the socket at one end, and the light that runs from it to the mast and up. Stripe and light are white, tinted by scripts/effects/beacon.lua
+function sprites.beacon_effects()
+  local wagon, light = "beacon-wagon", {draw_as_glow = true, blend_mode = "additive"}
+  local description = described(wagon)
+  return {
+    part(wagon, "module", description.module, 1, nil, 128),
+    part(wagon, "stripe", description.stripe, 1, nil, 128),
+    part(wagon, "lamps", description.lamps, 3, light, 128),
+    part(wagon, "wires", description.wires, 8, light, 128),
+    part(wagon, "mast", description.mast, 8, light)
+  }
+end
+
 function sprites.roboport_effects()
   local wagon = "roboport-wagon"
   local description = described(wagon)
