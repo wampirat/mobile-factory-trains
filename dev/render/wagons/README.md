@@ -25,3 +25,5 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 | `tender-wagon` | `tender-wagon` | `body`, `slope`, `icon`; `side-KIND` and `mid-KIND` for the fuel, KIND = `chunks`, `cubes`, `logs`, `cans`; `full.sh` renders all | `pack.py` |
 
 The usage of each packer is in its first lines. The mod folder they ask for is `mobile-factory-trains-graphics`. Checked on 2026-12-23: sample frames of every folder match the final frames. The level body of the defense wagon was rendered before a camera fix and moved while packing, so a new render differs slightly.
+
+The pumpjack's `motion` uses 2 samples per axis.
