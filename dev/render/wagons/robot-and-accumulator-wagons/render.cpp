@@ -77,6 +77,7 @@ static float wagonBody(V p) {
 static bool iconOnly = false;    // only the centre machine, without the wagon
 enum { BODY, DOOR, ANTENNA, ROBOTS, WHOLE };  // body without the moving parts, one of the parts, everything
 static int part = WHOLE;
+static thread_local float from = -1e9f, to = 1e9f;  // on ramps only this stretch of the wagon, along u, so that a part does not show the next one
 static thread_local int phase;   // picture of the moving part
 
 #include "scenes.h"
@@ -104,6 +105,11 @@ struct View {
   V model(V p) const {
     float u = p.x * s - p.y * c, z = p.z - 3;
     return {(u * pc + z * ps) / st, p.x * c + p.y * s, 3 + z * pc - u * ps};
+  }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin. In whole pixels
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = roundf(u * s); y = roundf((-u * c - z) * .70710678f + dy);
   }
   // A direction given for level track, turned with the wagon
   V tilt(V d) const {
@@ -145,7 +151,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   if (!hit) return {0, 0, 0, 0};
   bool moving = h.m & MOVING;
   h.m &= MOVING - 1;
-  if (part != BODY && part != WHOLE && !moving) return {0, 0, 0, 0};
+  if (part != BODY && part != WHOLE && (!moving || w.model(p).x < from || w.model(p).x > to)) return {0, 0, 0, 0};
   const float e = .35f;
   auto D = [&](V q) { return mapAll(w, q).d; };
   V n = norm({D(p + V{e, 0, 0}) - D(p - V{e, 0, 0}), D(p + V{0, e, 0}) - D(p - V{0, e, 0}), D(p + V{0, 0, e}) - D(p - V{0, 0, e})});
@@ -245,7 +251,7 @@ static V chargeLight(const View& w, float sx, float sy) {
   sy -= w.dy;
   V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}, p = o; float t = 0;
   for (int i = 0; i < 160; i++) {
-    p = o + d * t; if (p.z < 0) break;
+    p = o + d * t; if (p.z < w.bottom()) break;
     H h = mapAll(w, p);
     if (h.d >= .12f) { t += h.d * .9f; continue; }
     V m = w.model(p), a = inBlock(m); a = {fabsf(a.x), fabsf(a.y), a.z};
@@ -287,8 +293,12 @@ int main(int c, char** v) {
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < 128; i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
-  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
+  // ramp-<mode>: the same for the 80 slopes, for pack_ramp.py. body goes into <outdir>/slope, in place of the mode slope, when the moving parts have own pictures
+  const bool ramp = mode.rfind("ramp-", 0) == 0; const string pre = ramp && mode != "ramp-body" ? "ramp-" : ""; if (ramp) mode = mode.substr(5);
+  sloped = mode == "slope" || ramp;
+  bool ends = false;  // on ramps 160 pictures: the front end for all slopes, then the other one
+  for (auto& q : PARTS) if (mode == q.name) ends = q.full;
+  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < (ramp && ends ? 160 : 80); i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
   if (!found) { fprintf(stderr, "no model %s here, see dev/render/wagons\n", v[1]); return 2; }
@@ -296,18 +306,24 @@ int main(int c, char** v) {
   // door, antenna, robots: small canvases around a point of the wagon, one below the other for each picture, see PARTS
   // glow: one body canvas, colour with its strength as alpha
   // gauge: the lamps of the charge, LAMPS canvases of 160 x 160 around the middle of the wagon at the height of the lamps
+  // On ramps the small canvases are 60 wider and 80 higher, the one of the glow has the size of the slope
   const Part* P = nullptr;
   for (auto& q : PARTS) if (mode == q.name) P = &q;
   const bool glow = mode == "glow", gauge = mode == "gauge";
   if (P || glow || gauge) {
-    const int W = P ? P->w : gauge ? 160 : 480, Hh = P ? P->h : gauge ? 160 : 448, N = P ? P->n : gauge ? LAMPS : 1;
+    const int W = (P ? P->w : gauge ? 160 : 480) + (ramp && !glow ? 60 : 0), Hh = (P ? P->h : gauge ? 160 : 448) + (!ramp ? 0 : glow ? 64 : 80), N = P ? P->n : gauge ? LAMPS : 1;
     part = P ? P->part : BODY;
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       for (int j; (j = nx++) < (int)fr.size();) {
-        View w(P && P->full ? fr[j] * 2 : fr[j]);
+        View w(ramp ? fr[j] % 80 : P && P->full ? fr[j] * 2 : fr[j]);
         V at = P ? P->at : V{0, 0, LAMP_Z};
         float cx = glow ? -240 : at.x * w.st * w.s - W / 2, cy = glow ? -310 : (-at.x * w.st * w.c - at.z) * K - Hh / 2;
+        if (ramp && !glow) {
+          const float end = fr[j] < 80 ? 1 : -1;
+          w.screen(end * at.x, at.z, cx, cy); cx -= W / 2; cy -= Hh / 2;
+          if (P && P->full) { from = end > 0 ? 0 : -1e9f; to = end > 0 ? 1e9f : 0; }
+        }
         vector<unsigned char> b(W * Hh * N * 4);
         for (int y = 0; y < Hh; y++) for (int x = 0; x < W; x++) {
           auto put = [&](int f, V c, float al, float top) {
@@ -326,7 +342,7 @@ int main(int c, char** v) {
               else {
                 V o{X, Y / K + w.top(), w.top()}, d{0, -K, -K}; float t = 0;
                 for (int i = 0; i < 160; i++) {
-                  V p = o + d * t; if (p.z < 0) break;
+                  V p = o + d * t; if (p.z < w.bottom()) break;
                   H h = mapAll(w, p);
                   if (h.d < .12f) { if (h.m == GAUGE) seen.push_back(lampOf(w.model(p))); break; }
                   t += h.d * .9f;
@@ -343,7 +359,7 @@ int main(int c, char** v) {
             put(f, c, n, n);
           }
         }
-        save(out, fr[j], mode.c_str(), b);
+        save(out, fr[j], (pre + mode).c_str(), b);
       }
     });
     for (auto& t : ts) t.join();

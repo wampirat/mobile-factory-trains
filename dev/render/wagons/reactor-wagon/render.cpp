@@ -77,6 +77,7 @@ static float wagonBody(V p) {
 static bool iconOnly = false;    // only the centre machine, without the wagon
 enum { BODY, MOTION, WHOLE };    // body without the moving part, only the moving part, both
 static int part = WHOLE;
+static thread_local float side = 0;  // on ramps, 1 or -1: only the end at u > 0 or at u < 0 of a part that is at both
 static thread_local float turn;  // angle of the moving part
 
 // Jittered lumps on a grid, heaped around c. du, dv = size of the heap
@@ -141,6 +142,11 @@ struct View {
     float u = p.x * s - p.y * c, z = p.z - 3;
     return {(u * pc + z * ps) / st, p.x * c + p.y * s, 3 + z * pc - u * ps};
   }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin. In whole pixels
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = roundf(u * s); y = roundf((-u * c - z) * .70710678f + dy);
+  }
   // A direction given for level track, turned with the wagon
   V tilt(V d) const {
     float u = d.x * s - d.y * c, v = d.x * c + d.y * s, r = u * pc - d.z * ps;
@@ -181,7 +187,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   if (!hit) return {0, 0, 0, 0};
   bool moving = h.m & MOVING;
   h.m &= MOVING - 1;
-  if (part == MOTION && !moving) return {0, 0, 0, 0};
+  if (part == MOTION && (!moving || w.model(p).x * side < 0)) return {0, 0, 0, 0};
   const float e = .35f;
   auto D = [&](V q) { return mapAll(w, q).d; };
   V n = norm({D(p + V{e, 0, 0}) - D(p - V{e, 0, 0}), D(p + V{0, e, 0}) - D(p - V{0, e, 0}), D(p + V{0, 0, e}) - D(p - V{0, 0, e})});
@@ -264,7 +270,7 @@ static V windowLight(const View& w, float sx, float sy) {
   V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}, p = o; float t = 0;
   const V green{.16f, 1, .10f};
   for (int i = 0; i < 160; i++) {
-    p = o + d * t; if (p.z < 0) break;
+    p = o + d * t; if (p.z < w.bottom()) break;
     H h = mapAll(w, p);
     if (h.d >= .12f) { t += h.d * .9f; continue; }
     V m = w.model(p), s = m.y < 0 ? V{-m.x, -m.y, m.z} : m;
@@ -291,7 +297,7 @@ static V heatLight(const View& w, float sx, float sy) {
   sy -= w.dy;
   V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}, p = o; float t = 0;
   for (int i = 0; i < 160; i++) {
-    p = o + d * t; if (p.z < 0) break;
+    p = o + d * t; if (p.z < w.bottom()) break;
     H h = mapAll(w, p);
     if (h.d >= .12f) { t += h.d * .9f; continue; }
     P3 q(w.model(p)); float clamps = 1e9f, r = heatPipes(q.a, q.s, clamps);
@@ -324,8 +330,11 @@ int main(int c, char** v) {
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < 128; i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
-  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
+  // ramp-<mode>: the same for the 80 slopes, for pack_ramp.py. body goes into <outdir>/slope, in place of the mode slope, when the moving parts have own pictures
+  const bool ramp = mode.rfind("ramp-", 0) == 0; const string pre = ramp && mode != "ramp-body" ? "ramp-" : ""; if (ramp) mode = mode.substr(5);
+  sloped = mode == "slope" || ramp;
+  const bool ends = mode == "fan";  // on ramps 160 pictures: the front end for all slopes, then the other one
+  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < (ramp && ends ? 160 : 80); i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
   if (!found) { fprintf(stderr, "no model %s here, see dev/render/wagons\n", v[1]); return 2; }
@@ -336,18 +345,19 @@ int main(int c, char** v) {
   // heat: the same for the glowing heat pipes
   // gauge: the lamps of the control panels, LAMPS canvases of 160 x 120 around the middle of the wagon at the height of the panels
   if (mode == "gauge") {
-    const int W = 160, Hh = 120;
+    const int W = ramp ? 200 : 160, Hh = ramp ? 220 : 120;
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       for (int j; (j = nx++) < (int)fr.size();) {
         View w(fr[j]);
+        float ax = 0, ay = -87 * K; if (ramp) w.screen(0, 87, ax, ay);  // the middle of the canvas
         vector<unsigned char> b(W * Hh * LAMPS * 4);
         for (int y = 0; y < Hh; y++) for (int x = 0; x < W; x++) {
           vector<int> seen;
           for (int q = 0; q < ss * ss; q++) {
-            V o{x + (q % ss + .5f) / ss - W / 2, (y + (q / ss + .5f) / ss - Hh / 2 - 87 * K) / K + w.top(), w.top()}, d{0, -K, -K}; float t = 0;
+            V o{x + (q % ss + .5f) / ss - W / 2 + ax, (y + (q / ss + .5f) / ss - Hh / 2 + ay) / K + w.top(), w.top()}, d{0, -K, -K}; float t = 0;
             for (int i = 0; i < 160; i++) {
-              V p = o + d * t; if (p.z < 0) break;
+              V p = o + d * t; if (p.z < w.bottom()) break;
               H h = mapAll(w, p);
               if (h.d < .12f) { if (h.m == GAUGE) { V m = w.model(p); seen.push_back(lampOf(m.y < 0 ? V{-m.x, -m.y, m.z} : m)); } break; }
               t += h.d * .9f;
@@ -361,20 +371,21 @@ int main(int c, char** v) {
             o[0] = 255 * c.x; o[1] = 255 * c.y; o[2] = 255 * c.z; o[3] = 255 * n / (ss * ss);
           }
         }
-        save(out, fr[j], "gauge", b);
+        save(out, fr[j], (pre + "gauge").c_str(), b);
       }
     });
     for (auto& t : ts) t.join();
     return 0;
   }
   if (mode == "fan" || mode == "glow" || mode == "heat") {
-    const bool fan = mode == "fan"; const int W = fan ? 88 : 480, Hh = fan ? 80 : 448, N = fan ? PHASES : 1;
+    const bool fan = mode == "fan"; const int W = fan ? (ramp ? 120 : 88) : 480, Hh = fan ? (ramp ? 130 : 80) : ramp ? 512 : 448, N = fan ? PHASES : 1;
     part = fan ? MOTION : BODY;
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       for (int j; (j = nx++) < (int)fr.size();) {
-        View w(fan ? fr[j] * 2 : fr[j]);
+        View w(ramp ? fr[j] % 80 : fan ? fr[j] * 2 : fr[j]);
         float cx = fan ? FAN.x * w.st * w.s - W / 2 : -240, cy = fan ? (-FAN.x * w.st * w.c - FAN.z) * K - Hh / 2 : -310;
+        if (ramp && fan) { w.screen(fr[j] < 80 ? FAN.x : -FAN.x, FAN.z, cx, cy); cx -= W / 2; cy -= Hh / 2; side = fr[j] < 80 ? 1 : -1; }
         vector<unsigned char> b(W * Hh * N * 4);
         for (int f = 0; f < N; f++) for (int y = 0; y < Hh; y++) for (int x = 0; x < W; x++) {
           turn = 6.2831853f / BLADES * f / N;
@@ -388,7 +399,7 @@ int main(int c, char** v) {
           float top = fan ? al : max(c.x, max(c.y, c.z));
           o[0] = 255 * cl(c.x / top); o[1] = 255 * cl(c.y / top); o[2] = 255 * cl(c.z / top); o[3] = 255 * cl(top / (ss * ss));
         }
-        save(out, fr[j], mode.c_str(), b);
+        save(out, fr[j], (pre + mode).c_str(), b);
       }
     });
     for (auto& t : ts) t.join();

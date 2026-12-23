@@ -18,15 +18,6 @@ local function without_smoke(energy_source)
   return result
 end
 
--- Takes the ore on elevated rails, where a drill cannot drop it into the wagon
-local function ore_box()
-  local box = hidden.copy("container", "wooden-chest", "mining-wagon-box")
-  box.hidden = true
-  box.selectable_in_game = false
-  box.inventory_size = 5
-  return box
-end
-
 -- Reaches only what stands on the same spot. A beacon wagon has one of these in every wagon that it affects, see scripts/beacon.lua
 local function beacon_relay()
   local relay = hidden.copy("beacon", "beacon", "beacon-wagon-relay")
@@ -281,8 +272,8 @@ return {
     machines = {hidden.machine("mining-drill", "electric-mining-drill", "mining-wagon", {
       resource_searching_radius = 3, vector_to_place_result = {0, 0},
       radius_visualisation_picture = data.raw["mining-drill"]["electric-mining-drill"].radius_visualisation_picture
-    }), ore_box()},
-    effects = sprites.mining_ore()
+    })},
+    effects = sprites.mining_effects()
   },
   {
     name = "pumpjack-wagon", base = "fluid-wagon", color = {0.2, 0.6, 0.6}, craft_time = 10,

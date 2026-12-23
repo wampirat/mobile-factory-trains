@@ -1,5 +1,5 @@
 // Renders the machine that sits on top of a vanilla cargo wagon, seen by Factorio's train camera.
-// Usage: render <wagon> <outdir> <samples per axis> <threads> <frame,frame,...|all> <body|motion|whole|icon|shadow|slope>
+// Usage: render <wagon> <outdir> <samples per axis> <threads> <frame,frame,...|all> <body|motion|whole|icon|shadow|slope|load|belt|ramp-load|ramp-belt|mask>
 // Writes raw RGBA frames; pack.py turns them into sprite sheets.
 // Units: 64 = one tile. u = along the wagon, v = across it, z = up. The roof of the wagon is at z = 109.
 #include <atomic>
@@ -80,6 +80,7 @@ enum { BODY, MOTION, WHOLE, LOAD, BELT, MASK };    // body without the moving pa
 static int part = WHOLE;
 static thread_local float load01 = 1;   // how full the bins are
 static thread_local float belt = 0;   // how far the lumps on the conveyor have moved, 0-1
+static thread_local float side = 0;  // on ramps, 1 or -1: only the end at u > 0 or at u < 0 of a part that is at both
 static thread_local float turn;  // angle of the moving part
 
 // An angular chunk of ore: a few random planes cut from a ball
@@ -235,6 +236,11 @@ struct View {
     float u = d.x * s - d.y * c, v = d.x * c + d.y * s, r = u * pc - d.z * ps;
     return {r * s + v * c, v * s - r * c, u * ps + d.z * pc};
   }
+  // Where a point on the middle line of the model is in the picture, seen from the wagon's origin
+  void screen(float mu, float mz, float& x, float& y) const {
+    float u = mu * st * pc - (mz - 3) * ps, z = 3 + mu * st * ps + (mz - 3) * pc;
+    x = u * s; y = (-u * c - z) * .70710678f + dy;
+  }
   float top() const { return sloped ? 330 : 222; }
   float bottom() const { return sloped ? -120 : 0; }
 };
@@ -274,7 +280,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   bool moving = h.m & MOVING;
   h.m &= MOVING - 1;
   if (part == MOTION && !moving) return {0, 0, 0, 0};
-  if (part >= LOAD && h.m != ORE && h.m != ORE2) return {0, 0, 0, 0};
+  if (part >= LOAD && ((h.m != ORE && h.m != ORE2) || w.model(p).x * side < 0)) return {0, 0, 0, 0};
   bool second = h.m == ORE2; if (second) h.m = ORE;
   const float e = .35f;
   auto D = [&](V q) { return mapAll(w, q).d; };
@@ -375,8 +381,9 @@ int main(int c, char** v) {
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < 128; i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
-  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
+  bool ramp = mode.rfind("ramp-", 0) == 0;
+  sloped = mode == "slope" || ramp;
+  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < (ramp ? 160 : 80); i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
   if (!found) return 2;
@@ -387,7 +394,7 @@ int main(int c, char** v) {
   float zoom = iconOnly ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;
   int sW = 400, sH = 224, sy0 = 110;
-  if (sloped) { Hh = 512; sH = 320; sy0 = 160; }  // slope: canvas 480 x 512, origin (240, 310); shadow 400 x 320, origin (140, 160); moving parts included
+  if (sloped) { Hh = 512; sH = 320; sy0 = 160; }  // slope: canvas 480 x 512, origin (240, 310); shadow 400 x 320, origin (140, 160); with the drill at rest
   if (part == MOTION) { W = 48; Hh = 112; ox = 24; oy = 160; phases = PHASES; }
   // load, belt: one bin or conveyor (the one in front), for 128 directions of the full circle. Grey + alpha, phases stacked.
   // load: LEVELS canvases for all chunks, then the same for the second ore only
@@ -399,6 +406,42 @@ int main(int c, char** v) {
       for (int y = 0; y < 150; y++) for (int x = 0; x < 140; x++) b[y * 140 + x] = shade(w, cx + x - 69.5f, cy + y - 74.5f).r;
       save(out, j, "mask", b);
     }
+    return 0;
+  }
+  // ramp-load, ramp-belt: the ore on ramps around RAMP_U, RAMP_Z of the model (the same numbers are in pack_ramp.py), canvas 180 x 220.
+  // 160 pictures: the end at u > 0 for all 80 slopes, then the other end. load: 8 levels stacked. belt: one phase, the wagon never mines on a ramp
+  if (ramp) {
+    part = mode == "ramp-load" ? LOAD : BELT;
+    const float RAMP_U = part == LOAD ? 125 : 80, RAMP_Z = 128;
+    const int N = part == LOAD ? 8 : 1, w0 = 180, h0 = 220;
+    atomic<int> nx{0}; vector<thread> ts;
+    for (int k = 0; k < th; k++) ts.emplace_back([&] {
+      for (int j; (j = nx++) < (int)fr.size();) {
+        View w(fr[j] % 80); side = fr[j] < 80 ? 1 : -1;
+        float cx, cy; w.screen(fr[j] < 80 ? RAMP_U : -RAMP_U, RAMP_Z, cx, cy); cx = roundf(cx); cy = roundf(cy);
+        vector<unsigned char> b(w0 * h0 * N * 4);
+        for (int f = 0; f < N; f++) {
+          load01 = part == LOAD ? (f + .35f) / (N - .65f) : 0;
+          for (int y = 0; y < h0; y++) for (int x = 0; x < w0; x++) {
+            RGBA s{0, 0, 0, 0}; float n = 0, n2 = 0, s2 = 0; int cnt = 0;
+            for (int k = 0; k < ss * ss; k++) {
+              if (ss == 3 && k == 4 && !n) break;  // corners first: skip the rest where nothing is there
+              static const int order[9] = {0, 2, 6, 8, 1, 3, 4, 5, 7};
+              int q = ss == 3 ? order[k] : k; cnt++;
+              RGBA c = shade(w, cx + x - w0 / 2 + (q % ss + .5f) / ss, cy + y - h0 / 2 + (q / ss + .5f) / ss);
+              if (c.a <= 0) continue;
+              s.r += c.r; s.g += c.g; s.b += c.b; n++; if (c.g > 0) { s2 += c.r; n2++; }
+            }
+            unsigned char* o = &b[((f * h0 + y) * w0 + x) * 4];
+            if (!n) continue;
+            o[0] = 255 * cl(s.r / n); o[1] = 255 * n / cnt;
+            if (n2) { o[2] = 255 * cl(s2 / n2); o[3] = 255 * n2 / cnt; }
+          }
+        }
+        save(out, fr[j], mode.c_str(), b);
+      }
+    });
+    for (auto& t : ts) t.join();
     return 0;
   }
   if (mode == "load" || mode == "belt") {
@@ -435,7 +478,7 @@ int main(int c, char** v) {
   }
   atomic<int> next{0}; vector<thread> pool;
   for (int k = 0; k < th; k++) pool.emplace_back([&] {
-    if (sloped) load01 = 0;  // the ore is drawn by script, which cannot follow a ramp: the bins are empty there
+    if (sloped) load01 = 0;  // the ore is drawn by script, with the pictures of ramp-load and ramp-belt
     for (int j; (j = next++) < (int)fr.size();) {
       View w(fr[j]);
       vector<unsigned char> b(W * Hh * phases * 4);

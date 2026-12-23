@@ -8,6 +8,6 @@ return {
   pour = {files = {"furnace-wagon-pour-1.png"}, width = 213, height = 171, line_length = 24, lines_per_file = 32, scale = 0.5, shift = {0.0703125, -0.9140625}},
   motion = {files = {"furnace-wagon-motion-1.png"}, width = 116, height = 97, line_length = 16, lines_per_file = 64, scale = 0.5, shift = {0.0, -1.2578125}},
   directions = 128,
-  slope = {files = {"furnace-wagon-slope-1.png", "furnace-wagon-slope-2.png"}, width = 427, height = 454, line_length = 8, lines_per_file = 5, scale = 0.5, shift = {0.0234375, -0.4375}},
-  slope_shadow = {files = {"furnace-wagon-slope-shadow-1.png"}, width = 187, height = 204, line_length = 8, lines_per_file = 10, scale = 1, shift = {0.734375, -0.03125}}
+  slope = {files = {"furnace-wagon-slope-1.png", "furnace-wagon-slope-2.png"}, width = 425, height = 447, line_length = 8, lines_per_file = 5, scale = 0.5, shift = {0.0234375, -0.4921875}},
+  slope_shadow = {files = {"furnace-wagon-slope-shadow-1.png"}, width = 187, height = 201, line_length = 8, lines_per_file = 10, scale = 1, shift = {0.734375, -0.015625}}
 }

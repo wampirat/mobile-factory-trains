@@ -2,6 +2,7 @@
 local parts = require("scripts.effects.parts")
 local centrifuge = {PULSE_TICKS = 5, move = parts.follow}
 
+parts.use_ramps("centrifuge-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.centrifuge-wagon.ramp"))
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.centrifuge-wagon.points")
 local DRUM_SPEED = 0.9                -- pictures per tick at full speed: 8 are one hole of 12
 local SPIN_UP, SPIN_DOWN = 0.08, 0.03 -- change of the speed per pulse, 1 = full speed

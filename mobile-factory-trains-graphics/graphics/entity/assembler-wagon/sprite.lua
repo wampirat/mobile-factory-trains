@@ -6,6 +6,6 @@ return {
   arm = {files = {"assembler-wagon-arm-1.png", "assembler-wagon-arm-2.png"}, width = 131, height = 136, line_length = 32, lines_per_file = 32, scale = 0.5, shift = {0.0703125, -1.03125}},
   pistons = {files = {"assembler-wagon-pistons-1.png", "assembler-wagon-pistons-2.png"}, width = 208, height = 118, line_length = 32, lines_per_file = 32, scale = 0.5, shift = {0.0, -0.15625}},
   gauge = {files = {"assembler-wagon-gauge-1.png"}, width = 160, height = 56, line_length = 32, lines_per_file = 40, scale = 0.5, shift = {0.0, -0.3125}},
-  slope = {files = {"assembler-wagon-slope-1.png", "assembler-wagon-slope-2.png"}, width = 427, height = 454, line_length = 8, lines_per_file = 5, scale = 0.5, shift = {0.0234375, -0.4375}},
-  slope_shadow = {files = {"assembler-wagon-slope-shadow-1.png"}, width = 187, height = 204, line_length = 8, lines_per_file = 10, scale = 1, shift = {0.734375, -0.03125}}
+  slope = {files = {"assembler-wagon-slope-1.png", "assembler-wagon-slope-2.png"}, width = 425, height = 447, line_length = 8, lines_per_file = 5, scale = 0.5, shift = {0.0234375, -0.4921875}},
+  slope_shadow = {files = {"assembler-wagon-slope-shadow-1.png"}, width = 187, height = 201, line_length = 8, lines_per_file = 10, scale = 1, shift = {0.734375, -0.015625}}
 }

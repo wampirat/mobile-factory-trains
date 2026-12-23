@@ -2,6 +2,8 @@
 local parts = require("scripts.effects.parts")
 local accumulator = {PULSE_TICKS = 3, move = parts.follow}
 
+parts.use_ramps("accumulator-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.accumulator-wagon.ramp"))
+
 local LAMPS = 10
 local ARC_SPEED = 0.35     -- pictures per tick
 local HOLD = 10            -- pulses that a state lasts at least, so that it does not flicker
