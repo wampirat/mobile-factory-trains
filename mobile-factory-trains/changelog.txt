@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-23
+  Features:
+    - Added assembler wagons with assembling machines 1 and 2. The assembler wagon of older versions is now assembler wagon 3
+  Graphics:
+    - New graphics of the assembler wagon: gears, pistons and robot arms move as fast as it works, and a panel shows the progress of the product
+---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-23
   Graphics:
