@@ -139,7 +139,7 @@ function mining.pulse(unit)
         local particle = "mining-wagon-" .. ((second and fx.particle2 or fx.particle) or "stone-particle")
         if not prototypes.particle[particle] then particle = "mining-wagon-stone-particle" end
         if fx.level > 0 or fx.near then particle = particle .. "-elevated" end
-        local x, y, dx, dy, height, speed = chute.fall(wagon.orientation, side, (fx.fill_level + 0.35) / (LEVELS - 0.65), math.random(), math.random(), math.random())
+        local x, y, dx, dy, height, speed = chute.fall(drawn.orientation, side, (fx.fill_level + 0.35) / (LEVELS - 0.65), math.random(), math.random(), math.random())
         wagon.surface.create_particle{
             name = particle, position = {drawn.position.x + x, drawn.position.y + y}, movement = {dx, dy},
             height = height, vertical_speed = speed, frame_speed = 1

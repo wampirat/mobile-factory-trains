@@ -5,6 +5,8 @@ Date: 2026-12-23
     - Added the nuclear reactor wagon. It powers the whole train from uranium fuel cells in the cargo of the train, without water
     - Reactor wagons coupled to each other add 100% to their power for each neighbour
     - The reactor heats up under load, shown on its control panel and by its glowing heat pipes. Above 900 °C it explodes when it is destroyed
+  Bugfixes:
+    - Fixed that the hidden machine and the moving parts, ore, light and smoke of a wagon were beside it after its train had gone through a curve
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-23
