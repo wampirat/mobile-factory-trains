@@ -12,4 +12,4 @@ A draft takes about a minute, a final several times longer. Finished frames are 
 
 Pictures: `body` 128 directions over half a turn, because front equals back; `slope` 80 for ramps, 40 pointing north and 40 east, with moving parts drawn in; `motion` 8 phases of the parts marked `+ MOVING`; `icon`.
 
-Here are the models of the tender and the assembler. The other wagons have their own renderer in `wagons/`, see its README.
+Here is the model of the assembler. The other wagons have their own renderer in `wagons/`, see its README.
