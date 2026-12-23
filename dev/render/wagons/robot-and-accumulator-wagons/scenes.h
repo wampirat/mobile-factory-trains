@@ -127,20 +127,28 @@ static H roboport(V p) {
   return h;
 }
 
-// ---- Accumulators: a whole wagon. A low frame with rails like the fluid wagon, and three accumulators of the game in it
+// ---- Accumulators: three accumulators of the game that stand in the cargo wagon and come out through its roof, and a control panel on both sides
 static const float PITCH = 128;
-static const V TIP{47, 48, 172};            // electrode of an accumulator, in its own coordinates
-static const float LAMP_Z = 152;            // lamps of the charge on both top rails
+static const float UP = 22;                 // how much higher than on the ground an accumulator stands
+static const V TIP{47, 48, 172 + UP};       // electrode of an accumulator, in its own coordinates
 static const int LAMPS = 10;
-static int lampOf(V m) { return (int)cl(roundf((m.y < 0 ? -m.x : m.x) / 10 + 4.5f), 0, LAMPS - 1); }
+// The panel lies on the sloped side of the wagon: x along the wagon, y up the slope, z out of it
+static const float LAMP_Z = 86;             // height of the middle of the panel
+static V onPanel(V s) { V d{s.x, s.y - 52, s.z - LAMP_Z}; return {d.x, d.z * .866f - d.y * .5f, d.y * .866f + d.z * .5f}; }
+static const float LAMP_STEP = 6.4f;
+static int lampOf(V m) { return (int)cl(roundf((m.y < 0 ? -m.x : m.x) / LAMP_STEP + 4.5f), 0, LAMPS - 1); }
 static V inBlock(V p) { return {p.x - PITCH * cl(roundf(p.x / PITCH), -1, 1), p.y, p.z}; }
 static void accumulator(H& h, V p) {
   P3 q(p); V a = q.a, r = q.r;
-  h.add(box(a, {0, 0, 76}, {54, 50, 4}, 1.5f), STEEL);
-  // four cells with a cap and a contact
+  if (!nearBox(h, a, {0, 0, 128}, {58, 72, 72})) return;
+  if (iconOnly) h.add(box(a, {0, 0, 76}, {54, 50, 4}, 1.5f), STEEL);
+  else deck(h, a, 0, 55, 50, BLUE);
+  // four cells with a cap and a contact, and a collar where they come out
   V c{a.x - 25, a.y - 24, a.z};
-  h.add(cylz(c, {0, 0, 108}, 23.5f, 30, 3), BATTERY);
-  h.add(cylz(c, {0, 0, 84}, 24.3f, 1.5f, .8f), STEEL);
+  float foot = iconOnly ? 78 : 108;  // in the wagon nothing shows below the roof
+  h.add(cylz(c, {0, 0, (foot + 138 + UP) / 2}, 23.5f, (138 + UP - foot) / 2, 3), BATTERY);
+  h.add(cylz(c, {0, 0, iconOnly ? 84.f : 120.f}, 24.6f, 2, .8f), STEEL);
+  a.z -= UP; r.z -= UP; c.z -= UP;
   h.add(cylz(c, {0, 0, 138}, 21.5f, 2.6f, 2), CAP);
   h.add(cylz(c, {0, 0, 143}, 9, 4, 3), BLADE);
   h.add(cylz(c, {0, 0, 149}, 5, 3, 1.5f), STEEL);
@@ -152,46 +160,43 @@ static void accumulator(H& h, V p) {
   h.add(cable(r, {5, -7, 150}, {25, -24, 151}, 8, 1.7f), RED);
   h.add(cable(r, {5, 7, 150}, {25, 24, 151}, 6, 1.7f), YELLOW);
   // electrodes on the corners
-  h.add(beam(a, {51, 47, 78}, {51, 50, 138}, 2.4f, 2.4f), BLADE);
+  h.add(beam(a, {51, 47, iconOnly ? 78 - UP : 92.f}, {51, 50, 138}, 2.4f, 2.4f), BLADE);
   h.add(caps(a, {51, 50, 138}, {47, 48, 154}, 2.6f), COPPER);
   h.add(caps(a, {47, 48, 152}, {47, 48, 168}, 2.6f), WHITE);
   for (int i = 0; i < 3; i++) h.add(cylz(a, {47, 48, 154.f + i * 5}, 4.6f, 1.2f, .6f), WHITE);
-  h.add(ball(a, TIP, 4), WHITE);
+  h.add(ball(a, {47, 48, 172}, 4), WHITE);
+}
+// Cabinet with a window for the ten lamps of the charge, and below it switches, a dial and two lights
+static void panel(H& h, V s) {
+  V p = onPanel(s);
+  if (!nearBox(h, p, {0, 0, 4}, {44, 26, 12})) return;
+  h.add(box(p, {0, 0, 2}, {40, 21, 7}, 2), METAL);
+  h.add(max(box(p, {0, 0, 8}, {40, 21, 3}, 1.5f), -box(p, {0, 7, 10}, {34.5f, 9.5f, 4}, .5f)), YELLOW);
+  h.add(box(p, {0, 7, 7}, {34.5f, 9.5f, 1.5f}, .5f), BLACK);
+  h.add(box(p, {(lampOf({p.x, 1, 0}) - 4.5f) * LAMP_STEP, 7, 9}, {2.5f, 7.5f, 1.4f}, .6f), GAUGE);
+  h.add(cylz(p, {-29, -11.5f, 11}, 6, 1.6f, .6f), STEEL);
+  h.add(cylz(p, {-29, -11.5f, 12}, 4.6f, 1.2f, .3f), WHITE);
+  h.add(caps(p, {-29, -12, 13.4f}, {-26.5f, -9, 13.4f}, .7f), RED);
+  for (int i = 0; i < 3; i++) {
+    h.add(box(p, {-14.f + i * 9, -11.5f, 11}, {3, 5, 1}, .5f), BLACK);
+    h.add(caps(p, {-14.f + i * 9, -11.5f, 11}, {-14.f + i * 9, i == 1 ? -14.f : -9.f, 16}, 1.4f), METAL);
+  }
+  h.add(cylz(p, {17, -11.5f, 11}, 3, 2.4f, 1), RED);
+  h.add(cylz(p, {27, -11.5f, 11}, 3, 2.4f, 1), GREEN);
+  // cables from the cabinet up to the accumulators
+  h.add(cable(s, {-30, 50, 104}, {-30, 40, 120}, 5, 2), RED);
+  h.add(cable(s, {-22, 50, 104}, {-22, 40, 120}, 5, 2), YELLOW);
 }
 static H accumulators(V p) {
-  H h{1e9f, NONE}; P3 q(p); V a = q.a, s = q.s;
+  H h{1e9f, NONE};
   accumulator(h, iconOnly ? p : inBlock(p));
   if (iconOnly) return h;
-  // sills, cross beams and buffers
-  h.add(box(a, {0, 0, 64}, {196, 26, 7}, 2), STEEL);
-  h.add(box(a, {0, 54, 66}, {200, 4.5f, 8}, 1.5f), STEEL);
-  h.add(box(a, {200, 0, 66}, {6, 56, 9}, 1.5f), STEEL);
-  h.add(box(a, {207, 0, 64}, {5, 12, 7}, 2), METAL);
-  h.add(caps(a, {204, 34, 64}, {212, 34, 64}, 6), METAL);
-  float u = a.x - 64 * roundf(cl(a.x / 64, 0, 3));
-  h.add(box({u, a.y, a.z}, {0, 30, 66}, {4, 26, 6}, 1), STEEL);
-  // boxes and cables of the switchgear under the sills
-  h.add(box(s, {-34, 53, 52}, {24, 8, 9}, 2), METAL);
-  h.add(box(s, {30, 53, 51}, {17, 7, 8}, 2), YELLOW);
-  h.add(cable(s, {-10, 58, 56}, {14, 58, 56}, -7, 2), RED);
-  // the cage: posts, top rails and braces, thin like those of the fluid wagon
-  if (nearBox(h, a, {104, 58, 112}, {106, 8, 48}) ) {
-    float v = a.x - 64 - 128 * roundf(cl((a.x - 64) / 128, 0, 1));
-    h.add(beam({v, a.y, a.z}, {0, 58, 70}, {0, 60, 147}, 2.6f, 3), STEEL);
-    h.add(caps(a, {0, 60, 147}, {196, 60, 147}, 3.2f), STEEL);
-    h.add(caps(a, {196, 60, 147}, {203, 52, 74}, 3.2f), STEEL);
-    h.add(caps(a, {68, 59, 74}, {122, 60, 104}, 1.7f), STEEL);
-    h.add(caps(a, {188, 59, 74}, {134, 60, 104}, 1.7f), STEEL);
-    h.add(ball({v, a.y, a.z}, {0, 60, 148}, 4.8f), METAL);
-  }
-  h.add(caps(a, {196, 0, 147}, {196, 60, 147}, 3.2f), STEEL);
-  h.add(caps(a, {203, 0, 74}, {196, 30, 147}, 1.7f), STEEL);
-  // lamps on the rails
-  if (nearBox(h, s, {0, 60, 150}, {56, 6, 6})) {
-    h.add(box(s, {0, 60, 149}, {53, 5.5f, 3}, 1), BLACK);
-    float x = s.x - (lampOf(s) - 4.5f) * 10;
-    h.add(box({x, s.y, s.z}, {0, 60, 152}, {3.6f, 3.6f, 1.6f}, .8f), GAUGE);
-  }
+  P3 q(p); V a = q.a, s = q.s;
+  panel(h, s);
+  // cable ducts between the accumulators
+  h.add(box(a, {64, 0, 113}, {12, 9, 5}, 2), STEEL);
+  h.add(caps(a, {50, 20, 116}, {78, 20, 116}, 2.6f), COPPER);
+  h.add(caps(a, {50, 28, 115}, {78, 28, 115}, 2.2f), RED);
   return h;
 }
 

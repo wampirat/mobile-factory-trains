@@ -2,6 +2,7 @@
 -- keeps them apart from other networks and sends them out only while the train stands. They live in the wagon's own cargo, and the
 -- game gives them only what is there. The script brings power and materials, and takes back robots that the train has left behind.
 local items = require("scripts.items")
+local logistics = require("scripts.logistics")
 
 local roboport = {}
 
@@ -21,6 +22,7 @@ local function kept_items()
     kept = {}
     for name, item in pairs(prototypes.item) do
         if item.place_result and item.place_result.type == "construction-robot" then kept[name] = ROBOTS
+        elseif item.place_result and item.place_result.type == "logistic-robot" then kept[name] = 0
         elseif item.type == "repair-tool" then kept[name] = REPAIR_PACKS end
     end
     return kept
@@ -150,17 +152,19 @@ local function fetch(wagon, stocks, network)
     local out = network and #network.construction_robots or 0
     for name, count in pairs(always) do
         if count == ROBOTS then count = count - out end
-        wanted[#wanted + 1] = {name = name, count = count - cargo.get_item_count(name)}
+        count = count - cargo.get_item_count(name)
+        if count > 0 then wanted[#wanted + 1] = {name = name, count = count} end
     end
     items.supply(cargo, wanted, stocks)
 end
 
 -- One round of work. stocks = the cargo wagons of the train
 function roboport.work(unit, stocks, moving)
-    charge(unit)
     cancel_request(unit.wagon)
     local network = roboport.network(unit.wagon)
     if network then call_back(unit.wagon, network) end
+    logistics.work(unit, stocks, moving)
+    charge(unit)
     if not moving and #stocks > 0 and game.tick >= (unit.next_fetch or 0) then
         unit.next_fetch = game.tick + FETCH_TICKS
         fetch(unit.wagon, stocks, network)

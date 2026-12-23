@@ -8,9 +8,8 @@ local function described(wagon, file)
   return require(MOD .. ".graphics.entity." .. wagon .. "." .. (file or "sprite"))
 end
 
--- Icon layers: the vanilla wagon with the machine on top. whole = the graphics are a whole wagon, and the machine is most of it
-function sprites.icons(wagon, base, whole)
-  if whole then return {{icon = MOD .. "/graphics/icons/" .. wagon .. "-machine.png", icon_size = 64}} end
+-- Icon layers: the vanilla wagon with the machine on top
+function sprites.icons(wagon, base)
   return {
     {icon = "__base__/graphics/icons/" .. base .. ".png", icon_size = 64, scale = 0.5, shift = {0, 4}},
     {icon = MOD .. "/graphics/icons/" .. wagon .. "-machine.png", icon_size = 64, scale = 0.36, shift = {0, -5}}
@@ -53,13 +52,9 @@ local function part(wagon, key, sprite, frames, extra, turn)
   return result
 end
 
--- Draws the machine on the wagon, and adds its moving part and lights if it has them. whole = in place of the vanilla wagon, only its wheels stay
-function sprites.apply(entity, whole)
+-- Draws the machine on the wagon, and adds its moving part and lights if it has them.
+function sprites.apply(entity)
   local wagon, description = entity.name, described(entity.name)
-  if whole then
-    entity.pictures.rotated.layers = {}
-    if entity.pictures.sloped then entity.pictures.sloped.layers = {} end
-  end
   local layers = entity.pictures.rotated.layers
   table.insert(layers, body_layer(wagon, description.body))
   table.insert(layers, body_layer(wagon, description.shadow, {draw_as_shadow = true}))

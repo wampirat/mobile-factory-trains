@@ -99,7 +99,7 @@ def stretch(t):
 
 
 # ---- lightning between the electrodes of one accumulator, drawn as lines between points of the model
-TIP = (47, 48, 172)     # as in scenes.h
+TIP = (47, 48, 194)     # as in scenes.h
 ARCS, PITCH = 8, 128
 
 
@@ -118,7 +118,7 @@ def bolts(k):
     corners = [(-u, -v, z), (u, -v, z), (u, v, z), (-u, v, z)]
     lines = [(bolt(rng, corners[i], corners[(i + 1) % 4], 13) + [corners[(i + 1) % 4]], 1) for i in range(4) if (k + i) % 3]
     c = corners[rng.randrange(4)]
-    end = (math.copysign(25, c[0]), math.copysign(24, c[1]), 150)
+    end = (math.copysign(25, c[0]), math.copysign(24, c[1]), 172)
     lines.append((bolt(rng, c, end, 7) + [end], 0.7))
     return lines
 
@@ -162,7 +162,7 @@ else:
         canvas.paste(im, (56 + round(x), round(y)))
         glow.append(canvas)
     parts.append("glow = " + pack("-glow", glow, (296, 310), 8, 16, 0.5))
-    parts.append(part_sheet("gauge", (160, 160), 10, 32, 40, (0, 152), False))
+    parts.append(part_sheet("gauge", (160, 160), 10, 32, 40, (0, 86), False))
     parts.append(arcs_sheet("arcs", 0, False))
     parts.append(arcs_sheet("end_arcs", PITCH, True))
 slope = os.path.join(frames, "slope")  # from render <wagon> <frames dir>/slope <samples> <threads> all slope

@@ -407,6 +407,66 @@ local CASES = {
             check("it has its roboport", #grid.equipment == 1 and grid.equipment[1].name == "roboport-wagon-equipment", #grid.equipment)
             check("and asks for nothing", not (c.requests and c.requests.valid))
         end},
+    {name = "logistic robots", ticks = 2400,
+        build = function(x, c)
+            track(x)
+            c.wagon, c.cargo, c.source = put("roboport-wagon", x, -20), put("cargo-wagon", x, -13), put("power-plant-wagon", x, -6)
+            hidden(c.source).insert{name = "coal", count = 50}
+            c.wagon.insert{name = "logistic-robot", count = 10}
+            c.cargo.insert{name = "iron-plate", count = 100}
+            local function ask(chest) chest.get_logistic_sections().add_section().set_slot(1, {value = {type = "item", name = "iron-plate", quality = "normal"}, min = 30}) return chest end
+            c.chest, c.giver = ask(put("requester-chest", x + 6, -16)), put("active-provider-chest", x + 6, -20)
+            c.giver.insert{name = "copper-plate", count = 40}
+            -- A network of the player with a chest of its own, which is left to it
+            c.port = put("roboport", x - 5, 21)
+            c.port.insert{name = "logistic-robot", count = 5}
+            c.covered = ask(put("requester-chest", x + 4, 0))
+        end,
+        each = function(c, tick)
+            if tick == 200 then
+                local port = surface.find_entities_filtered{name = "roboport-wagon-port", position = c.wagon.position, radius = 3}[1]
+                c.network = port and port.logistic_network.network_id
+                c.cells = port and #port.logistic_network.cells
+            end
+        end,
+        check = function(c)
+            local function count(chest, item) return chest.get_inventory(INV.chest).get_item_count(item) end
+            check("a network of its own", c.network and c.cells == 1 and c.network ~= c.port.logistic_network.network_id, {c.network or 0, c.port.logistic_network.network_id})
+            check("brings what a chest asks for", count(c.chest, "iron-plate") == 30, count(c.chest, "iron-plate"))
+            check("takes what a chest gives", count(c.giver, "copper-plate") == 0 and cargo(c.cargo).get_item_count("copper-plate") + cargo(c.wagon).get_item_count("copper-plate") == 40, count(c.giver, "copper-plate"))
+            check("nothing is lost", cargo(c.cargo).get_item_count("iron-plate") + cargo(c.wagon).get_item_count("iron-plate") + count(c.covered, "iron-plate") == 70)
+            check("leaves the chests of other networks alone", c.covered.logistic_network ~= nil and count(c.covered, "iron-plate") == 0, {c.covered.logistic_network ~= nil, count(c.covered, "iron-plate")})
+            check("logistic robots are back", cargo(c.wagon).get_item_count("logistic-robot") == 10 and c.port.logistic_network.all_logistic_robots == 5, cargo(c.wagon).get_contents())
+        end},
+    {name = "leaving with logistic robots out", ticks = 400,
+        build = function(x, c)
+            track(x)
+            c.wagon = put("roboport-wagon", x, 20)
+            c.wagon.insert{name = "logistic-robot", count = 6}
+            c.wagon.insert{name = "iron-plate", count = 100}
+            c.chest = put("requester-chest", x + 6, 36)
+            c.chest.get_logistic_sections().add_section().set_slot(1, {value = {type = "item", name = "iron-plate", quality = "normal"}, min = 60})
+            c.other = put("radar-wagon", x, -25)
+            local source = surface.create_entity{name = "electric-energy-interface", position = {x + 5, 20}, force = "player"}
+            source.power_production, source.electric_buffer_size, source.energy = 1e6, 1e9, 1e9
+            put("substation", x + 6, 23)
+        end,
+        each = function(c, tick)
+            if tick == 150 then
+                local port = surface.find_entities_filtered{name = "roboport-wagon-port", position = c.wagon.position, radius = 3}[1]
+                c.out = port and #port.logistic_network.logistic_robots or 0
+            end
+            if tick > 150 and tick < 200 then c.wagon.train.manual_mode = true c.wagon.train.speed = 0.1 end
+            if tick == 200 then c.wagon.train.speed = 0 c.left = surface.count_entities_filtered{name = "roboport-wagon-port", position = c.wagon.position, radius = 12} end
+            if tick == 210 then c.wagon.die() end
+        end,
+        check = function(c, x)
+            local plates = c.chest.get_inventory(INV.chest).get_item_count("iron-plate")
+            check("robots were out", c.out > 0, c.out)
+            check("the hidden roboport goes when the train leaves", c.left == 0, c.left)
+            check("a destroyed wagon drops its robots and cargo", ground_count(x, "logistic-robot") == 6 and ground_count(x, "iron-plate") + plates == 100, {ground_count(x, "logistic-robot"), ground_count(x, "iron-plate"), plates})
+            check("nothing hidden stays", surface.count_entities_filtered{name = {"roboport-wagon-requester-proxy", "roboport-wagon-provider"}, area = {{x - 9, 0}, {x + 9, LENGTH}}} == 0)
+        end},
     {name = "tender", ticks = 60,
         build = function(x, c)
             track(x)

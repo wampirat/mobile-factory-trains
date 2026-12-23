@@ -5,7 +5,6 @@
 --   machines   hidden entities, the first one named "<wagon>-slave"
 --   effects    animations and smoke that the script draws
 --   fields     more fields of the wagon itself
---   whole      true: the graphics are a whole wagon, not a machine on the vanilla one
 --   prototypes  whatever else it needs
 local hidden = require("prototypes.hidden")
 local roboport = require("prototypes.roboport")
@@ -123,10 +122,10 @@ return {
   },
   {
     -- As much as the accumulators in its recipe
-    name = "accumulator-wagon", base = "fluid-wagon", color = {0.3, 0.4, 0.8}, craft_time = 10,
-    capacity = 0, whole = true,
+    name = "accumulator-wagon", base = "cargo-wagon", color = {0.3, 0.4, 0.8}, craft_time = 10,
+    slots = 10,
     ingredients = {
-      {type = "item", name = "fluid-wagon", amount = 1},
+      {type = "item", name = "cargo-wagon", amount = 1},
       {type = "item", name = "accumulator", amount = 20},
       {type = "item", name = "copper-cable", amount = 20},
       {type = "item", name = "steel-plate", amount = 10}

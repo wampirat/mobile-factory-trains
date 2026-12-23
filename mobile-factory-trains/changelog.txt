@@ -3,6 +3,7 @@ Version: 1.2.0
 Date: 2026-12-23
   Features:
     - Added the roboport wagon. Its robots build, repair and deconstruct around a standing train with the materials of the train, and stay out of logistic networks
+    - Logistic robots in the roboport wagon bring what requester and buffer chests ask for and empty active provider chests, if no logistic network covers the chests
     - Added the accumulator wagon, which stores 100 MJ for the whole train. Next to an electric pole it exchanges power with the grid
 ---------------------------------------------------------------------------------------------------
 Version: 1.1.0

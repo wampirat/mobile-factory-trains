@@ -1,4 +1,4 @@
-// Renders the roboport wagon, which sits on a vanilla cargo wagon, and the accumulator wagon, which is a whole wagon of its own.
+// Renders the roboport wagon and the accumulator wagon, both on a vanilla cargo wagon.
 // Usage: render <wagon> <outdir> <samples per axis> <threads> <frame,frame,...|all> <body|door|antenna|robots|glow|gauge|whole|icon|slope>
 // Writes raw RGBA frames; pack.py turns them into sprite sheets.
 // Units: 64 = one tile. u = along the wagon, v = across it, z = up. The roof of the wagon is at z = 109.
@@ -62,7 +62,7 @@ enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRI
 struct H { float d; int m; void add(float e, int k) { if (e < d) { d = e; m = k; } } };
 
 // The vanilla wagon body, used only to hide what is behind it and to catch shadows
-static bool fluid = false, ownBody = false;  // ownBody: the model is a whole wagon, the vanilla one is not drawn
+static bool fluid = false;
 static float wagonBody(V p) {
   if (fluid) {  // three tanks in a frame
     float u = fabsf(p.x), t = hypotf(u - 128 * roundf(min(u / 128, 1.f)), p.y);
@@ -113,7 +113,7 @@ struct View {
   float top() const { return sloped ? 330 : 222; }
   float bottom() const { return sloped ? -120 : 0; }
 };
-static H mapAll(const View& w, V p) { V m = w.model(p); H h = scene(m); if (!iconOnly && !ownBody) h.add(wagonBody(m), WAGON); return h; }
+static H mapAll(const View& w, V p) { V m = w.model(p); H h = scene(m); if (!iconOnly) h.add(wagonBody(m), WAGON); return h; }
 static const float K = .70710678f;
 struct RGBA { float r, g, b, a; };
 
@@ -188,7 +188,7 @@ static RGBA shade(const View& w, float sx, float sy) {
     case GAUGE: alb = lampColour(lampOf(m)) * .06f; bare = alb; spec = .8f; break;
     case BATTERY: {  // dirt runs down the cells
       float run = fbm({m.x * .22f, m.y * .22f, m.z * .025f});
-      alb = mix({.075f, .10f, .19f}, {.17f, .185f, .24f}, sstep(.35f, .65f, run)) * (.55f + .45f * sstep(78, 112, m.z));
+      alb = mix({.075f, .10f, .19f}, {.17f, .185f, .24f}, sstep(.35f, .65f, run)) * (.55f + .45f * sstep(108, 146, m.z));
       spec = .7f; gloss = 26; metal = .5f; bare = {.36f, .35f, .34f}; break;
     }
     case CAP: alb = mix({.36f, .27f, .20f}, {.15f, .105f, .08f}, sstep(.35f, .65f, grime)); spec = .45f; metal = .4f; bare = {.46f, .40f, .35f}; break;
@@ -236,11 +236,11 @@ static V chargeLight(const View& w, float sx, float sy) {
     V n = norm({D(m + V{e, 0, 0}) - D(m - V{e, 0, 0}), D(m + V{0, e, 0}) - D(m - V{0, e, 0}), D(m + V{0, 0, e}) - D(m - V{0, 0, e})});
     if (h.m == WHITE && len(a - TIP) < 7) return V{.45f, .95f, 1};
     float l = 0;
-    V q = a; q.z = max(a.z, 80.f);
+    V q = a; q.z = max(a.z, 118.f);
     l += 520 / (hypotf(q.x, q.y) * hypotf(q.x, q.y) + 260) * (h.m == BATTERY ? .55f : .30f);   // out of the gap between the cells
     if (h.m == BATTERY) l += .42f * powf(1 - fabsf(dot(w.tilt(n), V{0, K, K})), 2);            // the edges of the cells
     V to = TIP - a; float r = dot(to, to); l += 90 / (r + 60);
-    if (a.z < 74) l *= .25f;
+    if (h.m == WAGON) l *= sstep(90, 109, a.z);  // only the roof
     return V{.10f, .68f, .95f} * min(l, .9f);
   }
   return {0, 0, 0};
@@ -274,7 +274,6 @@ int main(int c, char** v) {
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
   if (!found) { fprintf(stderr, "no model %s here, see dev/render/wagons\n", v[1]); return 2; }
-  ownBody = scene == accumulators;
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // door, antenna, robots: small canvases around a point of the wagon, one below the other for each picture, see PARTS
   // glow: one body canvas, colour with its strength as alpha
