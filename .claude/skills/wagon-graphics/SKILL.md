@@ -9,7 +9,7 @@ Only the machine is rendered. The game draws it over the vanilla cargo or fluid 
 
 ## Order of work
 
-0. **Changing an existing wagon?** All but the tender and the assembler have their own renderer in `dev/render/wagons/`. Work there, as its README says. For a new wagon they are also the examples for effects.
+0. **Changing an existing wagon?** All but the assembler have their own renderer in `dev/render/wagons/`. Work there, as its README says. For a new wagon they are also the examples for effects.
 1. **Model.** Add a function to `dev/render/scenes.h` and its name to `SCENES` in `render.cpp`. Look at the standalone building in the game first: the user wants the wagon to be recognisable as it and to look like the game, not like AI art. Front must equal back: the sheets cover half a turn.
 2. **Draft.** Render into a copy of the graphics mod, not into the one the user or another thread is using. Put a copy of the main mod next to it, both with their normal folder names:
 

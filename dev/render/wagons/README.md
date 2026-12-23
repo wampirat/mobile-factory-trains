@@ -1,6 +1,6 @@
 # Final models of the wagons with effects
 
-Each folder has the exact renderer and packers that made the sheets in the mod, because their effects needed changes in the renderer. In each `scenes.h` only the wagon of the folder counts; the others there are old versions. The tender and the assembler are in `dev/render/scenes.h`.
+Each folder has the exact renderer and packers that made the sheets in the mod, because their effects needed changes in the renderer. In each `scenes.h` only the wagon of the folder counts; the others there are old versions. The assembler is in `dev/render/scenes.h`.
 
 Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from `dev/render/quant.cpp`):
 
@@ -19,5 +19,6 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 | `pumpjack-wagon` | named `pumpjack-in` here | `body`, `motion`, `slope`, `icon`, all with `PHASES=12` set | `pack_pumpjack.py` (expects `quant.exe` beside it), `pack_icon.py` |
 | `radar-wagon` | `radar-wagon` | `body`, `slope`, `icon`; `dish` in its own folder | `pack.py`, `pack_dish.py` |
 | `smelting-wagons` | `furnace-wagon`, `burner-wagon` | `body`, `fire`, `ore`, `pour`, `slope`, `icon`; `motion` for the furnace | `pack.py` |
+| `tender-wagon` | `tender-wagon` | `body`, `slope`, `icon`; `side-KIND` and `mid-KIND` for the fuel, KIND = `chunks`, `cubes`, `logs`, `cans`; `full.sh` renders all | `pack.py` |
 
 The usage of each packer is in its first lines. The mod folder they ask for is `mobile-factory-trains-graphics`. Checked on 2026-12-23: sample frames of every folder match the final frames. The level body of the defense wagon was rendered before a camera fix and moved while packing, so a new render differs slightly.
