@@ -11,6 +11,7 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 
 | Folder | Wagons | Modes | Packing |
 |---|---|---|---|
+| `centrifuge-and-beacon-wagons` | `centrifuge-wagon`, `beacon-wagon` | `body`, `slope`, `icon` and the names in `PARTS`; `render.sh` does all, also a draft of a few directions | `pack.py` |
 | `defense-wagon` | `defense-wagon` | `body`, `slope`, `icon`; `head` and `lens` in own folders | `pack_body.py`, `pack_turret.py` |
 | `fluid-machine-wagons` | `refinery-wagon`, `chemical-wagon` | `body`, `fluid`, `motion`, `slope`, `icon` | `pack.py` |
 | `lab-wagon` | `lab-wagon` | `whole` (also writes the lights), `slope`, `icon` | `pack.py` |

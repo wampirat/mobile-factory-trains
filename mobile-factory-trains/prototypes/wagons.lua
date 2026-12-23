@@ -24,6 +24,18 @@ local function ore_box()
   return box
 end
 
+-- Reaches only what stands on the same spot. A beacon wagon has one of these in every wagon that it affects, see scripts/beacon.lua
+local function beacon_relay()
+  local relay = hidden.copy("beacon", "beacon", "beacon-wagon-relay")
+  relay.hidden = true
+  relay.selectable_in_game = false
+  relay.supply_area_distance = 0
+  relay.collision_box, relay.selection_box = {{-0.1, -0.1}, {0.1, 0.1}}, {{-0.1, -0.1}, {0.1, 0.1}}
+  relay.energy_source = {type = "void"}
+  relay.working_sound = nil
+  return relay
+end
+
 -- One for each number of neighbouring reactor wagons. More power from the same fuel, like the bonus of the game's reactors
 local function reactor_machines()
   local result = {}
@@ -89,6 +101,33 @@ return {
       {type = "item", name = "iron-gear-wheel", amount = 10}
     },
     machines = {hidden.machine("assembling-machine", "assembling-machine-3", "assembler-wagon", {crafting_speed = 1.25})}
+  },
+  {
+    name = "centrifuge-wagon", base = "cargo-wagon", color = {0.4, 0.45, 0.25}, craft_time = 15,
+    slots = 30,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "centrifuge", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 5},
+      {type = "item", name = "steel-plate", amount = 10}
+    },
+    machines = {hidden.machine("assembling-machine", "centrifuge", "centrifuge-wagon")},
+    effects = sprites.centrifuge_effects()
+  },
+  {
+    -- The machine itself has the window, the modules and the power use. Its effect goes through the relays
+    name = "beacon-wagon", base = "cargo-wagon", color = {0.6, 0.45, 0.35}, craft_time = 15,
+    slots = 20,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "beacon", amount = 1},
+      {type = "item", name = "advanced-circuit", amount = 10},
+      {type = "item", name = "copper-cable", amount = 20}
+    },
+    machines = {hidden.machine("beacon", "beacon", "beacon-wagon", {
+      supply_area_distance = 0, collision_box = {{-0.1, -0.1}, {0.1, 0.1}}
+    }), beacon_relay()},
+    effects = sprites.beacon_effects()
   },
   {
     name = "power-plant-wagon", base = "cargo-wagon", color = {0.9, 0.8, 0.2}, craft_time = 10,

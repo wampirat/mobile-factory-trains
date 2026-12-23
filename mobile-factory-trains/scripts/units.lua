@@ -5,6 +5,7 @@
 --   pole           carries power and circuit signals from wagon to wagon
 --   combinator     sends the contents of the wagon as signals
 --   box            of a mining wagon on elevated rails, see drill.lua
+--   relays         of a machine in a train with beacon wagons, see beacon.lua
 --   temperature    of a reactor, see reactor.lua
 --   fx             state of the effect module
 -- Only trains with a wagon of this mod have units.
@@ -49,6 +50,7 @@ function units.remove(id)
     for _, part in pairs(PARTS) do
         if unit[part] and unit[part].valid then unit[part].destroy() end
     end
+    for _, relay in pairs(unit.relays or {}) do relay.destroy() end
     storage.units[id] = nil
 end
 
@@ -116,7 +118,7 @@ function units.on_cloned(event)
 end
 
 -- Names of all hidden entities
-units.HIDDEN = {["train-power-pole-slave"] = true, ["train-combinator-slave"] = true, ["mining-wagon-box"] = true, ["defense-wagon-slave-elevated"] = true}
+units.HIDDEN = {["train-power-pole-slave"] = true, ["train-combinator-slave"] = true, ["mining-wagon-box"] = true, ["beacon-wagon-relay"] = true, ["defense-wagon-slave-elevated"] = true}
 for name, type in pairs(wagon_types) do
     units.HIDDEN[name .. "-slave"] = true
     if type.reactor then
