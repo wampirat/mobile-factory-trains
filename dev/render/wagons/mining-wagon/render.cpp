@@ -108,6 +108,7 @@ static void ore(H& h, V r, V c, float clip) {
   h.add(max(r.z - surf(r.x, r.y) + 3.5f, clip) * .7f, ORE);
 }
 static const V B0{54, 0, 121}, B1{98, 0, 150};  // conveyor
+static thread_local V lumpAt;  // the place on the chunk that hopper() found nearest on the conveyor, for its texture
 // An open bin on each end of the wagon, with a conveyor from the middle
 static void hopper(H& h, V p, float c, int load, int trim) {
   V a{fabsf(p.x), fabsf(p.y), p.z}, r = p.x < 0 ? V{-p.x, -p.y, p.z} : p;
@@ -129,12 +130,15 @@ static void hopper(H& h, V p, float c, int load, int trim) {
   h.add(beam(a, B0 + V{0, 11.5f, 1.5f}, B1 + V{0, 11.5f, 1.5f}, 1.8f, 3.8f), trim);
   h.add(cyly(a, B1, 3, 10), METAL);
   h.add(beam(a, {84, 11.5f, 112}, {84, 11.5f, 138}, 1.6f, 1.6f), STEEL);
+  float nearest = 1e9f;
   if (part == BELT || (part == WHOLE && load01 > 0)) for (int i = 0; i < 5; i++) {
     // 5 slots, moving up by two; chunks of both sizes repeat every two slots
     float x = (i - 1 + 2 * belt) * L / 4; if (x < 0 || x > L) continue;
     int id = i & 1; float R = (5.2f + 1.3f * id) * sstep(0, 9, x);
     V m = B0 + d * x + V{0, id ? 3.4f : -3.2f, 3.2f + R * .5f};
-    if (R > .5f) h.add(chunk(r - m, R, 40 + id, 7) * .75f, id ? ORE2 : ORE);  // the second one can take the colour of a second ore
+    if (R <= .5f) continue;
+    float e = chunk(r - m, R, 40 + id, 7) * .75f; h.add(e, id ? ORE2 : ORE);  // the second one can take the colour of a second ore
+    if (e < nearest) { nearest = e; lumpAt = r - m + V{id * 40.f, 0, 0}; }
   }
 }
 
@@ -285,7 +289,13 @@ static RGBA shade(const View& w, float sx, float sy) {
   if (h.m == WAGON) return {0, 0, 0, cl((1 - (.38f + .62f * sh) * (.3f + .7f * ao)) * .9f) * sstep(52, 66, w.model(p).z) * (1 - sstep(176, 190, fabsf(w.model(p).x)))};
 
   V m = w.model(p);
-  if (moving) { float a = cosf(turn), b = sinf(turn); m = {m.x * a - m.y * b, m.x * b + m.y * a, m.z}; }
+  // The dirt moves with the part, otherwise the part seems to shimmer. The drill loops after half a turn, so its dirt repeats then,
+  // mirrored so that there is no seam
+  if (part == MOTION) {
+    const float ro = hypotf(m.x, m.y), step = 3.14159265f; float an = atan2f(m.y, m.x) + turn; an = fabsf(an - step * roundf(an / step));
+    m = {ro * cosf(an), ro * sinf(an), m.z};
+  }
+  if (part == BELT) { mapAll(w, p); m = lumpAt; }
   float grime = fbm(m * .09f), fine = fbm(m * .55f), tiny = noise(m * 1.3f);
   float edge = cl((D(p - n * 1.8f) + 1.8f) / 1.4f);  // > 0 close to outer edges
   V alb, bare{.40f, .38f, .36f}; V glow{0, 0, 0}; float spec = .3f, gloss = 24, metal = 0;
