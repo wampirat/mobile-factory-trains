@@ -1,0 +1,8 @@
+{
+  "name": "mobile-factory-trains-portal",
+  "version": "0.0.1",
+  "title": "Portal pictures",
+  "author": "wampir",
+  "factorio_version": "2.1",
+  "dependencies": ["mobile-factory-trains"]
+}
