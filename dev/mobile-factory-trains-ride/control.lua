@@ -68,6 +68,11 @@ end)
 
 script.on_event(defines.events.on_tick, function(event)
     local tick = event.tick
+    -- The lab wagon shines only near a player
+    if tick == 10 then for _, player in pairs(game.connected_players) do
+        player.set_controller{type = defines.controllers.god}
+        if not player.teleport({0, 30}, storage.surface) then log("SHOT FAIL the player stays away") end
+    end end
     for _, ride in pairs(storage.rides) do
         local wagon = ride.wagon
         if tick == 30 then
