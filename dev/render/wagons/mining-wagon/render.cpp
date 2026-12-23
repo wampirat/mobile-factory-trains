@@ -1,5 +1,5 @@
 // Renders the machine that sits on top of a vanilla cargo wagon, seen by Factorio's train camera.
-// Usage: render <wagon> <outdir> <samples per axis> <threads> <frame,frame,...|all> <body|motion|whole|icon|shadow|slope|load|belt|ramp-motion|ramp-load|ramp-belt|mask>
+// Usage: render <wagon> <outdir> <samples per axis> <threads> <frame,frame,...|all> <body|motion|whole|icon|shadow|slope|load|belt|ramp-load|ramp-belt|mask>
 // Writes raw RGBA frames; pack.py turns them into sprite sheets.
 // Units: 64 = one tile. u = along the wagon, v = across it, z = up. The roof of the wagon is at z = 109.
 #include <atomic>
@@ -382,18 +382,18 @@ int main(int c, char** v) {
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
   bool ramp = mode.rfind("ramp-", 0) == 0;
   sloped = mode == "slope" || ramp;
-  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < (mode == "ramp-load" || mode == "ramp-belt" ? 160 : 80); i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
+  if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < (ramp ? 160 : 80); i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
   if (!found) return 2;
   fluid = !strcmp(v[1], "pumpjack-wagon");
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // motion: PHASES canvases of 48 x 112 stacked in one file, origin at (24, 160)
-  iconOnly = mode == "icon"; part = mode == "body" || mode == "slope" ? BODY : mode == "motion" ? MOTION : WHOLE;
+  iconOnly = mode == "icon"; part = mode == "body" ? BODY : mode == "motion" ? MOTION : WHOLE;
   float zoom = iconOnly ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;
   int sW = 400, sH = 224, sy0 = 110;
-  if (sloped) { Hh = 512; sH = 320; sy0 = 160; }  // slope: canvas 480 x 512, origin (240, 310); shadow 400 x 320, origin (140, 160); without the moving parts
+  if (sloped) { Hh = 512; sH = 320; sy0 = 160; }  // slope: canvas 480 x 512, origin (240, 310); shadow 400 x 320, origin (140, 160); with the drill at rest
   if (part == MOTION) { W = 48; Hh = 112; ox = 24; oy = 160; phases = PHASES; }
   // load, belt: one bin or conveyor (the one in front), for 128 directions of the full circle. Grey + alpha, phases stacked.
   // load: LEVELS canvases for all chunks, then the same for the second ore only
@@ -407,12 +407,12 @@ int main(int c, char** v) {
     }
     return 0;
   }
-  // ramp-*: the moving parts on ramps, one per picture, around RAMP_U, RAMP_Z of the model (the same numbers are in pack.py), 8 canvases
-  // of 160 x 180 stacked. ramp-load and ramp-belt have 160 pictures: the end at u > 0 for all 80 slopes, then the other end
+  // ramp-load, ramp-belt: the ore on ramps around RAMP_U, RAMP_Z of the model (the same numbers are in pack_ramp.py), canvas 160 x 180.
+  // 160 pictures: the end at u > 0 for all 80 slopes, then the other end. load: 8 levels stacked. belt: one phase, the wagon never mines on a ramp
   if (ramp) {
-    part = mode == "ramp-load" ? LOAD : mode == "ramp-belt" ? BELT : MOTION;
-    const float RAMP_U = part == LOAD ? 125 : part == BELT ? 80 : 0, RAMP_Z = part == MOTION ? 145 : 128;
-    const int N = 8, w0 = 160, h0 = 180;
+    part = mode == "ramp-load" ? LOAD : BELT;
+    const float RAMP_U = part == LOAD ? 125 : 80, RAMP_Z = 128;
+    const int N = part == LOAD ? 8 : 1, w0 = 160, h0 = 180;
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       for (int j; (j = nx++) < (int)fr.size();) {
@@ -420,7 +420,7 @@ int main(int c, char** v) {
         float cx, cy; w.screen(fr[j] < 80 ? RAMP_U : -RAMP_U, RAMP_Z, cx, cy); cx = roundf(cx); cy = roundf(cy);
         vector<unsigned char> b(w0 * h0 * N * 4);
         for (int f = 0; f < N; f++) {
-          load01 = part == LOAD ? (f + .35f) / (N - .65f) : 0; belt = (float)f / N; turn = 3.14159265f * f / N;
+          load01 = part == LOAD ? (f + .35f) / (N - .65f) : 0;
           for (int y = 0; y < h0; y++) for (int x = 0; x < w0; x++) {
             RGBA s{0, 0, 0, 0}; float n = 0, n2 = 0, s2 = 0; int cnt = 0;
             for (int k = 0; k < ss * ss; k++) {
@@ -429,11 +429,10 @@ int main(int c, char** v) {
               int q = ss == 3 ? order[k] : k; cnt++;
               RGBA c = shade(w, cx + x - w0 / 2 + (q % ss + .5f) / ss, cy + y - h0 / 2 + (q / ss + .5f) / ss);
               if (c.a <= 0) continue;
-              s.r += c.r; s.g += c.g; s.b += c.b; n++; if (part != MOTION && c.g > 0) { s2 += c.r; n2++; }
+              s.r += c.r; s.g += c.g; s.b += c.b; n++; if (c.g > 0) { s2 += c.r; n2++; }
             }
             unsigned char* o = &b[((f * h0 + y) * w0 + x) * 4];
             if (!n) continue;
-            if (part == MOTION) { o[0] = 255 * cl(s.r / n); o[1] = 255 * cl(s.g / n); o[2] = 255 * cl(s.b / n); o[3] = 255 * n / cnt; continue; }
             o[0] = 255 * cl(s.r / n); o[1] = 255 * n / cnt;
             if (n2) { o[2] = 255 * cl(s2 / n2); o[3] = 255 * n2 / cnt; }
           }

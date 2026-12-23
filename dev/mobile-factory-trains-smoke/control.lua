@@ -121,7 +121,6 @@ local steps = {
         slave_of(wagon("chemical-wagon")).set_recipe("plastic-bar")
     end,
     [1500] = function()
-        storage.stone = cargo_count("stone")
         report_status()
         for label, item in pairs{["burner smelting"] = "copper-plate", ["assembler"] = "iron-gear-wheel", ["mining"] = "stone", ["chemical plant"] = "plastic-bar"} do
             check(label .. " output in cargo wagon", cargo_count(item) > 0, cargo_count(item))
@@ -155,7 +154,6 @@ local steps = {
         check("slaves follow train", missing == 0 and worst < 1.5, "missing " .. missing .. ", max offset " .. worst)
         local side = slave_of(storage.side_wagon)
         check("slave faces east", side and side.direction == defines.direction.east, side and side.direction)
-        check("mining while moving", cargo_count("stone") > storage.stone, storage.stone .. " -> " .. cargo_count("stone"))
         slave_of(wagon("refinery-wagon")).set_recipe(nil)
         storage.before = {stone = cargo_count("stone"), crude = fluid_count("crude-oil")}
         storage.gone = {surface = storage.side_wagon.surface, position = storage.side_wagon.position}

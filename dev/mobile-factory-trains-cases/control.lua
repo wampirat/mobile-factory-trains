@@ -66,7 +66,7 @@ end
 
 local function count_hidden(x)
     local names = {"train-power-pole-slave", "train-combinator-slave"}
-    for name in pairs(prototypes.entity) do if name:find("%-wagon%-slave") or name == "mining-wagon-box" then names[#names + 1] = name end end
+    for name in pairs(prototypes.entity) do if name:find("%-wagon%-slave") then names[#names + 1] = name end end
     return surface.count_entities_filtered{name = names, area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}}
 end
 
@@ -89,15 +89,48 @@ local CASES = {
             local iron, copper = cargo(c.wagon).get_item_count("iron-ore"), cargo(c.wagon).get_item_count("copper-ore")
             check("mines both ores", iron > 0 and copper > 0 and iron + copper > 12, {iron, copper})
         end},
-    {name = "mining from elevated rails", elevated = true, ticks = 900,
+    {name = "drills only work on level ground", elevated = true, ticks = 700,
         build = function(x, c)
-            for dx = -3, 2 do for y = -3, 2 do put("iron-ore", x + dx, y, {amount = 10000}) end end
-            track(x, true) power(x, 0)
-            c.wagon, c.cargo = put("mining-wagon", x, 0), put("cargo-wagon", x, 7)
+            put("rail-ramp", x, -20) -- up to the north
+            for y = -39, -29, 2 do put("elevated-straight-rail", x, y) end
+            for y = -11, 39, 2 do put("straight-rail", x, y) end
+            put("rail-support", x, -38)
+            power(x, -34) power(x, -20) power(x, 0) power(x, 20)
+            put("crude-oil", x, 20, {amount = 3000000})
+            for _, y in pairs({-34, -20, 0}) do
+                for dx = -3, 2 do for dy = -3, 2 do put("iron-ore", x + dx, y + dy, {amount = 10000}) end end
+            end
+            c.wagons = {up = put("mining-wagon", x, -34), ramp = put("mining-wagon", x, -20), ground = put("mining-wagon", x, 0), pump = put("pumpjack-wagon", x, 20)}
+        end,
+        each = function(c, tick)
+            local ground, pump = c.wagons.ground, c.wagons.pump
+            local function ore() return cargo(ground).get_item_count("iron-ore") end
+            if tick == 300 then
+                c.mined, c.pumped = ore(), hidden(pump).get_fluid_count()
+                c.stood = hidden(ground).status == defines.entity_status.working and hidden(pump).status == defines.entity_status.working
+            end
+            if tick > 300 and tick < 500 then
+                for _, wagon in pairs({ground, pump}) do
+                    if tick > 303 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, wagon.name, hidden(wagon).status} end
+                    wagon.train.manual_mode = true
+                    wagon.train.speed = tick % 20 < 10 and 0.05 or -0.05 -- back and forth over the deposit
+                end
+            end
+            if tick == 320 then c.start = ore() end
+            if tick == 499 then
+                c.moving = ore()
+                ground.train.speed, pump.train.speed = 0, 0
+            end
         end,
         check = function(c)
-            check("one train", #c.wagon.train.carriages == 2)
-            check("ore reaches the cargo wagon", cargo(c.cargo).get_item_count("iron-ore") > 4, cargo(c.cargo).get_contents())
+            local ore, oil = cargo(c.wagons.ground).get_item_count("iron-ore"), hidden(c.wagons.pump).get_fluid_count()
+            check("mines and pumps while standing", c.stood and c.mined > 0 and c.pumped > 0, {c.mined, c.pumped})
+            check("stops while moving", not c.wrong and c.moving == c.start, {c.wrong or "ok", c.start, c.moving})
+            check("goes on after it", ore > c.moving and oil > c.pumped, {c.moving, ore, c.pumped, oil})
+            for _, key in pairs({"up", "ramp"}) do
+                local wagon = c.wagons[key]
+                check("no ore: " .. key, cargo(wagon).is_empty() and hidden(wagon).status == defines.entity_status.disabled_by_script, {wagon.draw_data.height, wagon.draw_data.slope})
+            end
         end},
     {name = "wagon mined with a full machine", ticks = 60,
         build = function(x, c)
@@ -414,7 +447,7 @@ local CASES = {
             end
             if math.abs(wagon.draw_data.slope) > 0.02 then
                 c.tilted = c.tilted + 1
-                if on_ramp < 3 or level > 0 then c.wrong = c.wrong + 1 end -- the drill and the ore of both bins
+                if on_ramp < 2 or level > 0 then c.wrong = c.wrong + 1 end -- the ore of both bins
             end
             c.on_ramp, c.level = on_ramp, level
             wagon.train.manual_mode = true
@@ -425,26 +458,6 @@ local CASES = {
             check("the parts have their pictures for ramps there", c.wrong == 0, c.wrong)
             check("one for each slope", table_size(c.pictures) > 15, table_size(c.pictures))
             check("and the usual ones after it", c.on_ramp == 0 and c.level >= 3, {c.on_ramp, c.level})
-        end},
-    {name = "drill on a ramp turns only while it mines", elevated = true, ticks = 200,
-        build = function(x, c)
-            put("rail-ramp", x, 0)
-            for dx = -2, 2 do for y = -3, 3 do put("iron-ore", x + dx, y, {amount = 10000}) end end
-            power(x, 0)
-            c.wagon = put("mining-wagon", x, 0)
-        end,
-        each = function(c, tick)
-            for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
-                if object.type == "animation" and object.target.entity == c.wagon and object.animation == "mining-wagon-motion-ramp" then c.drill = object end
-            end
-            if tick == 100 then
-                c.turned = c.drill and c.drill.visible and c.drill.animation_speed > 0
-                for _, pole in pairs(surface.find_entities_filtered{name = "substation", position = {c.wagon.position.x + 6, 0}, radius = 2}) do pole.destroy() end
-            end
-        end,
-        check = function(c)
-            check("turns with power", c.turned)
-            check("stands still without it, and can be seen", c.drill and c.drill.visible and c.drill.animation_speed == 0, hidden(c.wagon).status)
         end},
     {name = "tender", ticks = 60,
         build = function(x, c)

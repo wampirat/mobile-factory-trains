@@ -1,6 +1,5 @@
 -- The hidden drills of the mining and pumpjack wagons.
 local hidden = require("scripts.hidden")
-local items = require("scripts.items")
 
 local drill = {}
 
@@ -45,29 +44,26 @@ local function look_for_resources(unit)
     hidden.replace_machine(unit, machine.name).destroy()
 end
 
--- A drill cannot drop ore into a wagon on elevated rails, but it can into a hidden box on the ground
-local function choose_drop_target(unit)
-    local machine, wagon = unit.machine, unit.wagon
-    local cargo = wagon.get_inventory(defines.inventory.cargo_wagon)
-    if not cargo then return end -- pumpjacks have pipes
-    if unit.box then
-        items.unload(unit.box.get_inventory(defines.inventory.chest), {{inventory = cargo}})
-    end
-    machine.drop_target = wagon
-    if machine.drop_target == wagon then
-        if unit.box and unit.box.get_inventory(defines.inventory.chest).is_empty() then
-            unit.box.destroy()
-            unit.box = nil
-        end
-        return
-    end
-    unit.box = unit.box or hidden.create("mining-wagon-box", wagon)
-    machine.drop_target = unit.box
+-- Drills work only in wagons that stand on level track on the ground
+local function may_work(wagon)
+    local drawn = wagon.draw_data
+    return wagon.speed == 0 and drawn.slope == 0 and drawn.height == 0
+end
+
+-- Switches the drill on or off. Returns whether that changed anything
+function drill.switch(unit)
+    local machine, stopped = unit.machine, not may_work(unit.wagon)
+    if machine.disabled_by_script == stopped then return false end
+    machine.disabled_by_script = stopped
+    machine.custom_status = stopped and {diode = defines.entity_status_diode.yellow, label = {"mobile-factory-trains.drill-stopped"}} or nil
+    return true
 end
 
 function drill.update(unit)
+    drill.switch(unit)
+    if unit.machine.disabled_by_script then return end
     look_for_resources(unit)
-    choose_drop_target(unit)
+    if unit.wagon.type == "cargo-wagon" then unit.machine.drop_target = unit.wagon end -- pumpjacks have pipes
 end
 
 return drill
