@@ -1,0 +1,295 @@
+-- Development-only test of single rules, each on its own track. Run it through dev/test.ps1.
+local D, INV = defines.direction, defines.inventory
+local surface
+local LENGTH = 40 -- half of a track
+
+local function check(name, ok, detail)
+    log("SMOKE " .. (ok and "PASS " or "FAIL ") .. name .. (detail ~= nil and (" [" .. (type(detail) == "table" and serpent.line(detail) or tostring(detail)) .. "]") or ""))
+end
+
+local function put(name, x, y, extra)
+    local options = {name = name, position = {x, y}, force = "player", direction = D.north, raise_built = true}
+    for key, value in pairs(extra or {}) do options[key] = value end
+    local entity = surface.create_entity(options)
+    if not entity then check("place " .. name .. " at " .. x .. ", " .. y, false) end
+    return entity
+end
+
+local function track(x, elevated)
+    for y = -LENGTH + 1, LENGTH - 1, 2 do
+        if elevated and (y + LENGTH - 1) % 8 == 0 then put("rail-support", x, y) end
+        put(elevated and "elevated-straight-rail" or "straight-rail", x, y)
+    end
+end
+
+local function power(x, y)
+    local source = put("electric-energy-interface", x + 8, y)
+    source.power_production, source.electric_buffer_size, source.energy = 1e7, 1e9, 1e9
+    put("substation", x + 6, y)
+end
+
+local function hidden(wagon, name)
+    return wagon.surface.find_entities_filtered{name = name or wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+end
+
+local function ground_count(x, item)
+    local count = 0
+    for _, entity in pairs(surface.find_entities_filtered{type = "item-entity", area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}}) do
+        if entity.stack.name == item then count = count + entity.stack.count end
+    end
+    return count
+end
+
+local function count_hidden(x)
+    local names = {"train-power-pole-slave", "train-combinator-slave"}
+    for name in pairs(prototypes.entity) do if name:find("%-wagon%-slave") or name == "mining-wagon-box" then names[#names + 1] = name end end
+    return surface.count_entities_filtered{name = names, area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}}
+end
+
+local function cargo(wagon) return wagon.get_inventory(INV.cargo_wagon) end
+
+-- build(x, case) at the start, then check(case, x) after so many ticks. case.each runs every tick
+local CASES = {
+    {name = "mixed deposit without cargo wagon", ticks = 2400,
+        build = function(x, c)
+            for dx = -3, 2 do for y = -3, 2 do put((dx + y) % 2 == 0 and "iron-ore" or "copper-ore", x + dx, y, {amount = 10000}) end end
+            track(x) power(x, 0)
+            c.wagon = put("mining-wagon", x, 0)
+        end,
+        check = function(c)
+            local iron, copper = cargo(c.wagon).get_item_count("iron-ore"), cargo(c.wagon).get_item_count("copper-ore")
+            check("mines both ores", iron > 0 and copper > 0 and iron + copper > 12, {iron, copper})
+        end},
+    {name = "mining from elevated rails", elevated = true, ticks = 900,
+        build = function(x, c)
+            for dx = -3, 2 do for y = -3, 2 do put("iron-ore", x + dx, y, {amount = 10000}) end end
+            track(x, true) power(x, 0)
+            c.wagon, c.cargo = put("mining-wagon", x, 0), put("cargo-wagon", x, 7)
+        end,
+        check = function(c)
+            check("one train", #c.wagon.train.carriages == 2)
+            check("ore reaches the cargo wagon", cargo(c.cargo).get_item_count("iron-ore") > 4, cargo(c.cargo).get_contents())
+        end},
+    {name = "wagon mined with a full machine", ticks = 60,
+        build = function(x, c)
+            track(x)
+            c.wagon, c.tender = put("assembler-wagon", x, 0), put("tender-wagon", x, 20)
+            local machine = hidden(c.wagon)
+            machine.set_recipe("iron-gear-wheel")
+            machine.get_inventory(INV.crafter_input).insert{name = "iron-plate", count = 8}
+            machine.insert{name = "speed-module", count = 2}
+            hidden(c.tender).insert{name = "coal", count = 77}
+            c.tender.insert{name = "wood", count = 5}
+            put("cargo-wagon", x, 27)
+        end,
+        check = function(c, x)
+            local got = game.create_inventory(50)
+            check("wagon can be mined", c.wagon.mine{inventory = got, raise_destroyed = true})
+            check("ingredients and modules are kept", got.get_item_count("iron-plate") + ground_count(x, "iron-plate") == 8
+                and got.get_item_count("speed-module") + ground_count(x, "speed-module") == 2, got.get_contents())
+            c.tender.die()
+            check("a destroyed tender drops its fuel", ground_count(x, "coal") == 77 and ground_count(x, "wood") == 5, {ground_count(x, "coal"), ground_count(x, "wood")})
+        end},
+    {name = "wagon mined by robots", ticks = 1500,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon = put("tender-wagon", x, 0)
+            hidden(c.wagon).insert{name = "coal", count = 77}
+            put("roboport", x - 5, 8).insert{name = "construction-robot", count = 5}
+            put("substation", x + 6, 8)
+            c.chest = put("storage-chest", x - 5, 11)
+            c.wagon.order_deconstruction("player")
+        end,
+        check = function(c, x)
+            local coal = c.chest.get_inventory(INV.chest).get_item_count("coal")
+            for _, robot in pairs(surface.find_entities_filtered{type = "construction-robot", area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}}) do
+                coal = coal + robot.get_inventory(INV.robot_cargo).get_item_count("coal")
+            end
+            check("wagon is gone", not c.wagon.valid)
+            check("coal is kept", coal + ground_count(x, "coal") == 77, {coal, ground_count(x, "coal")})
+            check("nothing hidden is left", count_hidden(x) == 0, count_hidden(x))
+        end},
+    {name = "wagon removed by a script without a word", ticks = 30,
+        build = function(x, c)
+            track(x)
+            c.wagon = put("lab-wagon", x, 0)
+            check("hidden entities of one wagon", count_hidden(x) == 3, count_hidden(x))
+            c.wagon.destroy()
+        end,
+        check = function(_, x) check("nothing hidden is left", count_hidden(x) == 0, count_hidden(x)) end},
+    {name = "train without wagons of the mod", ticks = 30,
+        build = function(x, c)
+            track(x)
+            c.a, c.b = put("cargo-wagon", x, 0), put("fluid-wagon", x, 7)
+            check("nothing hidden", count_hidden(x) == 0, count_hidden(x))
+            c.lab = put("lab-wagon", x, 14)
+            check("hidden entities after coupling a lab", count_hidden(x) == 7, count_hidden(x))
+            c.lab.destroy()
+        end,
+        check = function(_, x) check("nothing hidden after removing it", count_hidden(x) == 0, count_hidden(x)) end},
+    {name = "split train", ticks = 30,
+        build = function(x, c)
+            track(x)
+            c.a, c.middle, c.b = put("lab-wagon", x, 0), put("cargo-wagon", x, 7), put("radar-wagon", x, 14)
+            local pole = "train-power-pole-slave"
+            check("one power network", hidden(c.a, pole).electric_network_id == hidden(c.b, pole).electric_network_id)
+            c.middle.destroy()
+        end,
+        check = function(c)
+            local pole = "train-power-pole-slave"
+            check("two power networks after the split", hidden(c.a, pole).electric_network_id ~= hidden(c.b, pole).electric_network_id)
+        end},
+    {name = "pole next to a train", ticks = 30,
+        build = function(x, c)
+            track(x)
+            c.wagon = put("lab-wagon", x, 0)
+            c.pole = put("medium-electric-pole", x + 4, 0)
+        end,
+        check = function(c)
+            check("does not connect to it", c.pole.get_wire_connector(defines.wire_connector_id.pole_copper, true).connection_count == 0)
+        end},
+    {name = "pumpjack leaves its well", ticks = 400,
+        build = function(x, c)
+            put("crude-oil", x, 30, {amount = 3000000})
+            track(x)
+            c.wagon, c.tank = put("pumpjack-wagon", x, 30), put("fluid-wagon", x, 23)
+            c.source = put("power-plant-wagon", x, 16)
+            hidden(c.source).insert{name = "coal", count = 50}
+        end,
+        each = function(c, tick)
+            if tick == 150 then check("pumps on the well", c.tank.get_fluid_count() > 0, c.tank.get_fluid_count()) end
+            if tick > 150 and tick < 250 then c.wagon.train.manual_mode = true c.wagon.train.speed = 0.2 * (c.dir or 1) end
+            if tick == 170 and c.wagon.position.y > 30 then c.dir = -1 end
+            if tick == 250 then c.wagon.train.speed = 0 end
+            if tick == 330 then c.before = c.tank.get_fluid_count() end
+        end,
+        check = function(c)
+            check("train left the well", c.wagon.position.y < 24, c.wagon.position.y)
+            check("no oil from a distance", c.tank.get_fluid_count() == c.before, {c.before, c.tank.get_fluid_count()})
+        end},
+    {name = "coal liquefaction", ticks = 1500,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon, c.coal = put("refinery-wagon", x, 0), put("cargo-wagon", x, 7)
+            c.heavy, c.steam = put("fluid-wagon", x, 14), put("fluid-wagon", x, 21)
+            c.tanks = {c.heavy, put("fluid-wagon", x, 28), put("fluid-wagon", x, -7)}
+            hidden(c.wagon).set_recipe("coal-liquefaction")
+            c.coal.insert{name = "coal", count = 200}
+            c.heavy.insert_fluid{name = "heavy-oil", amount = 100}
+            c.steam.insert_fluid{name = "steam", amount = 5000, temperature = 500}
+        end,
+        check = function(c)
+            local machine = hidden(c.wagon)
+            check("crafts", machine.products_finished > 1, machine.products_finished)
+            local heavy = machine.get_fluid_count("heavy-oil")
+            for _, tank in pairs(c.tanks) do heavy = heavy + tank.get_fluid_count("heavy-oil") end
+            check("more heavy oil than before", heavy > 100, heavy)
+            local steam
+            for i = 1, machine.fluids_count do
+                local fluid = machine.get_fluid(i)
+                if fluid and fluid.name == "steam" then steam = fluid.temperature end
+            end
+            check("steam stays hot", steam == 500, steam)
+        end},
+    {name = "crafting modules", ticks = 200,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon, c.cargo = put("assembler-wagon", x, 0), put("cargo-wagon", x, 7)
+            hidden(c.wagon).set_recipe("speed-module-2")
+            c.cargo.insert{name = "speed-module", count = 50}
+        end,
+        check = function(c)
+            local machine = hidden(c.wagon)
+            check("ingredients are not put in the module slots", machine.get_module_inventory().is_empty())
+            check("ingredients for four crafts", machine.get_inventory(INV.crafter_input).get_item_count("speed-module") == 16,
+                machine.get_inventory(INV.crafter_input).get_contents())
+        end},
+    {name = "own cargo first", ticks = 60,
+        build = function(x, c)
+            track(x)
+            c.cargo, c.wagon = put("cargo-wagon", x, -7), put("assembler-wagon", x, 0)
+            hidden(c.wagon).set_recipe("iron-gear-wheel")
+            c.cargo.insert{name = "iron-plate", count = 50}
+            c.wagon.insert{name = "iron-plate", count = 50}
+        end,
+        check = function(c)
+            check("takes its own", cargo(c.wagon).get_item_count() == 42 and cargo(c.cargo).get_item_count() == 50, {cargo(c.wagon).get_item_count(), cargo(c.cargo).get_item_count()})
+        end},
+    {name = "tender", ticks = 60,
+        build = function(x, c)
+            track(x)
+            c.loco, c.tender, c.burner = put("locomotive", x, 0), put("tender-wagon", x, 7), put("burner-wagon", x, 14)
+            c.tender.insert{name = "solid-fuel", count = 200}
+            c.tender.insert{name = "wood", count = 100}
+            c.tender.insert{name = "iron-plate", count = 10}
+        end,
+        check = function(c)
+            local loco, burner = c.loco.get_fuel_inventory(), hidden(c.burner).get_fuel_inventory()
+            check("best fuel first", loco.get_item_count("solid-fuel") == 150, loco.get_contents())
+            check("then what is left", burner.get_item_count("solid-fuel") == 50, burner.get_contents())
+            check("only fuel", cargo(c.tender).get_item_count("iron-plate") == 10)
+        end},
+    {name = "cloned train", ticks = 60,
+        build = function(x, c)
+            track(x)
+            c.wagon = put("chemical-wagon", x, 0) put("cargo-wagon", x, 7)
+            hidden(c.wagon).set_recipe("plastic-bar")
+            surface.clone_area{source_area = {{x - 4, -6}, {x + 4, 12}}, destination_area = {{x - 4, -36}, {x + 4, -18}}, clone_tiles = false}
+        end,
+        check = function(_, x)
+            local copy = surface.find_entities_filtered{name = "chemical-wagon", area = {{x - 4, -36}, {x + 4, -18}}}[1]
+            local machine = copy and hidden(copy)
+            check("copy has the recipe", machine and machine.get_recipe() and machine.get_recipe().name == "plastic-bar")
+            check("hidden entities of both", count_hidden(x) == 10, count_hidden(x))
+        end},
+    {name = "quality", quality = true, ticks = 100,
+        build = function(x, c)
+            track(x)
+            c.wagon, c.cargo = put("assembler-wagon", x, 0), put("cargo-wagon", x, 7)
+            hidden(c.wagon).set_recipe("iron-gear-wheel", "rare")
+            c.cargo.insert{name = "iron-plate", count = 20}
+            c.cargo.insert{name = "iron-plate", count = 20, quality = "rare"}
+        end,
+        check = function(c)
+            check("takes plates of the quality of the recipe", cargo(c.cargo).get_item_count("iron-plate") == 20
+                and cargo(c.cargo).get_item_count{name = "iron-plate", quality = "rare"} == 12, cargo(c.cargo).get_contents())
+        end}
+}
+
+script.on_event(defines.events.on_tick, function()
+    storage.tick = (storage.tick or 0) + 1
+    local tick = storage.tick
+    if tick == 1 then
+        surface = game.create_surface("cases", {width = #CASES * 20 + 100, height = 200, default_enable_all_autoplace_controls = false,
+            autoplace_settings = {entity = {treat_missing_as_default = false}, decorative = {treat_missing_as_default = false}}})
+        storage.surface, storage.cases = surface, {}
+        surface.request_to_generate_chunks({0, 0}, math.ceil(#CASES * 10 / 32) + 2)
+        surface.force_generate_chunk_requests()
+        local tiles = {}
+        for x = -#CASES * 10 - 20, #CASES * 10 + 20 do for y = -60, 60 do tiles[#tiles + 1] = {name = "lab-dark-1", position = {x, y}} end end
+        surface.set_tiles(tiles)
+        for _, entity in pairs(surface.find_entities()) do entity.destroy() end
+        for _, recipe in pairs(game.forces.player.recipes) do recipe.enabled = true end
+    end
+    surface = storage.surface
+    local last = 0
+    for i, case in ipairs(CASES) do
+        local x = math.floor(i * 20 - #CASES * 10) + 1 - (#CASES * 10) % 2 -- rails are on odd coordinates
+        if x % 2 == 0 then x = x + 1 end
+        local usable = (not case.elevated or script.active_mods["elevated-rails"]) and (not case.quality or script.active_mods["quality"])
+        if usable then
+            last = math.max(last, case.ticks)
+            if tick == 1 then
+                log("SMOKE INFO " .. case.name)
+                storage.cases[i] = {}
+                case.build(x, storage.cases[i])
+            end
+            if case.each then case.each(storage.cases[i], tick) end
+            if tick == case.ticks then
+                log("SMOKE INFO " .. case.name)
+                case.check(storage.cases[i], x)
+            end
+        end
+    end
+    if tick == last + 1 then log("SMOKE DONE") end
+end)

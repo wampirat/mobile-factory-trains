@@ -12,11 +12,11 @@ local function clamp(value, middle, half) return math.max(middle - half, math.mi
 -- side = which end of the wagon, load = 0 to 1, r1 to r3 = random numbers from 0 to 1.
 -- Returns the position from the drawn position of the wagon, the movement per tick, the height and the vertical speed.
 function chute.fall(orientation, side, load, r1, r2, r3)
-    -- The game shows the picture whose angle has its north part stretched by the view, see shots/probe.ps1
+    -- The game shows the picture whose angle has its north part stretched by the view, see the wagon-graphics skill
     local s, c = side * math.sin(orientation * 2 * math.pi) * K, side * math.cos(orientation * 2 * math.pi)
     local length = math.sqrt(s * s + c * c)
-    s, c = s / length, c / length -- towards this end of the wagon in the model of render.cpp
-    local long = 1 + 0.245 * c * c -- the same view as in render.cpp
+    s, c = s / length, c / length -- towards this end of the wagon in the 3D model
+    local long = 1 + 0.245 * c * c -- the same view as in dev/render
     local top = points.ore.lowest + points.ore.rise * load
     -- 4 towards the camera, away from the far edge
     local v0 = 10 * r1 - 5 + 4 * s
