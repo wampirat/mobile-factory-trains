@@ -201,4 +201,20 @@ function sprites.assembler_effects()
   }
 end
 
+function sprites.reactor_effects()
+  local wagon = "reactor-wagon"
+  local description = described(wagon)
+  local steam = table.deepcopy(data.raw["trivial-smoke"]["turbine-smoke"])
+  steam.name = wagon .. "-steam"
+  steam.color = {r = 0.6, g = 0.6, b = 0.6, a = 0.25}
+  steam.start_scale, steam.end_scale = 0.35, 1
+  return {
+    part(wagon, "fan", description.fan, 8, nil, 128),
+    part(wagon, "glow", description.glow, 1, {draw_as_glow = true, blend_mode = "additive"}),
+    part(wagon, "heat", description.heat, 1, {draw_as_glow = true, blend_mode = "additive"}),
+    part(wagon, "gauge", description.gauge, 10, {draw_as_glow = true, blend_mode = "additive"}),
+    steam
+  }
+end
+
 return sprites

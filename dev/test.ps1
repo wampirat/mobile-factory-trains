@@ -28,7 +28,7 @@ if (-not (Test-Path $graphics)) { $graphics = "$root\mobile-factory-trains-graph
 & "$PSScriptRoot\check-graphics.ps1" -Graphics $graphics
 if ($LASTEXITCODE) { Write-Output 'RESULT: FAILED (graphics files)'; exit 1 }
 $variants = if ($Variant -eq 'all') { 'base', 'space-age' } else { , $Variant }
-$ticks = @{ smoke = 2310; cases = 2410 }
+$ticks = @{ smoke = 2310; cases = 4410 }
 $tests = if ($Test -eq 'all') { 'smoke', 'cases' } else { , $Test }
 
 function Start-Factorio($run, $arguments, $log) {

@@ -1,6 +1,8 @@
 -- What the script does for each wagon of this mod. Wagons that are not listed here belong to the game or to other mods.
 --   inputs    function of items.lua that says which items the machine wants. They come from the wagon's own cargo, then from cargo wagons
 --   products  true: finished items go to cargo wagons
+--   spent_fuel  true: what is left of its fuel goes to cargo wagons, or to its own cargo
+--   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
 --   fluids    true: fluids are exchanged with fluid wagons
 --   drill     true: the machine looks for resources under the wagon, see drill.lua
 --   fuel      true: its cargo fuels the whole train
@@ -24,6 +26,7 @@ return {
     ["assembler-wagon-2"] = {inputs = items.for_recipe, products = true, fluids = true, effect = assembler},
     ["assembler-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = assembler},
     ["power-plant-wagon"] = {effect = require("scripts.effects.power-plant")},
+    ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, effect = require("scripts.effects.reactor")},
     ["defense-wagon"] = {effect = require("scripts.effects.turret"), places_machine = true},
     ["lab-wagon"] = {inputs = items.for_research, effect = require("scripts.effects.lab")},
     ["refinery-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
