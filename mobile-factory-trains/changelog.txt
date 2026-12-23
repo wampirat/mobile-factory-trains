@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-23
+  Features:
+    - Added the nuclear reactor wagon. It powers the whole train from uranium fuel cells in the cargo of the train, without water
+    - Reactor wagons coupled to each other add 100% to their power for each neighbour
+    - The reactor heats up under load, shown on its control panel and by its glowing heat pipes. From 500 °C it explodes when it is destroyed
+---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-23
   Graphics:
