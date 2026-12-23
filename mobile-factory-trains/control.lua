@@ -1,4 +1,5 @@
 local gui = require("scripts.gui")
+local reactor = require("scripts.reactor")
 local setup = require("scripts.setup")
 local trains = require("scripts.trains")
 local units = require("scripts.units")
@@ -17,7 +18,11 @@ script.on_event(events.on_train_created, function(event) trains.register(event.t
 local function on_mined(event) units.empty_into(event.entity, event.buffer) end
 script.on_event(events.on_player_mined_entity, on_mined, wagons_only)
 script.on_event(events.on_robot_mined_entity, on_mined, wagons_only)
-script.on_event(events.on_entity_died, function(event) units.spill(event.entity, true) end, wagons_only)
+script.on_event(events.on_entity_died, function(event)
+    local unit = units.of(event.entity)
+    units.spill(event.entity, true)
+    if unit and unit.machine and wagon_types[unit.name].reactor then reactor.on_died(unit) end
+end, wagons_only)
 script.on_event(events.script_raised_destroy, function(event) units.spill(event.entity, false) end, wagons_only)
 script.on_event(events.on_object_destroyed, function(event)
     if event.type == defines.target_type.entity then units.remove(event.useful_id) end

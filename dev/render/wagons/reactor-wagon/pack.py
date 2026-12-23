@@ -81,6 +81,15 @@ for i, im in enumerate(load("glow", "RGBA", (480, 448))):
     canvas.paste(im, (56 + round(x), round(y)))
     glow.append(canvas)
 parts.append("glow = " + pack("-glow", glow, (296, 310), 8, 16, 0.5))
+# The lamps of the gauge on the control panels
+gauge = []
+for i, im in enumerate(load("gauge", "RGBA", (160, 1200))):
+    x, y = drawn_shift(math.pi * i / 128)
+    for k in range(10):
+        canvas = Image.new("RGBA", (300, 300))
+        canvas.paste(im.crop((0, k * 120, 160, k * 120 + 120)), (70 + round(x), 90 + round(y)))
+        gauge.append(canvas)
+parts.append("gauge = " + pack("-gauge", gauge, (150, 150 + round(87 * math.sqrt(0.5))), 32, 40, 0.5))
 # The fan at the front end, for the full circle. Picture t is drawn for a wagon whose orientation on the map is o, and the game
 # turns oriented_offset {0, -REACH} by o. The rest of the way to the fan is in the frames, as for the ore of the mining wagon
 REACH, HEIGHT, W, H, PHASES = 120, 164, 88, 80, 8

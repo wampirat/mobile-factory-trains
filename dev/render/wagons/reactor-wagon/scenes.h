@@ -36,10 +36,33 @@ static Window window(int i) {
 }
 static const V FAN{120, 0, 164};       // middle of a fan
 static const int BLADES = 12;
+// The control panel on both sides of the middle segment, in its own coordinates: x along the wagon, y up the sloped wall, z out of it
+static const int LAMPS = 10;
+static V onPanel(V s) { V d = s - V{0, 48, 87}; return {d.x, d.z * .866f - d.y * .5f, d.y * .866f + d.z * .5f}; }
+static int lampOf(V s) { return (int)cl(roundf(onPanel(s).x / 4.2f + 4.5f), 0, LAMPS - 1); }
+static void panel(H& h, V s) {
+  V p = onPanel(s);
+  h.add(box(p, {0, 0, -2}, {27, 15, 4}, 2), CREAM);
+  h.add(box(p, {0, 0, 1}, {24.5f, 12.5f, 2}), BLACK);
+  for (int i = -1; i <= 1; i += 2) h.add(caps(p, {i * 20.f, 12, -3}, {i * 20.f, 32, -9}, 2.4f), STEEL);
+  // the lamps of the temperature gauge in a frame
+  float x = p.x - (lampOf(s) - 4.5f) * 4.2f;
+  h.add(max(box(p, {0, 5, 3}, {23, 5.6f, 1.6f}), -box(p, {0, 5, 4}, {21.4f, 4, 3}, 0)), METAL);
+  h.add(box({x, p.y, p.z}, {0, 5, 3}, {1.6f, 3.5f, 1.4f}, .5f), GAUGE);
+  // two dials, a lever and buttons
+  for (int i = 0; i < 2; i++) {
+    V c{-17.f + i * 11, -6, 3};
+    h.add(cylz(p, c, 4.7f, 1.4f), METAL); h.add(cylz(p, c, 3.7f, 1.8f), CREAM);
+    h.add(caps(p, c + V{0, -1, 2}, c + V{i ? 2.2f : -1.8f, 2, 2}, .7f), RED);
+  }
+  h.add(cylz(p, {5, -6, 3}, 2.4f, 2.2f), RED); h.add(cylz(p, {11, -6, 3}, 2.4f, 2.2f), YELLOW);
+  h.add(caps(p, {19, -9, 3}, {19, -3, 7}, 1.3f), STEEL); h.add(ball(p, {19, -3, 7}, 2.2f), RED);
+}
 // The nuclear reactor between two steam turbines
 static H reactor(V p) {
   H h{1e9f, NONE}; P3 q(p); V a = q.a, s = q.s;
   deck(h, a, 0, 57, 36, CREAM);
+  if (nearBox(h, s, {0, 50, 92}, {32, 18, 26})) panel(h, s);
   if (nearBox(h, p, {0, 0, 146}, {62, 46, 36})) {
     // cream dome with riveted seams
     const V C = DOME;

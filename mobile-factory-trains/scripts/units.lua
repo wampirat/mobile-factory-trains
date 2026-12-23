@@ -5,9 +5,11 @@
 --   pole           carries power and circuit signals from wagon to wagon
 --   combinator     sends the contents of the wagon as signals
 --   box            of a mining wagon on elevated rails, see drill.lua
+--   temperature    of a reactor, see reactor.lua
 --   fx             state of the effect module
 -- Only trains with a wagon of this mod have units.
 local hidden = require("scripts.hidden")
+local reactor = require("scripts.reactor")
 local wagon_types = require("scripts.wagon-types")
 
 local units = {}
@@ -115,6 +117,11 @@ end
 
 -- Names of all hidden entities
 units.HIDDEN = {["train-power-pole-slave"] = true, ["train-combinator-slave"] = true, ["mining-wagon-box"] = true, ["defense-wagon-slave-elevated"] = true}
-for name in pairs(wagon_types) do units.HIDDEN[name .. "-slave"] = true end
+for name, type in pairs(wagon_types) do
+    units.HIDDEN[name .. "-slave"] = true
+    if type.reactor then
+        for count = 1, reactor.MAX_NEIGHBOURS do units.HIDDEN[name .. "-slave-" .. count] = true end
+    end
+end
 
 return units
