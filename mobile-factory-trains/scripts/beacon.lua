@@ -51,7 +51,12 @@ function beacon.connect(record)
         local relays = unit.relays or {}
         local count = is_receiver(unit.machine) and #record.beacons or 0
         for i = #relays, count + 1, -1 do table.remove(relays).destroy() end
-        for i = #relays + 1, count do relays[i] = hidden.create("beacon-wagon-relay", unit.wagon) end
+        for i = 1, count do
+            -- A better beacon has a stronger effect
+            local quality = record.beacons[i].wagon.quality
+            if relays[i] and relays[i].quality ~= quality then relays[i].destroy() relays[i] = nil end
+            relays[i] = relays[i] or hidden.create("beacon-wagon-relay", unit.wagon, nil, quality)
+        end
         unit.relays = count > 0 and relays or nil
         beacon.move(unit)
     end

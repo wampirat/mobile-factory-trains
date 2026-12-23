@@ -2,7 +2,8 @@
 local items = {}
 
 local CARGO = defines.inventory.cargo_wagon
-local CRAFTS = 4            -- a machine gets the ingredients of this many crafts
+local CRAFTS = 4            -- a machine gets the ingredients of at least this many crafts
+local CRAFT_TICKS = 30      -- and a fast one of as many as it can finish in two rounds of work
 local FUEL = 5              -- a reactor keeps this many fuel cells, the others stay in the cargo
 local SCIENCE_PACKS = 20    -- and a lab this many packs of each kind, so that the labs of a train share them
 
@@ -12,9 +13,10 @@ function items.for_recipe(machine)
     local recipe, quality = machine.get_recipe()
     if not recipe then return end
     local input, wanted = machine.get_inventory(defines.inventory.crafter_input), {}
+    local crafts = math.max(CRAFTS, math.ceil(machine.crafting_speed * CRAFT_TICKS / 60 / recipe.energy))
     for _, ingredient in pairs(recipe.ingredients) do
         if ingredient.type == "item" then
-            local count = ingredient.amount * CRAFTS - input.get_item_count({name = ingredient.name, quality = quality})
+            local count = ingredient.amount * crafts - input.get_item_count({name = ingredient.name, quality = quality})
             if count > 0 then wanted[#wanted + 1] = {name = ingredient.name, quality = quality.name, count = count} end
         end
     end

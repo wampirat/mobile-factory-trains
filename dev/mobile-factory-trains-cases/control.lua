@@ -768,6 +768,123 @@ local CASES = {
         check = function(c)
             check("takes plates of the quality of the recipe", cargo(c.cargo).get_item_count("iron-plate") == 20
                 and cargo(c.cargo).get_item_count{name = "iron-plate", quality = "rare"} == 12, cargo(c.cargo).get_contents())
+        end},
+    {name = "wagons of a quality", quality = true, ticks = 60,
+        build = function(x, c)
+            track(x)
+            c.wagons = {}
+            for i, name in ipairs({"assembler-wagon", "accumulator-wagon", "power-plant-wagon", "tender-wagon", "roboport-wagon", "pumpjack-wagon", "beacon-wagon", "defense-wagon", "lab-wagon"}) do
+                c.wagons[i] = put(name, x, -28 + 7 * (i - 1), {quality = "legendary"})
+            end
+        end,
+        check = function(c, x)
+            local machine = {}
+            for _, wagon in ipairs(c.wagons) do
+                machine[wagon.name] = hidden(wagon)
+                check(wagon.name .. ": machine has its quality", machine[wagon.name] and machine[wagon.name].quality.name == "legendary")
+            end
+            check("more cargo space", #cargo(c.wagons[1]) == 75, #cargo(c.wagons[1]))
+            check("faster crafting", math.abs(machine["assembler-wagon"].crafting_speed - 3.125) < 0.001, machine["assembler-wagon"].crafting_speed)
+            check("larger accumulator", machine["accumulator-wagon"].electric_buffer_size == 6e8, machine["accumulator-wagon"].electric_buffer_size)
+            check("roboport equipment has its quality", c.wagons[5].grid.equipment[1].quality.name == "legendary")
+            local normal = true
+            for _, entity in pairs(surface.find_entities_filtered{name = {"train-power-pole-slave", "train-combinator-slave"}, area = {{x - 3, -LENGTH}, {x + 3, LENGTH}}}) do
+                normal = normal and entity.quality.name == "normal"
+            end
+            check("poles do not reach farther", normal)
+        end},
+    {name = "effect of a better beacon wagon", quality = true, ticks = 120,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.speed = {}
+            c.wagon, c.beacon = put("assembler-wagon", x, 0), put("beacon-wagon", x, 7)
+            hidden(c.beacon).insert{name = "speed-module", count = 1}
+        end,
+        each = function(c, tick)
+            if tick == 50 then
+                c.normal = hidden(c.wagon).speed_bonus
+                c.beacon.order_upgrade{target = {name = "beacon-wagon", quality = "legendary"}, force = "player"}
+                c.beacon = c.beacon.apply_upgrade()
+            end
+        end,
+        check = function(c)
+            -- 1.5 at normal quality, and 0.2 more for each of the 5 levels
+            local ratio = c.normal > 0 and hidden(c.wagon).speed_bonus / c.normal or 0
+            check("the effect grows", math.abs(ratio - 2.5 / 1.5) < 0.07, {c.normal, hidden(c.wagon).speed_bonus})
+            check("one relay", count_hidden(c.wagon.position.x) == 7, count_hidden(c.wagon.position.x))
+        end},
+    {name = "upgraded wagons keep what is in their machines", quality = true, ticks = 200,
+        build = function(x, c)
+            track(x) power(x, -7)
+            c.wagon, c.tender, c.reactor = put("assembler-wagon", x, -7), put("tender-wagon", x, 0), put("reactor-wagon", x, 7)
+            c.robots = put("roboport-wagon", x, 14)
+            local machine = hidden(c.wagon)
+            machine.set_recipe("engine-unit", "rare")
+            machine.insert{name = "speed-module", count = 2}
+            for name, count in pairs({["steel-plate"] = 3, ["iron-gear-wheel"] = 3, ["pipe"] = 6}) do machine.insert{name = name, count = count, quality = "rare"} end
+            cargo(c.wagon).insert{name = "wood", count = 7}
+            hidden(c.tender).insert{name = "coal", count = 77}
+            hidden(c.reactor).insert{name = "uranium-fuel-cell", count = 3}
+            cargo(c.robots).insert{name = "construction-robot", count = 9}
+        end,
+        each = function(c, tick)
+            if tick ~= 100 then return end
+            check("in the middle of its work", hidden(c.wagon).is_crafting())
+            for _, key in ipairs({"wagon", "tender", "reactor", "robots"}) do
+                c[key].order_upgrade{target = {name = c[key].name, quality = "epic"}, force = "player"}
+                c[key] = c[key].apply_upgrade()
+            end
+            local machine = hidden(c.wagon)
+            local recipe, quality = machine.get_recipe()
+            check("recipe", recipe and recipe.name == "engine-unit" and quality.name == "rare")
+            check("ingredients, also of the unfinished product", machine.get_inventory(INV.crafter_input).get_item_count{name = "pipe", quality = "rare"} == 6,
+                machine.get_inventory(INV.crafter_input).get_contents())
+            check("modules", machine.get_module_inventory().get_item_count("speed-module") == 2)
+        end,
+        check = function(c, x)
+            for _, key in ipairs({"wagon", "tender", "reactor", "robots"}) do
+                check(key .. " and its machine are better", c[key].quality.name == "epic" and hidden(c[key]).quality.name == "epic")
+            end
+            check("one train", #c.wagon.train.carriages == 4)
+            check("own cargo", cargo(c.wagon).get_item_count("wood") == 7)
+            check("fuel in the tender", hidden(c.tender).get_item_count("coal") + cargo(c.tender).get_item_count("coal") == 77, hidden(c.tender).get_item_count("coal"))
+            local burner, cells = hidden(c.reactor).burner, hidden(c.reactor).get_item_count("uranium-fuel-cell") + cargo(c.reactor).get_item_count("uranium-fuel-cell")
+            check("fuel cells, one of them burning", cells == 2 and burner.currently_burning ~= nil and burner.remaining_burning_fuel > 7e9, {cells, burner.remaining_burning_fuel})
+            local port = c.robots.grid.equipment[1]
+            check("one roboport of the new quality", port and port.quality.name == "epic" and #c.robots.grid.equipment == 1)
+            check("robots", cargo(c.robots).get_item_count("construction-robot") == 9, cargo(c.robots).get_contents())
+            check("nothing on the ground", surface.count_entities_filtered{type = "item-entity", area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}} == 0)
+            check("hidden entities", count_hidden(x) == 12, count_hidden(x))
+        end},
+    {name = "tender built over with a worse one", quality = true, ticks = 40,
+        build = function(x, c)
+            track(x)
+            c.tender = put("tender-wagon", x, 0, {quality = "legendary"})
+            c.count = hidden(c.tender).insert{name = "coal", count = 100 * 50}
+        end,
+        each = function(c, tick)
+            if tick == 20 then c.tender = put("tender-wagon", c.tender.position.x, c.tender.position.y, {fast_replace = true}) end
+        end,
+        check = function(c, x)
+            local machine, own, ground = hidden(c.tender).get_item_count("coal"), cargo(c.tender).get_item_count("coal"), ground_count(x, "coal")
+            check("filled at first", c.count == 5000, c.count)
+            check("what no longer fits goes to its cargo, then to the ground", machine == 48 * 50 and own == 40 * 50 and ground == 600, {machine, own, ground})
+        end},
+    {name = "temperature of a better reactor", quality = true, ticks = 4000,
+        build = function(x, c)
+            track(x)
+            -- 10 of its 25 MW
+            c.wagon = put("reactor-wagon", x, 0, {quality = "legendary"})
+            hidden(c.wagon).insert{name = "uranium-fuel-cell", count = 1}
+            cargo(c.wagon).insert{name = "uranium-fuel-cell", count = 5}
+            local user = put("electric-energy-interface", x + 3, 0)
+            user.power_production, user.power_usage, user.electric_buffer_size, user.energy = 0, 1e7 / 60, 1e7 / 60, 0
+        end,
+        check = function(c)
+            local status = hidden(c.wagon).custom_status
+            local temperature = tonumber(status and status.label[2]) or 0
+            -- On its way to 700 degrees. At full power it would be above 900 by now
+            check("goes by the share of its power", temperature >= 600 and temperature <= 700, temperature)
         end}
 }
 
