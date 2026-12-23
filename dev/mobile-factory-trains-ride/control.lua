@@ -19,6 +19,7 @@ local function feed(wagon, machine)
     elseif name == "reactor-wagon" then machine.insert{name = "uranium-fuel-cell", count = 5}
     elseif name == "centrifuge-wagon" then machine.set_recipe("uranium-processing") machine.insert{name = "uranium-ore", count = 100}
     elseif name == "beacon-wagon" then machine.insert{name = "speed-module-3", count = 1} machine.insert{name = "efficiency-module-2", count = 1}
+    elseif name == "recycler-wagon" then wagon.insert{name = "rocket-silo", count = 10}
     elseif name == "roboport-wagon" then wagon.insert{name = "construction-robot", count = 10}
     elseif name == "accumulator-wagon" then machine.energy = 6e7
     elseif name == "tender-wagon" then -- three kinds, one in each bin

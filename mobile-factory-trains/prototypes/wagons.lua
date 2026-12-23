@@ -6,6 +6,7 @@
 --   effects    animations and smoke that the script draws
 --   fields     more fields of the wagon itself
 --   prototypes  whatever else it needs
+--   graphics   mod with its pictures, as "__name__", if they are not in the graphics mod of this one
 local hidden = require("prototypes.hidden")
 local roboport = require("prototypes.roboport")
 local sprites = require("prototypes.sprites")

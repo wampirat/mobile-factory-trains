@@ -1,5 +1,5 @@
 -- What the script does for each wagon of this mod. Wagons that are not listed here belong to the game or to other mods.
---   inputs    function of items.lua that says which items the machine wants. They come from the wagon's own cargo, then from cargo wagons
+--   inputs    function(machine, wagon) that says which items the machine wants, see items.lua. They come from the wagon's own cargo, then from cargo wagons
 --   products  true: finished items go to cargo wagons
 --   spent_fuel  true: what is left of its fuel goes to cargo wagons, or to its own cargo
 --   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
@@ -21,7 +21,7 @@ local assembler = require("scripts.effects.assembler")
 local smelting = require("scripts.effects.smelting")
 local fluid_machine = require("scripts.effects.fluid-machine")
 
-return {
+local types = {
     ["tender-wagon"] = {fuel = true, effect = require("scripts.effects.tender")},
     ["burner-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
     ["furnace-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
@@ -42,3 +42,12 @@ return {
     ["mining-wagon"] = {drill = true, effect = require("scripts.effects.mining")},
     ["pumpjack-wagon"] = {drill = true, fluids = true, effect = require("scripts.effects.pumpjack")}
 }
+
+-- Wagons of other mods. Each has a mod-data prototype with data_type = "mobile-factory-trains-wagon" and data = {wagon = its name, module = path of a file}.
+-- The file returns a function that gets modules of this mod and gives an entry like those above. It runs here, not in the mod that it is from
+local shared = {items = items, parts = require("scripts.effects.parts")}
+for _, prototype in pairs(prototypes.mod_data) do
+    if prototype.data_type == "mobile-factory-trains-wagon" then types[prototype.data.wagon] = require(prototype.data.module)(shared) end
+end
+
+return types

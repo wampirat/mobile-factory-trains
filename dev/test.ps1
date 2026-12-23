@@ -3,13 +3,13 @@ Loads the mod in the installed Factorio and runs the tests, without touching
 your normal saves, mods or settings. Everything it writes goes to .factorio-test\.
 There are two: smoke (one train with every wagon) and cases (single rules, each on its own track).
 
-  .\dev\test.ps1                  both tests on the base game and on Space Age, in parallel
+  .\dev\test.ps1                  both tests on the base game, with only the recycler mods, and on Space Age, in parallel
   .\dev\test.ps1 -Variant base    base game only
   .\dev\test.ps1 -Test cases      one of the tests
   .\dev\test.ps1 -Mod <folder>    another copy of the mod, for example from a worktree
 #>
 param(
-    [ValidateSet('all', 'base', 'space-age')][string]$Variant = 'all',
+    [ValidateSet('all', 'base', 'recycler', 'space-age')][string]$Variant = 'all',
     [ValidateSet('all', 'smoke', 'cases')][string]$Test = 'all',
     [string]$Mod,
     [string]$FactorioExe = $env:FACTORIO_EXE,
@@ -23,11 +23,15 @@ $data = (Resolve-Path (Join-Path (Split-Path $FactorioExe) '..\..\data')).Path -
 $prefix = ''
 if ($Mod) { $modDir = Get-Item $Mod; $prefix = "$($modDir.Parent.Name)-" } # own run folder, so copies can be tested side by side
 else { $modDir = Get-Item "$root\mobile-factory-trains" }
-$graphics = "$($modDir.Parent.FullName)\mobile-factory-trains-graphics" # the graphics next to the tested copy, or the ones of this repo
-if (-not (Test-Path $graphics)) { $graphics = "$root\mobile-factory-trains-graphics" }
-& "$PSScriptRoot\check-graphics.ps1" -Graphics $graphics
-if ($LASTEXITCODE) { Write-Output 'RESULT: FAILED (graphics files)'; exit 1 }
-$variants = if ($Variant -eq 'all') { 'base', 'space-age' } else { , $Variant }
+# The other mods next to the tested copy, or the ones of this repo
+function Find-Mod($name) { $near = "$($modDir.Parent.FullName)\$name"; if (Test-Path $near) { $near } else { "$root\$name" } }
+$graphics = Find-Mod 'mobile-factory-trains-graphics'
+$recycler = @('mobile-factory-trains-recycler', 'mobile-factory-trains-recycler-graphics' | ForEach-Object { Find-Mod $_ })
+foreach ($folder in $graphics, $recycler[1]) {
+    & "$PSScriptRoot\check-graphics.ps1" -Graphics $folder
+    if ($LASTEXITCODE) { Write-Output 'RESULT: FAILED (graphics files)'; exit 1 }
+}
+$variants = if ($Variant -eq 'all') { 'base', 'recycler', 'space-age' } else { , $Variant }
 $ticks = @{ smoke = 2310; cases = 4410 }
 $tests = if ($Test -eq 'all') { 'smoke', 'cases' } else { , $Test }
 
@@ -48,11 +52,12 @@ $runs = foreach ($v in $variants) { foreach ($t in $tests) {
     $dir = Join-Path $root ".factorio-test\$prefix$v-$t"
     New-Item -ItemType Directory -Force "$dir\mods" | Out-Null
     Get-ChildItem "$dir\mods" -Directory | ForEach-Object { $_.Delete() } # links of the last run
-    foreach ($src in $modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-$t") {
+    $own = @($modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-$t") + @(if ($v -ne 'base') { $recycler })
+    foreach ($src in $own) {
         New-Item -ItemType Junction -Path "$dir\mods\$(Split-Path $src -Leaf)" -Target $src | Out-Null
     }
-    $list = @('base', 'mobile-factory-trains', 'mobile-factory-trains-graphics', "mobile-factory-trains-$t" | ForEach-Object { @{name = $_; enabled = $true } })
-    foreach ($m in 'elevated-rails', 'quality', 'recycler', 'space-age') { $list += @{name = $m; enabled = ($v -eq 'space-age') } }
+    $list = @(@('base') + @($own | Split-Path -Leaf) | ForEach-Object { @{name = $_; enabled = $true } })
+    foreach ($m in 'elevated-rails', 'quality', 'recycler', 'space-age') { $list += @{name = $m; enabled = ($v -eq 'space-age' -or $v -eq $m) } }
     [IO.File]::WriteAllText("$dir\mods\mod-list.json", (@{mods = $list } | ConvertTo-Json -Depth 4))
     [IO.File]::WriteAllText("$dir\config.ini", "[path]`nread-data=$data`nwrite-data=$($dir -replace '\\', '/')`n[other]`ncache-prototype-data=true`n")
     @{ Name = "$t on $v"; Dir = $dir; Ticks = $ticks[$t]; Process = $null; Log = $null; Failed = $null }

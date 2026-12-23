@@ -664,6 +664,83 @@ local CASES = {
             check("not without power", c.dark == 0, c.dark)
             check("not after uncoupling", hidden(c.far).beacons_count == 0, hidden(c.far).beacons_count)
         end},
+    {name = "recycler takes its own cargo only", recycler = true, ticks = 600,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon, c.cargo = put("recycler-wagon", x, 0), put("cargo-wagon", x, 7)
+            local recyclable = {}
+            for _, recipe in pairs(prototypes.get_recipe_filtered{{filter = "category", category = "recycling"}}) do
+                for _, ingredient in pairs(recipe.ingredients) do recyclable[ingredient.name] = true end
+            end
+            for name, item in pairs(prototypes.item) do
+                if item.type == "item" and not recyclable[name] and not item.parameter then c.stays = name break end
+            end
+            if c.stays then c.wagon.insert{name = c.stays, count = 1} end
+            c.wagon.insert{name = "iron-gear-wheel", count = 40}
+            c.wagon.insert{name = "electronic-circuit", count = 20}
+            c.cargo.insert{name = "iron-gear-wheel", count = 50}
+        end,
+        check = function(c, x)
+            check("its cargo is recycled", c.wagon.get_item_count("iron-gear-wheel") == 0 and c.wagon.get_item_count("electronic-circuit") == 0, cargo(c.wagon).get_contents())
+            if c.stays then check("what cannot be recycled stays", c.wagon.get_item_count(c.stays) == 1, c.stays) end
+            check("cargo wagons keep theirs", c.cargo.get_item_count("iron-gear-wheel") == 50, c.cargo.get_item_count("iron-gear-wheel"))
+            check("products go to cargo wagons", c.cargo.get_item_count("iron-plate") > 5 and c.cargo.get_item_count("copper-cable") > 0, cargo(c.cargo).get_contents())
+            check("nothing on the ground", surface.count_entities_filtered{type = "item-entity", area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}} == 0)
+        end},
+    {name = "recycler with filters", recycler = true, ticks = 600,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon, c.cargo = put("recycler-wagon", x, 0), put("cargo-wagon", x, 7)
+            cargo(c.wagon).set_filter(1, {name = "iron-gear-wheel", quality = "normal", comparator = "="})
+            cargo(c.wagon).set_filter(2, {name = "transport-belt"}) -- any quality
+            for _, name in ipairs({"iron-gear-wheel", "transport-belt", "copper-cable"}) do c.cargo.insert{name = name, count = 30} end
+            if script.active_mods["quality"] then
+                c.cargo.insert{name = "iron-gear-wheel", count = 10, quality = "rare"}
+                c.cargo.insert{name = "transport-belt", count = 10, quality = "rare"}
+            end
+        end,
+        check = function(c)
+            check("takes what the filters name", c.cargo.get_item_count{name = "iron-gear-wheel", quality = "normal"} == 0 and c.cargo.get_item_count("transport-belt") == 0, cargo(c.cargo).get_contents())
+            check("and nothing else", c.cargo.get_item_count("copper-cable") == 30)
+            if script.active_mods["quality"] then
+                check("no other quality of a filter", c.cargo.get_item_count{name = "iron-gear-wheel", quality = "rare"} >= 10, c.cargo.get_item_count{name = "iron-gear-wheel", quality = "rare"})
+                check("any quality without one", c.cargo.get_item_count{name = "transport-belt", quality = "rare"} == 0)
+            end
+        end},
+    {name = "upgraded recycler", recycler = true, quality = true, ticks = 120,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon = put("recycler-wagon", x, 0)
+            hidden(c.wagon).get_module_inventory().insert{name = "speed-module", count = 2}
+            c.wagon.insert{name = "rocket-silo", count = 2}
+        end,
+        each = function(c, tick)
+            if tick ~= 60 then return end
+            check("in the middle of its work", hidden(c.wagon).is_crafting())
+            c.wagon.order_upgrade{target = {name = "recycler-wagon", quality = "epic"}, force = "player"}
+            c.wagon = c.wagon.apply_upgrade()
+            local machine = hidden(c.wagon)
+            local count = machine.get_inventory(INV.crafter_input).get_item_count("rocket-silo") + cargo(c.wagon).get_item_count("rocket-silo")
+            check("keeps what it was recycling", count == 2, count)
+            check("modules", machine.get_module_inventory().get_item_count("speed-module") == 2)
+            check("its machine is better", machine.quality.name == "epic")
+        end,
+        check = function(c) check("goes on", hidden(c.wagon).is_crafting()) end},
+    {name = "recycler in the reach of a beacon wagon, mined", recycler = true, ticks = 120,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon, c.beacon = put("recycler-wagon", x, 0), put("beacon-wagon", x, 7)
+            hidden(c.beacon).insert{name = "speed-module", count = 1}
+            c.wagon.insert{name = "rocket-silo", count = 5}
+        end,
+        check = function(c, x)
+            check("faster", hidden(c.wagon).speed_bonus > 0, hidden(c.wagon).speed_bonus)
+            local inventory = game.create_inventory(100)
+            c.wagon.mine{inventory = inventory, raise_destroyed = true}
+            c.beacon.mine{inventory = inventory, raise_destroyed = true}
+            local count = inventory.get_item_count("rocket-silo") + ground_count(x, "rocket-silo")
+            check("contents mined", count == 4, count) -- one was in work
+        end},
     curve_case({"mining-wagon", "refinery-wagon", "lab-wagon"}),
     curve_case({"beacon-wagon", "assembler-wagon", "centrifuge-wagon"}),
     curve_case({"lab-wagon", "roboport-wagon", "accumulator-wagon"}),
@@ -900,6 +977,10 @@ local ON_RAMP = {
     ["accumulator-wagon"] = {1, function(_, machine) machine.energy = 5e7 end},
     ["beacon-wagon"] = {4, function(_, machine) machine.insert{name = "speed-module", count = 2} end}
 }
+if script.active_mods["mobile-factory-trains-recycler"] then
+    ON_RAMP["recycler-wagon"] = {3} -- its lights are on only while it works
+    CASES[#CASES + 1] = curve_case({"recycler-wagon", "assembler-wagon", "lab-wagon"})
+end
 for name, wanted in pairs(ON_RAMP) do
     CASES[#CASES + 1] = {name = name .. " on a ramp", elevated = true, ticks = 60,
         build = function(x, c)
@@ -939,6 +1020,7 @@ script.on_event(defines.events.on_tick, function()
         local x = math.floor(i * 20 - #CASES * 10) + 1 - (#CASES * 10) % 2 -- rails are on odd coordinates
         if x % 2 == 0 then x = x + 1 end
         local usable = (not case.elevated or script.active_mods["elevated-rails"]) and (not case.quality or script.active_mods["quality"])
+            and (not case.recycler or script.active_mods["mobile-factory-trains-recycler"])
         if usable then
             last = math.max(last, case.ticks)
             if tick == 1 then

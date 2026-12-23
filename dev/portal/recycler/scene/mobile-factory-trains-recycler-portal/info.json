@@ -1,0 +1,8 @@
+{
+  "name": "mobile-factory-trains-recycler-portal",
+  "version": "1.0.0",
+  "title": "Mobile Factory Trains Recycler: portal pictures",
+  "author": "wampir",
+  "factorio_version": "2.1",
+  "dependencies": ["mobile-factory-trains", "mobile-factory-trains-recycler"]
+}

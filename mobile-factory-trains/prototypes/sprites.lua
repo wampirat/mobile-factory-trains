@@ -4,20 +4,20 @@ local MOD = "__mobile-factory-trains-graphics__"
 local BASE = "__base__/graphics/entity/"
 local sprites = {}
 
-local function described(wagon, file)
-  return require(MOD .. ".graphics.entity." .. wagon .. "." .. (file or "sprite"))
+local function described(wagon, file, mod)
+  return require((mod or MOD) .. ".graphics.entity." .. wagon .. "." .. (file or "sprite"))
 end
 
 -- Icon layers: the vanilla wagon with the machine on top
-function sprites.icons(wagon, base)
+function sprites.icons(wagon, base, mod)
   return {
     {icon = "__base__/graphics/icons/" .. base .. ".png", icon_size = 64, scale = 0.5, shift = {0, 4}},
-    {icon = MOD .. "/graphics/icons/" .. wagon .. "-machine.png", icon_size = 64, scale = 0.36, shift = {0, -5}}
+    {icon = (mod or MOD) .. "/graphics/icons/" .. wagon .. "-machine.png", icon_size = 64, scale = 0.36, shift = {0, -5}}
   }
 end
 
--- The fields that all sheets have
-local function sheet(wagon, sprite, extra)
+-- The fields that all sheets have. mod = where the files are, if not in the graphics mod of this one
+local function sheet(wagon, sprite, extra, mod)
   local result = {
     priority = "very-low",
     usage = "train",
@@ -29,28 +29,30 @@ local function sheet(wagon, sprite, extra)
     shift = sprite.shift,
     filenames = {}
   }
-  for i, file in ipairs(sprite.files) do result.filenames[i] = MOD .. "/graphics/entity/" .. wagon .. "/" .. file end
+  for i, file in ipairs(sprite.files) do result.filenames[i] = (mod or MOD) .. "/graphics/entity/" .. wagon .. "/" .. file end
   for key, value in pairs(extra or {}) do result[key] = value end
   return result
 end
 
 -- A layer of the wagon itself. Front equals back, so 128 pictures are half a turn
-local function body_layer(wagon, sprite, extra)
-  local result = sheet(wagon, sprite, {dice = 4, direction_count = 128, allow_low_quality_rotation = true, back_equals_front = true})
+local function body_layer(wagon, sprite, extra, mod)
+  local result = sheet(wagon, sprite, {dice = 4, direction_count = 128, allow_low_quality_rotation = true, back_equals_front = true}, mod)
   for key, value in pairs(extra or {}) do result[key] = value end
   return result
 end
 
 -- An animation named "<wagon>-<key>" that the script draws over the wagon. Most sheets have 128 directions for half a turn,
 -- which the game takes as 256 with every file listed twice. For other sheets, turn is their number of directions in a full turn.
-local function part(wagon, key, sprite, frames, extra, turn)
-  local result = sheet(wagon, sprite, extra)
+local function part(wagon, key, sprite, frames, extra, turn, mod)
+  local result = sheet(wagon, sprite, extra, mod)
   result.type, result.name, result.frame_count, result.direction_count = "rotated-animation", wagon .. "-" .. key, frames, turn or 256
   if not turn then
     for i = 1, #sprite.files do table.insert(result.filenames, result.filenames[i]) end
   end
   return result
 end
+
+sprites.part = part
 
 -- Wagons whose parts have pictures for ramps, ramp.lua
 local WITH_RAMPS = {
@@ -61,11 +63,11 @@ local WITH_RAMPS = {
 
 -- The same parts on ramps, "<wagon>-<key>-ramp": the directions are the 80 slopes, for scripts/effects/parts.lua.
 -- Copies of the parts for level track, so this comes after them
-function sprites.ramp_parts()
+function sprites.ramp_parts(wagons, mod)
   local result = {}
-  for _, wagon in ipairs(WITH_RAMPS) do
-    for key, description in pairs(described(wagon, "ramp")) do
-      local copy = part(wagon, key .. "-ramp", description, description.frame_count, {apply_projection = false}, description.direction_count)
+  for _, wagon in ipairs(wagons or WITH_RAMPS) do
+    for key, description in pairs(described(wagon, "ramp", mod)) do
+      local copy = part(wagon, key .. "-ramp", description, description.frame_count, {apply_projection = false}, description.direction_count, mod)
       local level = data.raw["rotated-animation"][wagon .. "-" .. key] or {} -- the dish of the radar has no directions
       copy.blend_mode, copy.draw_as_glow, copy.frame_sequence = level.blend_mode, level.draw_as_glow, level.frame_sequence
       table.insert(result, copy)
@@ -75,18 +77,18 @@ function sprites.ramp_parts()
 end
 
 -- Draws the machine on the wagon, and adds its moving part and lights if it has them.
-function sprites.apply(entity)
-  local wagon, description = entity.name, described(entity.name)
+function sprites.apply(entity, mod)
+  local wagon, description = entity.name, described(entity.name, nil, mod)
   local layers = entity.pictures.rotated.layers
-  table.insert(layers, body_layer(wagon, description.body))
-  table.insert(layers, body_layer(wagon, description.shadow, {draw_as_shadow = true}))
+  table.insert(layers, body_layer(wagon, description.body, nil, mod))
+  table.insert(layers, body_layer(wagon, description.shadow, {draw_as_shadow = true}, mod))
   -- On ramps the game draws other pictures: 40 slopes pointing north, then 40 pointing east
   local sloped = entity.pictures.sloped
   if sloped and description.slope then
     local extra = {direction_count = 80, back_equals_front = false, allow_low_quality_rotation = false}
-    table.insert(sloped.layers, body_layer(wagon, description.slope, extra))
+    table.insert(sloped.layers, body_layer(wagon, description.slope, extra, mod))
     extra.draw_as_shadow = true
-    table.insert(sloped.layers, body_layer(wagon, description.slope_shadow, extra))
+    table.insert(sloped.layers, body_layer(wagon, description.slope_shadow, extra, mod))
   end
   -- The opening doors are the wagon's roof and would be drawn over the machine
   entity.horizontal_doors = nil
@@ -95,11 +97,11 @@ function sprites.apply(entity)
   local motion = description.motion
   if motion then
     local frames = motion.frame_count or #motion.files * motion.line_length * motion.lines_per_file / 128
-    data:extend({part(wagon, "motion", motion, frames, nil, motion.direction_count)})
+    data:extend({part(wagon, "motion", motion, frames, nil, motion.direction_count, mod)})
   end
   -- White, tinted by scripts/effects/lab.lua
   for i, light in ipairs(description.lights or {}) do
-    data:extend({part(wagon, "light-" .. i, light, 1, {blend_mode = "additive", draw_as_glow = true})})
+    data:extend({part(wagon, "light-" .. i, light, 1, {blend_mode = "additive", draw_as_glow = true}, nil, mod)})
   end
 end
 

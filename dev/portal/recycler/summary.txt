@@ -1,0 +1,1 @@
+Adds a recycler wagon to Mobile Factory Train Suite. It recycles what you load into it and puts the products into the cargo wagons of its train. Needs the Recycler mod.
