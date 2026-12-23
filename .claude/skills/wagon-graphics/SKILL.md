@@ -9,7 +9,7 @@ Only the machine is rendered. The game draws it over the vanilla cargo or fluid 
 
 ## Order of work
 
-0. **Changing an existing wagon?** All but the assembler have their own renderer in `dev/render/wagons/`. Work there, as its README says. For a new wagon they are also the examples for effects.
+0. **Changing an existing wagon?** They all have their own renderer in `dev/render/wagons/`. Work there, as its README says. For a new wagon they are also the examples for effects.
 1. **Model.** Add a function to `dev/render/scenes.h` and its name to `SCENES` in `render.cpp`. Look at the standalone building in the game first: the user wants the wagon to be recognisable as it and to look like the game, not like AI art. Front must equal back: the sheets cover half a turn.
 2. **Draft.** Render into a copy of the graphics mod, not into the one the user or another thread is using. Put a copy of the main mod next to it, both with their normal folder names:
 
@@ -40,6 +40,7 @@ Run `dev/check-graphics.ps1` and raise the version of the graphics mod as `dev/R
 Drawn with `rendering.draw_animation`, with the wagon as target and orientation target, and `use_target_orientation = true`.
 
 - **Two angles.** `oriented_offset` is turned by the map orientation `o`, but the picture is chosen for the view angle `t`, where `tan t = tan o * sqrt(0.5)`. Treating them as equal puts parts beside the wagon on curves and diagonals. A draft in only 8 directions can hide it, so also look at `half-diagonal-rail` tracks.
+- **Dirt moves with the part.** The noise in `shade` is taken from the point on the wagon. For a moving part, first turn or shift that point back to where it was at rest, or the dirt stands still while the part slides under it and the part shimmers. Every part needs its own motion undone, also rods and pistons. If the animation loops after a part of a turn, repeat the texture with the same step (one blade, spoke or tooth), or the dirt jumps at the end of the loop. Example: the fan in `dev/render/wagons/reactor-wagon/render.cpp`. A still picture does not show it, so compare several frames of the animation.
 - **Drawn position.** The game draws a wagon away from its `position`. Use `draw_data.position` for smoke and hidden entities; LuaRendering parts carry the shift in their frames (`drawn_shift` in `pack.py`).
 - **Layers.** `higher-object-under` on the ground, `elevated-higher-object` on elevated rails. The game lifts the parts by itself, so add no height.
 - **Ramps.** The game switches to the sloped pictures at `|slope| > 0.0076`, not at 0, and scripts run before trains move. `scripts/effects/parts.lua` handles this: draw with `parts.draw`, pass the parts to `parts.set` and call `parts.follow` from the effect's `move`. Pass only parts that are switched on, because it makes all of them visible after a ramp. For now parts are hidden on ramps and the sloped picture shows them at rest.

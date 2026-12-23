@@ -3,6 +3,7 @@ local items = {}
 
 local CARGO = defines.inventory.cargo_wagon
 local CRAFTS = 4            -- a machine gets the ingredients of this many crafts
+local FUEL = 5              -- a reactor keeps this many fuel cells, the others stay in the cargo
 local SCIENCE_PACKS = 20    -- and a lab this many packs of each kind, so that the labs of a train share them
 
 -- What a machine wants: an inventory for it, and a list of {name, quality, count}. Without a quality any will do.
@@ -28,6 +29,35 @@ function items.for_research(lab)
         if count > 0 then wanted[#wanted + 1] = {name = name, count = count} end
     end
     return input, wanted
+end
+
+-- Names of all items that a burner takes, the strongest first
+local fuels = {}
+local function fuels_of(burner, name)
+    if not fuels[name] then
+        local list = {}
+        for item, prototype in pairs(prototypes.item) do
+            for _, category in pairs(prototype.fuel_categories or {}) do
+                if burner.fuel_categories[category] then list[#list + 1] = item break end
+            end
+        end
+        table.sort(list, function(a, b)
+            local x, y = prototypes.item[a].fuel_value, prototypes.item[b].fuel_value
+            if x ~= y then return x > y end
+            return a < b
+        end)
+        fuels[name] = list
+    end
+    return fuels[name]
+end
+
+function items.for_burner(machine)
+    local burner, wanted = machine.burner, {}
+    local count = FUEL - burner.inventory.get_item_count()
+    if count > 0 then
+        for i, name in ipairs(fuels_of(burner, machine.name)) do wanted[i] = {name = name, count = count} end
+    end
+    return burner.inventory, wanted
 end
 
 -- The inventory of a wagon with a list of its contents, so that several machines can look through it quickly
