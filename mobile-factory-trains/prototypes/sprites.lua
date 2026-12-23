@@ -52,7 +52,7 @@ local function part(wagon, key, sprite, frames, extra, turn)
   return result
 end
 
--- Draws the machine on the wagon, and adds its moving part and lights if it has them
+-- Draws the machine on the wagon, and adds its moving part and lights if it has them.
 function sprites.apply(entity)
   local wagon, description = entity.name, described(entity.name)
   local layers = entity.pictures.rotated.layers
@@ -212,6 +212,27 @@ function sprites.beacon_effects()
     part(wagon, "lamps", description.lamps, 3, light, 128),
     part(wagon, "wires", description.wires, 8, light, 128),
     part(wagon, "mast", description.mast, 8, light)
+  }
+end
+
+function sprites.roboport_effects()
+  local wagon = "roboport-wagon"
+  local description = described(wagon)
+  return {
+    part(wagon, "door", description.door, 8),
+    part(wagon, "antenna", description.antenna, 8, nil, 128),
+    part(wagon, "robots", description.robots, 2, nil, 128)
+  }
+end
+
+function sprites.accumulator_effects()
+  local wagon = "accumulator-wagon"
+  local description, light = described(wagon), {draw_as_glow = true, blend_mode = "additive"}
+  return {
+    part(wagon, "glow", description.glow, 1, light),
+    part(wagon, "gauge", description.gauge, 10, light),
+    part(wagon, "arcs", description.arcs, 8, light),
+    part(wagon, "end-arcs", description.end_arcs, 8, light, 128)
   }
 end
 
