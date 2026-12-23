@@ -3,6 +3,7 @@ Version: 1.1.0
 Date: 2026-12-23
   Graphics:
     - Graphics of the nuclear reactor wagon
+    - Graphics of assembler wagons 1 and 2, and new ones of the assembler wagon
     - Moving parts of the mining wagon for ramps
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.0

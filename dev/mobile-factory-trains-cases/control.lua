@@ -22,6 +22,30 @@ local function track(x, elevated)
     end
 end
 
+-- A track to the south with a bend to the east and back
+local function bend(x)
+    local rail = put("straight-rail", x, -LENGTH + 1)
+    local rail_end = rail.get_rail_end(defines.rail_direction.front)
+    if rail_end.location.direction ~= D.south then rail_end = rail.get_rail_end(defines.rail_direction.back) end
+    local connection = {[0] = defines.rail_connection_direction.straight, [1] = defines.rail_connection_direction.right, [15] = defines.rail_connection_direction.left}
+    for _, turn in ipairs({0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 15, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0}) do
+        for _, next_rail in pairs(rail_end.get_rail_extensions("rail")) do
+            if (next_rail.goal.direction - rail_end.location.direction) % 16 == turn then
+                put(next_rail.name, next_rail.position.x or next_rail.position[1], next_rail.position.y or next_rail.position[2], {direction = next_rail.direction})
+                break
+            end
+        end
+        rail_end.move_forward(connection[turn])
+    end
+end
+
+-- How far the game draws a wagon from where it draws a newly built one at the same position
+local function slip(wagon)
+    local drawn, position, angle = wagon.draw_data, wagon.position, wagon.draw_data.orientation * 2 * math.pi
+    local shift = 51 / 64 * math.cos(angle) -- vertical_selection_shift of cargo and fluid wagons
+    return drawn.position.x - position.x + shift * math.sin(angle), drawn.position.y - position.y - shift * math.cos(angle)
+end
+
 local function power(x, y)
     local source = put("electric-energy-interface", x + 8, y)
     source.power_production, source.electric_buffer_size, source.energy = 1e7, 1e9, 1e9
@@ -220,6 +244,26 @@ local CASES = {
         check = function(c)
             check("takes its own", cargo(c.wagon).get_item_count() == 42 and cargo(c.cargo).get_item_count() == 50, {cargo(c.wagon).get_item_count(), cargo(c.cargo).get_item_count()})
         end},
+    {name = "assembler tiers", ticks = 300,
+        build = function(x, c)
+            track(x)
+            c.wagons = {}
+            for i, name in ipairs({"assembler-wagon-1", "assembler-wagon-2", "assembler-wagon"}) do
+                c.wagons[i] = put(name, x, (i - 2) * 7)
+                c.wagons[i].insert{name = "iron-plate", count = 50}
+                hidden(c.wagons[i]).set_recipe("iron-gear-wheel")
+            end
+            c.plant = put("power-plant-wagon", x, 14)
+            hidden(c.plant).insert{name = "coal", count = 50}
+        end,
+        check = function(c)
+            for i, tier in ipairs({{0.5, 0, 0}, {0.75, 2, 2}, {1.25, 4, 2}}) do
+                local machine = hidden(c.wagons[i])
+                local slots = machine.get_module_inventory()
+                check("tier " .. i, machine.crafting_speed == tier[1] and (slots and #slots or 0) == tier[2] and #machine.prototype.fluidbox_prototypes == tier[3]
+                    and machine.products_finished > 0, {machine.crafting_speed, slots and #slots or 0, #machine.prototype.fluidbox_prototypes, machine.products_finished})
+            end
+        end},
     {name = "reactor", ticks = 300,
         build = function(x, c)
             track(x)
@@ -315,6 +359,38 @@ local CASES = {
             check("a hot reactor explodes", not c.hot.chest.valid)
             check("one at 40% of its power does not", c.warm.chest.valid)
             check("a cold one does not", c.cold.chest.valid)
+        end},
+    {name = "coupled train after a curve", ticks = 400,
+        build = function(x, c)
+            bend(x - 4)
+            c.wagons = {put("mining-wagon", x - 4, -35), put("refinery-wagon", x - 4, -28), put("lab-wagon", x - 4, -21)}
+            check("one train", #c.wagons[1].train.carriages == 3)
+        end,
+        each = function(c)
+            local train = c.wagons[1].train
+            for _, wagon in ipairs(c.wagons) do
+                local x, y = slip(wagon)
+                c.stopped = c.stopped or x * x + y * y > 0.06
+            end
+            train.manual_mode = true
+            train.speed = c.stopped and 0 or train.front_stock == c.wagons[3] and 0.23 or -0.23 -- to the south
+        end,
+        check = function(c)
+            check("the game draws the wagons beside their position", c.stopped)
+            for _, wagon in ipairs(c.wagons) do
+                local x, y = slip(wagon)
+                local p, m = wagon.position, hidden(wagon).position
+                check(wagon.name .. ": machine is where the wagon is drawn", math.abs(m.x - p.x - x) < 0.02 and math.abs(m.y - p.y - y) < 0.02, {x, y, m.x - p.x, m.y - p.y})
+                local count, wrong = 0, 0
+                for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
+                    if object.type == "animation" and object.target.entity == wagon and object.orientation_target then
+                        local offset = object.target.offset or {0, 0}
+                        count = count + 1
+                        if math.abs((offset.x or offset[1]) - x) > 0.02 or math.abs((offset.y or offset[2]) - y) > 0.02 then wrong = wrong + 1 end
+                    end
+                end
+                check(wagon.name .. ": and so are its parts", count > 0 and wrong == 0, {count, wrong})
+            end
         end},
     {name = "tender", ticks = 60,
         build = function(x, c)
