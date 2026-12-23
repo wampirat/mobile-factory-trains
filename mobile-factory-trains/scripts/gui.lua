@@ -11,6 +11,7 @@ local CARGO, FLUSH = "mobile-factory-trains-cargo", "mobile-factory-trains-flush
 -- Windows of a machine, by its type. An assembling machine without a recipe has another one
 local windows = defines.relative_gui_type
 local WINDOWS = {
+    ["accumulator"] = {windows.accumulator_gui},
     ["assembling-machine"] = {windows.assembling_machine_gui, windows.assembling_machine_select_recipe_gui},
     ["burner-generator"] = {windows.entity_with_energy_source_gui},
     ["container"] = {windows.container_gui},
