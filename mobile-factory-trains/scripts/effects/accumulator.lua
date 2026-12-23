@@ -7,12 +7,13 @@ local ARC_SPEED = 0.35     -- pictures per tick
 local HOLD = 10            -- pulses that a state lasts at least, so that it does not flicker
 local LEAST = 1e3          -- joules per pulse
 local COLOR = {0.35, 0.85, 1}
+local GAUGE_COLOR = {0.55, 0.55, 0.55} -- the lamps at full light outshine the wagon
 
 function accumulator.update(unit)
     local fx, wagon = unit.fx, unit.wagon
     if fx.glow then return end
     fx.glow = parts.draw(wagon, "accumulator-wagon-glow", {visible = false})
-    fx.gauge = parts.draw(wagon, "accumulator-wagon-gauge", {visible = false})
+    fx.gauge = parts.draw(wagon, "accumulator-wagon-gauge", {visible = false, tint = GAUGE_COLOR})
     fx.arcs = {parts.draw(wagon, "accumulator-wagon-arcs", {visible = false, animation_speed = ARC_SPEED})}
     for i, orientation in ipairs({0, 0.5}) do
         fx.arcs[i + 1] = parts.draw(wagon, "accumulator-wagon-end-arcs", {
