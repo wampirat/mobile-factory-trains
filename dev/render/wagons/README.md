@@ -12,6 +12,7 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 | Folder | Wagons | Modes | Packing |
 |---|---|---|---|
 | `assembler-wagons` | `assembler-wagon-1`, `assembler-wagon-2`, `assembler-wagon` | `body`, `slope`, `icon`; `works`, `arm` (used by all three), `pistons` and `gauge` only for `assembler-wagon` | `pack.py` |
+| `centrifuge-and-beacon-wagons` | `centrifuge-wagon`, `beacon-wagon` | `body`, `slope`, `icon` and the names in `PARTS`; `render.sh` does all, also a draft of a few directions | `pack.py` |
 | `defense-wagon` | `defense-wagon` | `body`, `slope`, `icon`; `head` and `lens` in own folders | `pack_body.py`, `pack_turret.py` |
 | `fluid-machine-wagons` | `refinery-wagon`, `chemical-wagon` | `body`, `fluid`, `motion`, `slope`, `icon` | `pack.py` |
 | `lab-wagon` | `lab-wagon` | `whole` (also writes the lights), `slope`, `icon` | `pack.py` |
@@ -20,6 +21,7 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 | `pumpjack-wagon` | named `pumpjack-in` here | `body`, `motion`, `slope`, `icon`, all with `PHASES=12` set | `pack_pumpjack.py` (expects `quant.exe` beside it), `pack_icon.py` |
 | `radar-wagon` | `radar-wagon` | `body`, `slope`, `icon`; `dish` in its own folder | `pack.py`, `pack_dish.py` |
 | `reactor-wagon` | `reactor-wagon` | `body`, `fan`, `glow` (windows), `heat` (heat pipes), `gauge`, `slope`, `icon` | `pack.py` |
+| `robot-and-accumulator-wagons` | `roboport-wagon`, `accumulator-wagon` | `body`, `slope`, `icon`; `door`, `antenna`, `robots` for the roboport; `glow`, `gauge` for the accumulators; `render.sh` renders and packs all | `pack.py`, which draws the lightning |
 | `smelting-wagons` | `furnace-wagon`, `burner-wagon` | `body`, `fire`, `ore`, `pour`, `slope`, `icon`; `motion` for the furnace | `pack.py` |
 | `tender-wagon` | `tender-wagon` | `body`, `slope`, `icon`; `side-KIND` and `mid-KIND` for the fuel, KIND = `chunks`, `cubes`, `logs`, `cans`; `full.sh` renders all | `pack.py` |
 
