@@ -1,33 +1,76 @@
-# Builds the mod zip and copies it into Factorio's mods folder.
+# Builds the zips of both mods and copies them into Factorio's mods folder.
+# The graphics are packed and copied only when their files changed.
 param([string]$ModsDir = "$env:APPDATA\Factorio\mods")
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..\..").Path
-if (Get-Process factorio -ErrorAction SilentlyContinue) { throw 'Factorio is running. Close the game first.' }
+# A game with its own --mod-directory (tests, F5 in VS Code) does not use this folder
+$games = Get-CimInstance Win32_Process -Filter "Name = 'factorio.exe'" | Where-Object { $_.CommandLine -notlike '*--mod-directory*' }
+if ($games) { throw 'Factorio is running. Close the game first.' }
 if (-not (Test-Path $ModsDir)) { throw "Mods folder not found: $ModsDir" }
-
-$mod = @(Get-ChildItem $root -Directory -Filter 'mobile-factory-trains_*')
-if ($mod.Count -ne 1) { throw "Expected one mobile-factory-trains_* folder, found $($mod.Count)." }
-$info = Get-Content "$($mod[0].FullName)\info.json" -Raw | ConvertFrom-Json
-$id = "$($info.name)_$($info.version)"
-if ($mod[0].Name -ne $id) { throw "Folder $($mod[0].Name) does not match info.json ($id)." }
 
 $cli = Get-ChildItem "$env:USERPROFILE\.vscode\extensions\justarandomgeek.factoriomod-debug-*\dist\fmtk-cli.js" -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime | Select-Object -Last 1
 if (-not $cli) { throw 'Factorio Modding Tool Kit extension for VS Code not found.' }
-$zip = "$root\$id.zip"
-$started = Get-Date
-Push-Location $mod[0].FullName
-try { node $cli.FullName package --outdir .. | Select-Object -Last 1 } finally { Pop-Location }
-if ($LASTEXITCODE -ne 0 -or (Get-Item $zip).LastWriteTime -lt $started.AddSeconds(-2)) { throw 'Packaging failed.' }
 
-$target = Join-Path $ModsDir "$id.zip"
-Copy-Item $zip $target -Force
-if ((Get-FileHash $zip).Hash -ne (Get-FileHash $target).Hash) { throw "Copy does not match: $target" }
-Write-Output "Copied: $target"
-
-$list = "$ModsDir\mod-list.json"
-if (Test-Path $list) {
-    $entry = (Get-Content $list -Raw | ConvertFrom-Json).mods | Where-Object name -eq $info.name
-    if ($entry -and -not $entry.enabled) { Write-Output 'NOTE: the mod is disabled in mod-list.json. Enable it in the Mods menu.' }
-    if ($entry.version -and $entry.version -ne $info.version) { Write-Output "NOTE: mod-list.json pins version $($entry.version). Pick $($info.version) in the Mods menu." }
+$infos = @{}
+foreach ($name in 'mobile-factory-trains-graphics', 'mobile-factory-trains') {
+    $infos[$name] = Get-Content "$root\$name\info.json" -Raw | ConvertFrom-Json
+    if ($infos[$name].name -ne $name) { throw "$name\info.json has the name $($infos[$name].name)." }
 }
+$graphics = $infos['mobile-factory-trains-graphics']; $main = $infos['mobile-factory-trains']
+
+# The main mod must accept the version of the graphics
+$rule = @($main.dependencies | Where-Object { $_ -match '^mobile-factory-trains-graphics >= (\d+\.\d+\.\d+)$' })
+if ($rule.Count -ne 1) { throw 'The main mod needs exactly one dependency "mobile-factory-trains-graphics >= x.y.z".' }
+$least = $rule[0] -replace '.*>= ', ''
+if ([version]$graphics.version -lt [version]$least) { throw "The main mod needs graphics $least or newer, this is $($graphics.version)." }
+
+# Published graphics must not change without a new version
+$tag = "graphics-v$($graphics.version)"
+if (git -C $root tag --list $tag) {
+    $changed = @(git -C $root diff --name-only $tag -- mobile-factory-trains-graphics) + @(git -C $root ls-files --others --exclude-standard -- mobile-factory-trains-graphics)
+    if ($changed.Count) { throw "The graphics changed since the released $tag. Raise their version. First changed file: $($changed[0])" }
+}
+
+# One hash of the names and contents of all files of a folder
+function Get-ContentId($folder) {
+    $lines = Get-ChildItem $folder -Recurse -File | Sort-Object FullName | ForEach-Object { $_.FullName.Substring($folder.Length) + ' ' + (Get-FileHash $_.FullName).Hash }
+    $stream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($lines -join "`n"))
+    (Get-FileHash -InputStream $stream).Hash
+}
+
+function Install-Mod($info, [bool]$onlyChanged) {
+    $folder = "$root\$($info.name)"
+    $id = "$($info.name)_$($info.version)"
+    $zip = "$root\$id.zip"
+    $record = "$zip.content" # content of the folder when the zip was made, and the hash of the zip
+    $content = if ($onlyChanged) { Get-ContentId $folder }
+    if ($onlyChanged -and (Test-Path $zip) -and (Test-Path $record) -and (Get-Content $record -Raw) -eq "$content $((Get-FileHash $zip).Hash)") {
+        Write-Output "Not changed, not packed again: $id.zip"
+    } else {
+        $started = Get-Date
+        Push-Location $folder
+        try { node $cli.FullName package --outdir .. | Select-Object -Last 1 } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $zip) -or (Get-Item $zip).LastWriteTime -lt $started.AddSeconds(-2)) { throw "Packaging failed: $id" }
+        if ($onlyChanged) { [IO.File]::WriteAllText($record, "$content $((Get-FileHash $zip).Hash)") }
+    }
+
+    $target = Join-Path $ModsDir "$id.zip"
+    $hash = (Get-FileHash $zip).Hash
+    if ((Test-Path $target) -and (Get-FileHash $target).Hash -eq $hash) { Write-Output "Already there: $target" }
+    else {
+        Copy-Item $zip $target -Force
+        if ((Get-FileHash $target).Hash -ne $hash) { throw "Copy does not match: $target" }
+        Write-Output "Copied: $target"
+    }
+
+    $list = "$ModsDir\mod-list.json"
+    if (Test-Path $list) {
+        $entry = (Get-Content $list -Raw | ConvertFrom-Json).mods | Where-Object name -eq $info.name
+        if ($entry -and -not $entry.enabled) { Write-Output "NOTE: $($info.name) is disabled in mod-list.json. Enable it in the Mods menu." }
+        if ($entry.version -and $entry.version -ne $info.version) { Write-Output "NOTE: mod-list.json pins version $($entry.version) of $($info.name). Pick $($info.version) in the Mods menu." }
+    }
+}
+
+Install-Mod $graphics $true
+Install-Mod $main $false
