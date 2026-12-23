@@ -1,0 +1,178 @@
+-- Pictures of the wagons: a rendered machine and its shadow, drawn on top of the vanilla wagon, and the parts that the script draws.
+-- The sheets and their descriptions (sprite.lua) are in the graphics mod.
+local MOD = "__mobile-factory-trains-graphics__"
+local BASE = "__base__/graphics/entity/"
+local sprites = {}
+
+local function described(wagon, file)
+  return require(MOD .. ".graphics.entity." .. wagon .. "." .. (file or "sprite"))
+end
+
+-- Icon layers: the vanilla wagon with the machine on top
+function sprites.icons(wagon, base)
+  return {
+    {icon = "__base__/graphics/icons/" .. base .. ".png", icon_size = 64, scale = 0.5, shift = {0, 4}},
+    {icon = MOD .. "/graphics/icons/" .. wagon .. "-machine.png", icon_size = 64, scale = 0.36, shift = {0, -5}}
+  }
+end
+
+-- The fields that all sheets have
+local function sheet(wagon, sprite, extra)
+  local result = {
+    priority = "very-low",
+    usage = "train",
+    width = sprite.width,
+    height = sprite.height,
+    line_length = sprite.line_length,
+    lines_per_file = sprite.lines_per_file,
+    scale = sprite.scale,
+    shift = sprite.shift,
+    filenames = {}
+  }
+  for i, file in ipairs(sprite.files) do result.filenames[i] = MOD .. "/graphics/entity/" .. wagon .. "/" .. file end
+  for key, value in pairs(extra or {}) do result[key] = value end
+  return result
+end
+
+-- A layer of the wagon itself. Front equals back, so 128 pictures are half a turn
+local function body_layer(wagon, sprite, extra)
+  local result = sheet(wagon, sprite, {dice = 4, direction_count = 128, allow_low_quality_rotation = true, back_equals_front = true})
+  for key, value in pairs(extra or {}) do result[key] = value end
+  return result
+end
+
+-- An animation named "<wagon>-<key>" that the script draws over the wagon. Most sheets have 128 directions for half a turn,
+-- which the game takes as 256 with every file listed twice. For other sheets, turn is their number of directions in a full turn.
+local function part(wagon, key, sprite, frames, extra, turn)
+  local result = sheet(wagon, sprite, extra)
+  result.type, result.name, result.frame_count, result.direction_count = "rotated-animation", wagon .. "-" .. key, frames, turn or 256
+  if not turn then
+    for i = 1, #sprite.files do table.insert(result.filenames, result.filenames[i]) end
+  end
+  return result
+end
+
+-- Draws the machine on the wagon, and adds its moving part and lights if it has them
+function sprites.apply(entity)
+  local wagon, description = entity.name, described(entity.name)
+  local layers = entity.pictures.rotated.layers
+  table.insert(layers, body_layer(wagon, description.body))
+  table.insert(layers, body_layer(wagon, description.shadow, {draw_as_shadow = true}))
+  -- On ramps the game draws other pictures: 40 slopes pointing north, then 40 pointing east
+  local sloped = entity.pictures.sloped
+  if sloped and description.slope then
+    local extra = {direction_count = 80, back_equals_front = false, allow_low_quality_rotation = false}
+    table.insert(sloped.layers, body_layer(wagon, description.slope, extra))
+    extra.draw_as_shadow = true
+    table.insert(sloped.layers, body_layer(wagon, description.slope_shadow, extra))
+  end
+  -- The opening doors are the wagon's roof and would be drawn over the machine
+  entity.horizontal_doors = nil
+  entity.vertical_doors = nil
+
+  local motion = description.motion
+  if motion then
+    local frames = motion.frame_count or #motion.files * motion.line_length * motion.lines_per_file / 128
+    data:extend({part(wagon, "motion", motion, frames, nil, motion.direction_count)})
+  end
+  -- White, tinted by scripts/effects/lab.lua
+  for i, light in ipairs(description.lights or {}) do
+    data:extend({part(wagon, "light-" .. i, light, 1, {blend_mode = "additive", draw_as_glow = true})})
+  end
+end
+
+-- The dish of the radar wagon: one full turn, the same for every direction of the wagon, because the dish turns on its own
+function sprites.radar_dish()
+  local description = described("radar-wagon", "dish")
+  local layers = {}
+  for i, sprite in ipairs({description.dish, description.shadow}) do
+    layers[i] = {
+      filename = MOD .. "/graphics/entity/radar-wagon/" .. sprite.file,
+      priority = "low",
+      width = sprite.width,
+      height = sprite.height,
+      scale = sprite.scale,
+      shift = sprite.shift,
+      frame_count = 64,
+      line_length = 8,
+      draw_as_shadow = i == 2
+    }
+  end
+  return {{type = "animation", name = "radar-wagon-dish", layers = layers}}
+end
+
+-- Ore, glow and smoke of a smelting wagon
+function sprites.smelting_effects(wagon)
+  local description = described(wagon)
+  local result = {
+    part(wagon, "ore", description.ore, 1),
+    part(wagon, "pour", description.pour, 6),
+    part(wagon, "fire", description.fire, 16, {draw_as_glow = true}),
+    part(wagon, "light", description.light, 1, {draw_as_glow = true, blend_mode = "additive"})
+  }
+  if wagon == "burner-wagon" then
+    local smoke = table.deepcopy(data.raw["trivial-smoke"]["smoke"])
+    smoke.name = "burner-wagon-smoke"
+    table.insert(result, smoke)
+  end
+  return result
+end
+
+-- Ore in the bins and on the conveyors of the mining wagon. Each sheet shows one of the two ends, for a full turn
+function sprites.mining_ore()
+  local description, result = described("mining-wagon"), {}
+  for i, key in ipairs({"ore", "ore2", "belt", "belt2"}) do
+    result[i] = part("mining-wagon", key, description[key], 8, nil, 128)
+  end
+  return result
+end
+
+-- The smoke of the standalone buildings, moved so that its foot is at the target
+function sprites.refinery_effects()
+  return {
+    part("refinery-wagon", "fluid", described("refinery-wagon").fluid, 12),
+    util.sprite_load(BASE .. "oil-refinery/oil-refinery-fire-smoke", {
+      type = "animation", name = "refinery-wagon-smoke", scale = 0.5, frame_count = 20
+    }),
+    util.sprite_load(BASE .. "oil-refinery/oil-refinery-fire-light", {
+      type = "animation", name = "refinery-wagon-flame", scale = 0.5, frame_count = 20, blend_mode = "additive", draw_as_glow = true
+    })
+  }
+end
+
+function sprites.chemical_effects()
+  local description = described("chemical-wagon")
+  return {
+    part("chemical-wagon", "fluid", description.fluid, 12),
+    part("chemical-wagon", "foam", description.foam, 12),
+    part("chemical-wagon", "vat", description.vat, 1),
+    {
+      type = "animation", name = "chemical-wagon-smoke-outer", filename = BASE .. "chemical-plant/chemical-plant-smoke-outer.png",
+      frame_count = 47, line_length = 16, width = 90, height = 188, shift = util.by_pixel(-2, -40), scale = 0.5
+    },
+    {
+      type = "animation", name = "chemical-wagon-smoke-inner", filename = BASE .. "chemical-plant/chemical-plant-smoke-inner.png",
+      frame_count = 47, line_length = 16, width = 40, height = 84, shift = util.by_pixel(0, -14), scale = 0.5
+    }
+  }
+end
+
+function sprites.power_plant_effects()
+  local wagon = "power-plant-wagon"
+  -- Frame 7 is empty: bursts of sparks with pauses between them
+  local sparks = part(wagon, "sparks", described(wagon).sparks, 7, {
+    draw_as_glow = true,
+    frame_sequence = {
+      1, 2, 1, 7, 7, 7, 7, 7, 3, 4, 7, 7, 7, 7, 7, 7, 7, 5, 6, 2, 7, 7, 7, 7, 7, 4, 3, 4, 7, 7, 7, 7, 7, 7, 7, 7, 6, 1, 7, 7
+    }
+  }, 128)
+  sparks.filenames[2] = sparks.filenames[1]
+
+  local smoke = table.deepcopy(data.raw["trivial-smoke"]["train-smoke"])
+  smoke.name = wagon .. "-smoke"
+  smoke.color = {r = 0.22, g = 0.21, b = 0.2, a = 0.35}
+  smoke.start_scale, smoke.end_scale = 0.2, 0.9
+  return {sparks, smoke}
+end
+
+return sprites

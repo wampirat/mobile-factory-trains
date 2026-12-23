@@ -1,15 +1,15 @@
 ---
 name: test-in-game
-description: Test the Mobile Factory Trains mod in the real Factorio without touching the user's own game - run the smoke test of all wagons and take screenshots on level, diagonal, elevated and ramp tracks. Use after changing the mod's Lua, prototypes or graphics, when a wagon has to be seen in the game, or when asked to test or show it ("przetestuj moda", "sprawdź w grze", "zrób zrzuty"). Not for installing the mod for the user, that is deploy-mod.
+description: Test the Mobile Factory Trains mod in the real Factorio without touching the user's own game - run the tests of all wagons and rules and take screenshots on level, diagonal, elevated and ramp tracks. Use after changing the mod's Lua, prototypes or graphics, when a wagon has to be seen in the game, or when asked to test or show it ("przetestuj moda", "sprawdź w grze", "zrób zrzuty"). Not for installing the mod for the user, that is deploy-mod.
 ---
 
 # Test the mod in the game
 
-Both scripts start their own game with their own mods, saves and settings in `.factorio-test\`. Do not write another copy of them: use the parameters, or your own scene.
+The scripts start their own game with their own mods, saves and settings in `.factorio-test\`. Do not write another copy of them: use the parameters, or your own scene.
 
 | Changed | Run |
 |---|---|
-| Lua or prototypes | `dev/test.ps1` (about 2 minutes, `-Variant base` is faster) |
+| Lua or prototypes | `dev/test.ps1` (`-Variant base` and `-Test cases` run less) |
 | Graphics, positions, layers, effects | `dev/shoot.ps1` and `dev/shoot.ps1 -Elevated` |
 
 ```powershell
@@ -25,7 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File dev/shoot.ps1 -Wagon lab-wag
 
 ## What the standard runs do not show
 
-The smoke test does not cover the GUI or looks. In the screenshots machines have power but no recipe or fuel, and trains stand still. For a working machine, night, or a moving train, copy `dev/mobile-factory-trains-shots` to your scratchpad, change it and pass it with `-Scene`, with `-Ticks` when it needs longer than 200. A scene must:
+The tests do not cover the GUI or looks. In the screenshots machines have power but no recipe or fuel, and trains stand still. For a working machine, night, or a moving train, copy `dev/mobile-factory-trains-shots` to your scratchpad, change it and pass it with `-Scene`, with `-Ticks` when it needs longer than 200. A scene must:
 
 - have the folder name equal to its mod name, and log `SHOT DONE` some ticks after its last screenshot;
 - log `SHOT FAIL <why>` for whatever went wrong, for example when `create_entity` returns nil;

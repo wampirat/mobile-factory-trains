@@ -71,7 +71,7 @@ if __name__ == "__main__":
     sheet = Image.new("RGBA", (1920, 920 + 300), SAND + (255,))
     for k, i in enumerate(dirs):
         sheet.paste(cell(i), (k % 3 * 640, k // 3 * 460))
-    # icon, as layered in wagon-graphics.lua, at 4x and at inventory size
+    # icon, as layered in prototypes/sprites.lua, at 4x and at inventory size
     base = Image.open(f"{data}/base/graphics/icons/cargo-wagon.png").convert("RGBA").crop((0, 0, 64, 64))
     top = Image.open(f"{mod}/graphics/icons/{name}-machine.png").convert("RGBA").crop((0, 0, 64, 64)).resize((46, 46), Image.Resampling.LANCZOS)
     icon = Image.new("RGBA", (80, 80))
