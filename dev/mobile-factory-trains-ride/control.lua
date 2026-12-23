@@ -1,0 +1,79 @@
+-- Development-only scene: a working wagon drives up a ramp to the north, east, south and west. Run it with
+-- dev/shoot.ps1 -Elevated -Wagon <wagon> -Scene dev/mobile-factory-trains-ride -Ticks 330
+-- Pictures: <n|e|s|w>-<tick>.png, one every EVERY ticks. Every second track has the wagon the other way round.
+local options = require("options")
+local D = defines.direction
+local TRACKS = {{"n", D.north, 0, -1}, {"e", D.east, 1, 0}, {"s", D.south, 0, 1}, {"w", D.west, -1, 0}}
+local CELL, START, FIRST, LAST, EVERY, SPEED = 48, 14, 120, 280, 2, 0.18
+
+local function feed(wagon, machine)
+    local name = wagon.name
+    if name == "mining-wagon" then wagon.insert{name = "iron-ore", count = 170}
+    elseif name == "refinery-wagon" then machine.set_recipe("basic-oil-processing") machine.insert_fluid{name = "crude-oil", amount = 1000}
+    elseif name == "chemical-wagon" then
+        machine.set_recipe("plastic-bar") machine.insert{name = "coal", count = 50} machine.insert_fluid{name = "petroleum-gas", amount = 1000}
+    elseif name == "furnace-wagon" then machine.set_recipe("iron-plate") machine.insert{name = "iron-ore", count = 100}
+    elseif name == "burner-wagon" then machine.set_recipe("copper-plate") machine.insert{name = "coal", count = 20} machine.insert{name = "copper-ore", count = 100} end
+end
+
+script.on_init(function()
+    local name = next(options.wagons)
+    local surface = game.create_surface("ride", {width = 4 * CELL + 64, height = CELL + 64, default_enable_all_autoplace_controls = false,
+        autoplace_settings = {entity = {treat_missing_as_default = false}, decorative = {treat_missing_as_default = false}}})
+    surface.request_to_generate_chunks({0, 0}, 5) surface.force_generate_chunk_requests()
+    surface.always_day = true
+    local tiles = {}
+    for x = -2 * CELL - 20, 2 * CELL + 20 do for y = -CELL, CELL do tiles[#tiles + 1] = {name = "dirt-4", position = {x, y}} end end
+    surface.set_tiles(tiles)
+    for _, e in pairs(surface.find_entities()) do e.destroy() end
+    for _, technology in pairs(game.forces.player.technologies) do technology.researched = true end
+    storage.surface, storage.rides = surface, {}
+    for i, track in ipairs(TRACKS) do
+        local key, direction, vx, vy = table.unpack(track)
+        local cx, cy = (i - 2.5) * CELL + math.abs(vy), math.abs(vx)
+        local function put(entity, along, side, dir)
+            local e = surface.create_entity{name = entity, position = {cx + vx * along + vy * side, cy + vy * along + vx * side}, direction = dir or 0, force = "player"}
+            if not e then log("SHOT FAIL " .. entity .. " on track " .. key) end
+            return e
+        end
+        put("rail-ramp", 0, 0, direction)
+        for k = 9, 21, 2 do put("straight-rail", -k, 0, direction % 8) put("elevated-straight-rail", k, 0, direction % 8) end
+        put("rail-support", 18, 0, direction % 8)
+        local resource = name == "mining-wagon" and "iron-ore" or name == "pumpjack-wagon" and "crude-oil"
+        for k = -20, 20 do for side = -1, 1 do
+            if resource then surface.create_entity{name = resource, position = {cx + vx * k + vy * side, cy + vy * k + vx * side}, amount = 1000000} end
+        end end
+        for k = -16, 16, 16 do put("substation", k, 6) end
+        local power = put("electric-energy-interface", 8, 6)
+        power.power_production, power.electric_buffer_size, power.energy = 1e6, 1e8, 1e8
+        local wagon = surface.create_entity{name = name, position = {cx - vx * START, cy - vy * START}, direction = (direction + i % 2 * 8) % 16, force = "player", raise_built = true}
+        if wagon then storage.rides[#storage.rides + 1] = {key = key, wagon = wagon, up = i % 2 == 0 and 1 or -1, x = cx, y = cy} else log("SHOT FAIL no wagon on track " .. key) end
+    end
+end)
+
+script.on_event(defines.events.on_tick, function(event)
+    local tick = event.tick
+    for _, ride in pairs(storage.rides) do
+        local wagon = ride.wagon
+        if tick == 30 then
+            local machine = wagon.surface.find_entities_filtered{name = wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+            if machine then feed(wagon, machine) else log("SHOT FAIL no machine on track " .. ride.key) end
+        end
+        if tick >= FIRST and tick <= LAST then
+            wagon.train.manual_mode = true
+            wagon.train.speed = SPEED * ride.up
+            if tick % EVERY == 0 then
+                game.take_screenshot{surface = wagon.surface, position = {ride.x, ride.y - 1.5}, zoom = options.zoom, path = string.format("%s-%03d.png", ride.key, tick),
+                    resolution = (ride.key == "n" or ride.key == "s") and {320 * options.zoom, 1100 * options.zoom} or {1100 * options.zoom, 400 * options.zoom},
+                    show_entity_info = false, force_render = true, daytime = 0}
+            end
+            if tick % 40 == 0 then
+                local machine = wagon.surface.find_entities_filtered{type = {"mining-drill", "assembling-machine", "furnace", "lab", "generator", "radar", "reactor", "boiler"}, position = wagon.draw_data.position, radius = 3}[1]
+                local status = "?"
+                for key, value in pairs(defines.entity_status) do if machine and machine.status == value then status = key end end
+                log(string.format("SHOT INFO %s tick %d slope %.3f height %.2f %s", ride.key, tick, wagon.draw_data.slope, wagon.draw_data.height, status))
+            end
+        end
+    end
+    if tick == LAST + 5 then game.set_wait_for_screenshots_to_finish() elseif tick == LAST + 30 then log("SHOT DONE") end
+end)
