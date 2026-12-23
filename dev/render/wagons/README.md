@@ -1,6 +1,6 @@
 # Final models of the wagons with effects
 
-Each folder has the exact renderer and packers that made the sheets in the mod, because their effects needed changes in the renderer. In each `scenes.h` only the wagon of the folder counts; the others there are old versions. The assembler is in `dev/render/scenes.h`.
+Each folder has the exact renderer and packers that made the sheets in the mod, because their effects needed changes in the renderer. In each `scenes.h` only the wagon of the folder counts; the others there are old versions.
 
 Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from `dev/render/quant.cpp`):
 
@@ -11,6 +11,7 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 
 | Folder | Wagons | Modes | Packing |
 |---|---|---|---|
+| `assembler-wagons` | `assembler-wagon-1`, `assembler-wagon-2`, `assembler-wagon` | `body`, `slope`, `icon`; `works`, `arm` (used by all three), `pistons` and `gauge` only for `assembler-wagon` | `pack.py` |
 | `centrifuge-and-beacon-wagons` | `centrifuge-wagon`, `beacon-wagon` | `body`, `slope`, `icon` and the names in `PARTS`; `render.sh` does all, also a draft of a few directions | `pack.py` |
 | `defense-wagon` | `defense-wagon` | `body`, `slope`, `icon`; `head` and `lens` in own folders | `pack_body.py`, `pack_turret.py` |
 | `fluid-machine-wagons` | `refinery-wagon`, `chemical-wagon` | `body`, `fluid`, `motion`, `slope`, `icon` | `pack.py` |

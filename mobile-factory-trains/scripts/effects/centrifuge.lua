@@ -21,7 +21,7 @@ function centrifuge.update(unit)
         end
         fx.drums[i], fx.glows[i], fx.cores[i] = draw("drum"), draw("glow", false), draw("core") -- drawn in this order
     end
-    fx.light = rendering.draw_light{sprite = "utility/light_medium", color = LIGHT, intensity = 0, scale = 1.2, target = wagon, surface = wagon.surface, visible = false}
+    fx.light = parts.attach_upright(wagon, rendering.draw_light{sprite = "utility/light_medium", color = LIGHT, intensity = 0, scale = 1.2, target = wagon, surface = wagon.surface, visible = false})
     fx.power, fx.step = 0, 0
     parts.set(unit, {fx.drums[1], fx.drums[2], fx.drums[3], fx.cores[1], fx.cores[2], fx.cores[3]})
 end

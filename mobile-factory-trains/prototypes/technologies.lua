@@ -18,7 +18,9 @@ local technologies = {
   {name = "mobile-chemistry-wagons", wagons = {"refinery-wagon", "chemical-wagon"}, after = {"railway", "oil-processing"}, count = 200, packs = BLUE},
   {name = "mobile-pumpjack-wagon", wagons = {"pumpjack-wagon"}, after = {"mobile-mining-wagon", "oil-processing"}, count = 200, packs = BLUE},
   {name = "mobile-research-wagons", wagons = {"lab-wagon"}, after = {"railway", "chemical-science-pack"}, count = 200, packs = BLUE},
-  {name = "mobile-assembly-wagons", wagons = {"assembler-wagon"}, after = {"railway", "automation-3"}, count = 250, packs = PURPLE, time = 45}
+  {name = "mobile-basic-assembly-wagons", wagons = {"assembler-wagon-1"}, after = {"railway", "automation"}, count = 75, packs = RED_GREEN},
+  {name = "mobile-improved-assembly-wagons", wagons = {"assembler-wagon-2"}, after = {"mobile-basic-assembly-wagons", "automation-2"}, count = 150, packs = RED_GREEN},
+  {name = "mobile-assembly-wagons", wagons = {"assembler-wagon"}, after = {"mobile-improved-assembly-wagons", "automation-3"}, count = 250, packs = PURPLE, time = 45}
 }
 
 for _, technology in pairs(technologies) do

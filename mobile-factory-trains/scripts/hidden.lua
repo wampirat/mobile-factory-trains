@@ -3,9 +3,32 @@ local wires = require("scripts.wires")
 
 local hidden = {}
 
+local shifts = {} -- vertical_selection_shift of each wagon. Depends only on the prototypes, so it need not be saved
+
+-- The game draws the wagons of a train up to more than half a tile away from wagon.position after a curve, and they stay so when
+-- the train stops on the straight track behind it. This is how far, in x and y.
+-- A wagon without this slip is not drawn at wagon.position either, but further south along its track, by up to the selection shift.
+function hidden.slip_of(wagon)
+    local drawn, position, shift = wagon.draw_data, wagon.position, shifts[wagon.name]
+    if not shift then
+        shift = -(wagon.prototype.vertical_selection_shift or 0)
+        shifts[wagon.name] = shift
+    end
+    local angle = drawn.orientation * 2 * math.pi
+    local s, c = math.sin(angle), math.cos(angle)
+    -- The drawn position is raised on elevated rails
+    return drawn.position.x - position.x + shift * c * s, drawn.position.y + drawn.height - position.y - shift * c * c
+end
+
+-- Where the middle of the wagon is for the player
+function hidden.position_of(wagon)
+    local position, x, y = wagon.position, hidden.slip_of(wagon)
+    return {x = position.x + x, y = position.y + y}
+end
+
 function hidden.create(name, wagon, direction)
     local entity = wagon.surface.create_entity{
-        name = name, position = wagon.position, direction = direction, force = wagon.force,
+        name = name, position = hidden.position_of(wagon), direction = direction, force = wagon.force,
         create_build_effect_smoke = false, auto_connect = false
     }
     entity.destructible = false
