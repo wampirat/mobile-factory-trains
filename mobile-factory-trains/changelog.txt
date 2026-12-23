@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.5.0
+Date: 2026-12-23
+  Features:
+    - Wagons have qualities when the Quality mod is on. A better wagon has more health and cargo space, and its machine works as much better as the same machine of that quality on the ground
+    - The descriptions of wagons show what their machine does at each quality
+    - Upgrading a wagon, with an upgrade planner or by building over it, keeps the recipe, modules and contents of its machine
+---------------------------------------------------------------------------------------------------
 Version: 1.4.0
 Date: 2026-12-23
   Graphics:

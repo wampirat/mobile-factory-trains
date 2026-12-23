@@ -17,6 +17,8 @@ for _, wagon in pairs(wagons) do
   entity.icon, entity.icons = nil, icons
   entity.icon_draw_specification = {scale = 0.8, shift = {0, -0.5}}
   if wagon.base == "fluid-wagon" then entity.capacity = wagon.capacity else entity.inventory_size = wagon.slots end
+  -- What the Quality mod does to the wagons of the game, but later than here. The hidden machines need nothing like that
+  if mods["quality"] then entity[wagon.base == "fluid-wagon" and "quality_affects_capacity" or "quality_affects_inventory_size"] = true end
   for key, value in pairs(wagon.fields or {}) do entity[key] = value end
   sprites.apply(entity)
 
