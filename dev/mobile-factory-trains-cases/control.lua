@@ -426,6 +426,26 @@ local CASES = {
             check("one for each slope", table_size(c.pictures) > 15, table_size(c.pictures))
             check("and the usual ones after it", c.on_ramp == 0 and c.level >= 3, {c.on_ramp, c.level})
         end},
+    {name = "drill on a ramp turns only while it mines", elevated = true, ticks = 200,
+        build = function(x, c)
+            put("rail-ramp", x, 0)
+            for dx = -2, 2 do for y = -3, 3 do put("iron-ore", x + dx, y, {amount = 10000}) end end
+            power(x, 0)
+            c.wagon = put("mining-wagon", x, 0)
+        end,
+        each = function(c, tick)
+            for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
+                if object.type == "animation" and object.target.entity == c.wagon and object.animation == "mining-wagon-motion-ramp" then c.drill = object end
+            end
+            if tick == 100 then
+                c.turned = c.drill and c.drill.visible and c.drill.animation_speed > 0
+                for _, pole in pairs(surface.find_entities_filtered{name = "substation", position = {c.wagon.position.x + 6, 0}, radius = 2}) do pole.destroy() end
+            end
+        end,
+        check = function(c)
+            check("turns with power", c.turned)
+            check("stands still without it, and can be seen", c.drill and c.drill.visible and c.drill.animation_speed == 0, hidden(c.wagon).status)
+        end},
     {name = "tender", ticks = 60,
         build = function(x, c)
             track(x)
