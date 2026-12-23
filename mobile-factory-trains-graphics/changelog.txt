@@ -4,6 +4,11 @@ Date: 2026-12-23
   Graphics:
     - Graphics of the centrifuge wagon and the beacon wagon
 ---------------------------------------------------------------------------------------------------
+Version: 1.2.0
+Date: 2026-12-23
+  Graphics:
+    - Graphics of the roboport wagon and the accumulator wagon
+---------------------------------------------------------------------------------------------------
 Version: 1.1.0
 Date: 2026-12-23
   Graphics:
