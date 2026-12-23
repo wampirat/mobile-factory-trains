@@ -32,7 +32,8 @@ static float gear(V p, V c, float R, float hz, int n, int holes, float an0) {
 }
 // Robot arm on the front end. turn goes from 0 to 1: it takes a plate from the stack and puts it into the crate
 static const V ARM{125, 0, 118};
-static void arm(H& h, V r) {
+struct Pose { V shoulder, elbow, tip, dir; };
+static Pose pose() {
   const float t = turn;
   auto ease = [](float x) { x = cl(x); return x * x * (3 - 2 * x); };
   float go = t < .5f ? ease((t - .10f) / .34f) : 1 - ease((t - .60f) / .34f);
@@ -40,6 +41,11 @@ static void arm(H& h, V r) {
   float an = 2.72f + (-.36f - 2.72f) * go;
   V dir{cosf(an), sinf(an), 0};
   V shoulder = ARM + V{0, 0, 16}, tip = ARM + dir * 28 + V{0, 0, 32 - 14 * down}, elbow = ARM + dir * 8 + V{0, 0, 42 - 6 * down};
+  return {shoulder, elbow, tip, dir};
+}
+static void arm(H& h, V r) {
+  const float t = turn;
+  const Pose q = pose(); const V shoulder = q.shoulder, elbow = q.elbow, tip = q.tip;
   h.add(cylz(r, ARM + V{0, 0, 11}, 8, 4), YELLOW + MOVING);
   h.add(caps(r, shoulder, elbow, 4.2f), YELLOW + MOVING);
   h.add(ball(r, elbow, 5), STEEL + MOVING);
@@ -105,6 +111,33 @@ static void panel(H& h, V s) {
   h.add(caps(p, {-5, -7, 5}, {-3, -4, 5}, .7f), RED);
   h.add(cylz(p, {5, -6, 3}, 2.4f, 2.2f), RED); h.add(cylz(p, {11, -6, 3}, 2.4f, 2.2f), YELLOW);
   h.add(caps(p, {19, -9, 3}, {19, -3, 7}, 1.3f), STEEL); h.add(ball(p, {19, -3, 7}, 2.2f), RED);
+}
+// The place on a moving part where it was at rest, for its texture. Otherwise the dirt stays in place while the part moves, and the part
+// seems to shimmer. Wheels repeat their texture, so that the loop has no jump
+static V wheel(V d, float turned, float step) {
+  float ro = hypotf(d.x, d.y), an = atan2f(d.y, d.x) - turned; an -= step * roundf(an / step);
+  return {ro * cosf(an), ro * sinf(an), d.z};
+}
+static V atRest(V m, int material) {
+  const P3 q(m); const float pi = 3.14159265f;
+  if (fabsf(m.x) < 70) {
+    const float A = turn * 4 * pi / GEAR_TEETH;
+    if (material == COPPER) return wheel(q.r - V{27.6f, 6.5f, 0}, -A * GEAR_TEETH / SIDE_TEETH, pi / 2);
+    if (material == METAL && hypotf(m.x, m.y) < 19.8f) return wheel(m, A, pi / 3);
+    if (material == METAL && hypotf(q.s.x + 33, q.s.y - 17.5f) < 8.5f) return wheel(q.s - V{-33, 17.5f, 0}, turn * pi / 2, pi / 2);
+    return q.s - V{5 * cosf(turn * 2 * pi), 0, 0};
+  }
+  if (m.z > 112) {
+    const Pose o = pose(); const V r = q.r, across{-o.dir.y, o.dir.x, 0};
+    const bool upper = caps(r, o.shoulder, o.elbow, 4.2f) < caps(r, o.elbow, o.tip + V{0, 0, 6}, 3.1f);
+    const V from = upper ? o.shoulder : o.tip + V{0, 0, 6}, d = norm(o.elbow - from);
+    const V l = material == YELLOW ? V{dot(r - from, d), dot(r - from, across), dot(r - from, cross(d, across))}
+                                   : V{dot(r - from, o.dir), dot(r - from, across), r.z - from.z};
+    return l + V{upper ? 0.f : 60.f, 0, 0};
+  }
+  V w = onWall(q.a);
+  int i = (int)cl(roundf((w.x - PISTON[0]) / 21), 0, 2);
+  return w - V{0, 9 * cosf((turn + i / 3.f) * 2 * pi), 0};
 }
 static H assembler(V p) {
   H h{1e9f, NONE}; P3 q(p); V a = q.a, s = q.s, r = q.r;

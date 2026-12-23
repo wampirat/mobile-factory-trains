@@ -195,6 +195,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   if (h.m == WAGON) return {0, 0, 0, cl((1 - (.38f + .62f * sh) * (.3f + .7f * ao)) * .9f) * sstep(52, 66, w.model(p).z) * (1 - sstep(176, 190, fabsf(w.model(p).x)))};
 
   V m = w.model(p);
+  if (moving) m = atRest(m, h.m);
   float grime = fbm(m * .09f), fine = fbm(m * .55f), tiny = noise(m * 1.3f);
   float edge = cl((D(p - n * 1.8f) + 1.8f) / 1.4f);  // > 0 close to outer edges
   V alb, bare{.40f, .38f, .36f}; V glow{0, 0, 0}; float spec = .3f, gloss = 24, metal = 0;
@@ -335,7 +336,10 @@ int main(int c, char** v) {
         for (int f = 0; f < N; f++) for (int y = 0; y < Hh; y++) for (int x = 0; x < W; x++) {
           turn = (float)f / N;
           V c{0, 0, 0}; float al = 0; unsigned char* o = &b[((f * Hh + y) * W + x) * 4];
-          for (int q = 0; q < ss * ss; q++) {
+          for (int k = 0; k < ss * ss; k++) {
+            if (ss == 3 && k == 4 && al < 1e-3f) break;  // corners first: skip the rest where nothing is there
+            static const int order[9] = {0, 2, 6, 8, 1, 3, 4, 5, 7};
+            const int q = ss == 3 ? order[k] : k;
             float X = cx + x + (q % ss + .5f) / ss, Y = cy + y + (q / ss + .5f) / ss;
             RGBA s = shade(w, X, Y);
             c = c + V{s.r, s.g, s.b} * s.a; al += s.a;
