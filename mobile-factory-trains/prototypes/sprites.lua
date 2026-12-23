@@ -55,7 +55,8 @@ end
 -- Wagons whose parts have pictures for ramps, ramp.lua
 local WITH_RAMPS = {
   "tender-wagon", "burner-wagon", "furnace-wagon", "assembler-wagon", "power-plant-wagon", "reactor-wagon", "lab-wagon",
-  "refinery-wagon", "chemical-wagon", "radar-wagon", "mining-wagon"
+  "refinery-wagon", "chemical-wagon", "radar-wagon", "mining-wagon",
+  "roboport-wagon", "accumulator-wagon", "centrifuge-wagon", "beacon-wagon"
 }
 
 -- The same parts on ramps, "<wagon>-<key>-ramp": the directions are the 80 slopes, for scripts/effects/parts.lua.

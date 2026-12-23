@@ -5,6 +5,7 @@ local logistics = require("scripts.logistics")
 local rules = require("scripts.roboport")
 local roboport = {PULSE_TICKS = 4, move = parts.follow}
 
+parts.use_ramps("roboport-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.roboport-wagon.ramp"))
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.roboport-wagon.points")
 local ENDS = {0, 0.5}
 local LAST_DOOR = 7          -- pictures of the door go from 0, closed, to this one

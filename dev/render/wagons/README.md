@@ -9,7 +9,7 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 
 `slope` always goes into `<frames dir>/slope`, and so does `ramp-body`, and `icon` is rendered with a single frame number instead of `all`. Create the folders first.
 
-For ramps there are the modes `ramp-<mode>`, for all modes of the table that draw moving parts, and `ramp-body`, the wagon without them. Pack them with `../pack_ramp.py`, after the usual packing. `ramp-body` takes the place of `slope` on the wagons that always show their moving parts: both fluid machine wagons, furnace, power plant, reactor, all assemblers and radar. The lights of the lab are `ramp-whole`.
+For ramps there are the modes `ramp-<mode>`, for all modes of the table that draw moving parts, and `ramp-body`, the wagon without them. Pack them with `../pack_ramp.py`, after the usual packing. `ramp-body` takes the place of `slope` on the wagons that always show their moving parts: both fluid machine wagons, furnace, power plant, reactor, all assemblers, radar, roboport, centrifuge and beacon. The lights of the lab are `ramp-whole`.
 
 | Folder | Wagons | Modes | Packing |
 |---|---|---|---|
