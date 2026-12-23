@@ -26,7 +26,7 @@ function wires.connect_train(units)
     for _, unit in ipairs(units) do
         for _, connector in pairs(unit.pole.get_wire_connectors(false)) do
             connector.disconnect_all(BY_SCRIPT)
-            connector.disconnect_all() -- by players or older versions
+            connector.disconnect_all() -- by players
         end
     end
     for i, unit in ipairs(units) do

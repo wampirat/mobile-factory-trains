@@ -5,6 +5,7 @@ Date: 2026-12-23
     - Rewrote the code of the mod. Trains with its wagons take less time to calculate, and trains without them almost none
     - Clicking the pumpjack wagon opens its pump, with the module slots and a button that empties it
     - The mining wagon has 5 cargo slots, so ores from a mixed deposit no longer block each other
+    - Saves from older versions load, but the machines in wagons start empty: set their recipes, modules and fuel again
   Bugfixes:
     - Fixed that the parts of a train stayed on one power and circuit network after they were uncoupled
     - Fixed that power poles built by players connected to trains
