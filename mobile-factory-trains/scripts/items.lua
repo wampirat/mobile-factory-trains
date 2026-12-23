@@ -7,7 +7,7 @@ local CRAFT_TICKS = 30      -- and a fast one of as many as it can finish in two
 local FUEL = 5              -- a reactor keeps this many fuel cells, the others stay in the cargo
 local SCIENCE_PACKS = 20    -- and a lab this many packs of each kind, so that the labs of a train share them
 
--- What a machine wants: an inventory for it, and a list of {name, quality, count}. Without a quality any will do.
+-- What a machine wants: an inventory for it, and a list of {name, quality, count, own}. Without a quality any will do. own = only from its own wagon.
 
 function items.for_recipe(machine)
     local recipe, quality = machine.get_recipe()
@@ -88,11 +88,12 @@ local function move(from, to, name, quality, count)
 end
 items.move = move
 
--- Brings a machine what it wants. stocks = where from, the first ones first
+-- Brings a machine what it wants. stocks = where from: its own wagon, then the others
 function items.supply(input, wanted, stocks)
     for _, want in ipairs(wanted) do
         local missing = want.count
-        for _, stock in ipairs(stocks) do
+        for i, stock in ipairs(stocks) do
+            if want.own and i > 1 then break end
             for _, item in ipairs(stock.contents) do
                 if missing > 0 and item.name == want.name and (not want.quality or item.quality == want.quality) then
                     missing = missing - move(stock.inventory, input, item.name, item.quality, missing)

@@ -4,6 +4,6 @@
   "title": "Mobile Factory Trains screenshots",
   "author": "wampir",
   "factorio_version": "2.1",
-  "dependencies": ["base >= 2.1.28", "mobile-factory-trains", "(?) elevated-rails"],
+  "dependencies": ["base >= 2.1.28", "mobile-factory-trains", "? mobile-factory-trains-recycler", "(?) elevated-rails"],
   "description": "Development only. Puts the wagons on tracks and takes screenshots. Not part of the released mod."
 }

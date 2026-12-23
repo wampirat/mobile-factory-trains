@@ -1,4 +1,4 @@
-# Builds the zips of both mods and copies them into Factorio's mods folder.
+# Builds the zips of the mods and copies them into Factorio's mods folder.
 # The graphics are packed and copied only when their files changed.
 param([string]$ModsDir = "$env:APPDATA\Factorio\mods")
 $ErrorActionPreference = 'Stop'
@@ -13,23 +13,30 @@ $cli = Get-ChildItem "$env:USERPROFILE\.vscode\extensions\justarandomgeek.factor
 if (-not $cli) { throw 'Factorio Modding Tool Kit extension for VS Code not found.' }
 
 $infos = @{}
-foreach ($name in 'mobile-factory-trains-graphics', 'mobile-factory-trains') {
+$pairs = @('mobile-factory-trains-graphics', 'mobile-factory-trains'), @('mobile-factory-trains-recycler-graphics', 'mobile-factory-trains-recycler')
+foreach ($name in $pairs | ForEach-Object { $_ }) {
     $infos[$name] = Get-Content "$root\$name\info.json" -Raw | ConvertFrom-Json
     if ($infos[$name].name -ne $name) { throw "$name\info.json has the name $($infos[$name].name)." }
 }
-$graphics = $infos['mobile-factory-trains-graphics']; $main = $infos['mobile-factory-trains']
 
-# The main mod must accept the version of the graphics
-$rule = @($main.dependencies | Where-Object { $_ -match '^mobile-factory-trains-graphics >= (\d+\.\d+\.\d+)$' })
-if ($rule.Count -ne 1) { throw 'The main mod needs exactly one dependency "mobile-factory-trains-graphics >= x.y.z".' }
-$least = $rule[0] -replace '.*>= ', ''
-if ([version]$graphics.version -lt [version]$least) { throw "The main mod needs graphics $least or newer, this is $($graphics.version)." }
+# Each mod must accept the version of its graphics, and the recycler that of the main mod
+function Assert-Accepts($mod, $needed) {
+    $rule = @($mod.dependencies | Where-Object { $_ -match "^$($needed.name) >= (\d+\.\d+\.\d+)$" })
+    if ($rule.Count -ne 1) { throw "$($mod.name) needs exactly one dependency ""$($needed.name) >= x.y.z""." }
+    $least = $rule[0] -replace '.*>= ', ''
+    if ([version]$needed.version -lt [version]$least) { throw "$($mod.name) needs $($needed.name) $least or newer, this is $($needed.version)." }
+}
+Assert-Accepts $infos['mobile-factory-trains-recycler'] $infos['mobile-factory-trains']
 
 # Published graphics must not change without a new version
-$tag = "graphics-v$($graphics.version)"
-if (git -C $root tag --list $tag) {
-    $changed = @(git -C $root diff --name-only $tag -- mobile-factory-trains-graphics) + @(git -C $root ls-files --others --exclude-standard -- mobile-factory-trains-graphics)
-    if ($changed.Count) { throw "The graphics changed since the released $tag. Raise their version. First changed file: $($changed[0])" }
+foreach ($pair in $pairs) {
+    $graphics = $infos[$pair[0]]
+    Assert-Accepts $infos[$pair[1]] $graphics
+    $tag = "$(if ($pair[0] -like '*recycler*') { 'recycler-' })graphics-v$($graphics.version)"
+    if (git -C $root tag --list $tag) {
+        $changed = @(git -C $root diff --name-only $tag -- $graphics.name) + @(git -C $root ls-files --others --exclude-standard -- $graphics.name)
+        if ($changed.Count) { throw "The graphics changed since the released $tag. Raise their version. First changed file: $($changed[0])" }
+    }
 }
 
 # One hash of the names and contents of all files of a folder
@@ -72,5 +79,7 @@ function Install-Mod($info, [bool]$onlyChanged) {
     }
 }
 
-Install-Mod $graphics $true
-Install-Mod $main $false
+foreach ($pair in $pairs) {
+    Install-Mod $infos[$pair[0]] $true
+    Install-Mod $infos[$pair[1]] $false
+}
