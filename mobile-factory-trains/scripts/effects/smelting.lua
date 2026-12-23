@@ -4,6 +4,9 @@ local parts = require("scripts.effects.parts")
 local smelting = {PULSE_TICKS = 6, move = parts.follow}
 
 local CHIMNEY = require("__mobile-factory-trains-graphics__.graphics.entity.burner-wagon.points").chimney
+for _, wagon in pairs({"burner-wagon", "furnace-wagon"}) do
+    parts.use_ramps(wagon, require("__mobile-factory-trains-graphics__.graphics.entity." .. wagon .. ".ramp"))
+end
 local POUR_SPEED = 0.15 -- frames per tick, 6 frames move the ore by a quarter of a tile
 
 -- speed = frames per tick while working, always = also shown, but still, while not working
@@ -70,7 +73,7 @@ end
 
 function smelting.pulse(unit)
     local fx = unit.fx
-    if unit.name == "burner-wagon" and fx.running and fx.level >= 0 then parts.puff(unit, "burner-wagon-smoke", CHIMNEY) end
+    if unit.name == "burner-wagon" and fx.running then parts.puff(unit, "burner-wagon-smoke", CHIMNEY) end
 end
 
 return smelting

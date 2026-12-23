@@ -8,6 +8,6 @@ return {
   end_glow = {files = {"centrifuge-wagon-end-glow-1.png"}, width = 176, height = 170, line_length = 32, lines_per_file = 32, scale = 0.5, shift = {0.0, -0.921875}},
   core = {files = {"centrifuge-wagon-core-1.png"}, width = 132, height = 115, line_length = 32, lines_per_file = 20, scale = 0.5, shift = {0.0, -1.3203125}},
   end_core = {files = {"centrifuge-wagon-end-core-1.png"}, width = 168, height = 162, line_length = 32, lines_per_file = 20, scale = 0.5, shift = {0.0, -1.15625}},
-  slope = {files = {"centrifuge-wagon-slope-1.png", "centrifuge-wagon-slope-2.png"}, width = 440, height = 465, line_length = 8, lines_per_file = 5, scale = 0.5, shift = {0.0, -0.5234375}},
-  slope_shadow = {files = {"centrifuge-wagon-slope-shadow-1.png"}, width = 195, height = 205, line_length = 8, lines_per_file = 10, scale = 1, shift = {0.859375, -0.015625}}
+  slope = {files = {"centrifuge-wagon-slope-1.png", "centrifuge-wagon-slope-2.png"}, width = 432, height = 459, line_length = 8, lines_per_file = 5, scale = 0.5, shift = {0.0, -0.5703125}},
+  slope_shadow = {files = {"centrifuge-wagon-slope-shadow-1.png"}, width = 195, height = 201, line_length = 8, lines_per_file = 10, scale = 1, shift = {0.859375, -0.015625}}
 }

@@ -1,7 +1,8 @@
 -- Lights of the lab wagon: the dome shimmers and the diodes blink in the colours of the science packs being researched.
 -- Animations "lab-wagon-light-1" to "-3" are bands around the dome, "-4" to "-6" are groups of diodes.
 local parts = require("scripts.effects.parts")
-local lab = {PULSE_TICKS = 6}
+local lab = {PULSE_TICKS = 6, move = parts.follow}
+parts.use_ramps("lab-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.lab-wagon.ramp"))
 
 local VIEW = 150        -- labs further than this from every player are left alone, in tiles
 local DOME_TURN = 240   -- ticks in which one colour takes the place of the next one on the dome
@@ -76,7 +77,7 @@ end
 function lab.update(unit)
   local fx, wagon = unit.fx, unit.wagon
   if fx.lights then return end
-  fx.lights, fx.lit, fx.elevated = {}, false, false
+  fx.lights, fx.lit = {}, false
   for i = 1, 6 do fx.lights[i] = parts.draw(wagon, "lab-wagon-light-" .. i, {light_mode = "glow", visible = false}) end
   fx.lights[GLOW] = parts.attach_upright(wagon, rendering.draw_light{
     sprite = "utility/light_medium", scale = 0.9, intensity = 0.55, minimum_darkness = 0.2,
@@ -84,10 +85,12 @@ function lab.update(unit)
   }, {0, -1.5})
 end
 
-local function switch(fx, on)
-  if fx.lit == on then return end
-  for _, light in pairs(fx.lights) do light.visible = on end
+local function switch(unit, on)
+  local fx = unit.fx
+  if fx.lit == on then return parts.follow(unit) end
   fx.lit = on
+  for _, light in pairs(fx.lights) do light.visible = on end
+  parts.set(unit, on and {table.unpack(fx.lights, 1, 6)} or {})
 end
 
 local function show(unit, tints, blink)
@@ -97,13 +100,7 @@ local function show(unit, tints, blink)
     for i = 4, GLOW do fx.lights[i].color = tints[i] end
     fx.blink = blink
   end
-  -- On elevated rails, and at the foot of a ramp, the wagon is drawn over the usual layer
-  local elevated = unit.wagon.draw_data.height > 0 or parts.is_near_ramp(unit)
-  if elevated ~= fx.elevated then
-    for i = 1, 6 do parts.set_elevated(fx.lights[i], elevated) end
-    fx.elevated = elevated
-  end
-  switch(fx, true)
+  switch(unit, true)
 end
 
 -- Whether a player looks at the wagon, in the game or in remote view. Without players everything counts as seen
@@ -120,12 +117,11 @@ end
 
 function lab.pulse(unit)
   if not is_seen(unit.wagon) then return end
-  -- The light layers are made for level track, so the lights go out on ramps
-  if parts.is_running(unit.machine) and unit.wagon.draw_data.slope == 0 then
+  if parts.is_running(unit.machine) then
     local tints, blink = tints_of(unit.machine.force, game.tick)
     if tints then return show(unit, tints, blink) end
   end
-  switch(unit.fx, false)
+  switch(unit, false)
 end
 
 return lab

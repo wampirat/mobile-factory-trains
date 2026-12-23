@@ -5,6 +5,7 @@ local parts = require("scripts.effects.parts")
 local mining = {PULSE_TICKS = 5, move = parts.follow}
 
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.mining-wagon.points")
+parts.use_ramps("mining-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.mining-wagon.ramp"))
 local LEVELS = 8          -- frames of the ore sheets, from a few chunks to a heap
 local DRILL_SPIN = 0.25   -- frames per tick
 local BELT_SPEED = 0.2
@@ -128,17 +129,16 @@ function mining.update(unit, train)
     parts.set(unit, shown)
 end
 
--- Drops a chunk from the end of each conveyor. The particles are copies of the ones the game throws up while mining the same ore.
--- Not while the wagon moves: chunks that have landed stay where they are
+-- Drops a chunk from the end of each conveyor. The particles are copies of the ones the game throws up while mining the same ore
 function mining.pulse(unit)
     local fx, wagon = unit.fx, unit.wagon
-    if not fx.pouring or fx.level < 0 or wagon.speed ~= 0 then return end
+    if not fx.pouring then return end
     local drawn = wagon.draw_data
     for side = -1, 1, 2 do
         local second = fx.ore2 and math.random() < 0.5
         local particle = "mining-wagon-" .. ((second and fx.particle2 or fx.particle) or "stone-particle")
         if not prototypes.particle[particle] then particle = "mining-wagon-stone-particle" end
-        if fx.level > 0 or fx.near then particle = particle .. "-elevated" end
+        if fx.near then particle = particle .. "-elevated" end
         local x, y, dx, dy, height, speed = chute.fall(drawn.orientation, side, (fx.fill_level + 0.35) / (LEVELS - 0.65), math.random(), math.random(), math.random())
         wagon.surface.create_particle{
             name = particle, position = {drawn.position.x + x, drawn.position.y + y}, movement = {dx, dy},

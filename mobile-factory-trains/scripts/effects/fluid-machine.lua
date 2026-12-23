@@ -2,10 +2,13 @@
 local parts = require("scripts.effects.parts")
 local fluid_machine = {move = parts.follow}
 
--- Height of the chimney of each 3D model on the screen, in tiles. The chimney stands in the middle of the wagon
+for _, wagon in pairs({"refinery-wagon", "chemical-wagon"}) do
+    parts.use_ramps(wagon, require("__mobile-factory-trains-graphics__.graphics.entity." .. wagon .. ".ramp"))
+end
+-- Height of the chimney of each 3D model, 64 units per tile. It stands in the middle of the wagon
 local CHIMNEY = {
-    ["refinery-wagon"] = require("__mobile-factory-trains-graphics__.graphics.entity.refinery-wagon.points").chimney.height * math.sqrt(0.5) / 64,
-    ["chemical-wagon"] = require("__mobile-factory-trains-graphics__.graphics.entity.chemical-wagon.points").chimney.height * math.sqrt(0.5) / 64
+    ["refinery-wagon"] = require("__mobile-factory-trains-graphics__.graphics.entity.refinery-wagon.points").chimney.height,
+    ["chemical-wagon"] = require("__mobile-factory-trains-graphics__.graphics.entity.chemical-wagon.points").chimney.height
 }
 local WHITE = {1, 1, 1}
 
@@ -36,7 +39,7 @@ local function create(unit)
             objects[i] = parts.attach_upright(unit.wagon, rendering.draw_animation{
                 animation = layer.animation, animation_speed = 0, visible = false, render_layer = "higher-object-under",
                 target = unit.wagon, surface = unit.wagon.surface
-            }, {0, -CHIMNEY[unit.name]})
+            }, {0, -CHIMNEY[unit.name] * math.sqrt(0.5) / 64}, {height = CHIMNEY[unit.name]})
         else
             objects[i] = parts.draw(unit.wagon, layer.animation, {visible = false})
         end
