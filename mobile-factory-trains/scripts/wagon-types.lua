@@ -17,7 +17,7 @@ local smelting = require("scripts.effects.smelting")
 local fluid_machine = require("scripts.effects.fluid-machine")
 
 return {
-    ["tender-wagon"] = {fuel = true},
+    ["tender-wagon"] = {fuel = true, effect = require("scripts.effects.tender")},
     ["burner-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
     ["furnace-wagon"] = {inputs = items.for_recipe, products = true, effect = smelting},
     ["assembler-wagon-1"] = {inputs = items.for_recipe, products = true, effect = assembler},

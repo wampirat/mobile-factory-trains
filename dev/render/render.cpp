@@ -118,9 +118,9 @@ static void hopper(H& h, V p, float c, int load, int trim) {
 
 struct Named { const char* name; H (*f)(V); };
 static const Named SCENES[] = {
-  {"tender-wagon", tender}, {"assembler-wagon", assembler}
+  {"assembler-wagon", assembler}
 };
-static H (*scene)(V) = tender;
+static H (*scene)(V) = assembler;
 static const int PHASES = 8;
 
 // Sloped pictures for ramps, numbered like the vanilla ones: 0-39 north and 40-79 east, each from 25 degrees up to 25 degrees down

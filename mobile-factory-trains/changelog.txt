@@ -1,9 +1,12 @@
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.3
 Date: 2026-12-23
+  Graphics:
+    - The tender has three open bins that show which fuel it carries and how full it is
   Changes:
     - Rewrote the code of the mod. Trains with its wagons take less time to calculate, and trains without them almost none
     - Clicking the pumpjack wagon opens its pump, with the module slots and a button that empties it
+    - Added a button to the windows of the machines that opens the cargo of the wagon itself
     - The mining wagon has 5 cargo slots, so ores from a mixed deposit no longer block each other
     - Saves from older versions load, but the machines in wagons start empty: set their recipes, modules and fuel again
   Bugfixes:
