@@ -18,6 +18,7 @@ Build, and render with 3 samples per axis and 6 threads (`quant.exe` comes from 
 | `power-plant-wagon` | `power-plant-wagon` | `body`, `motion`, `slope`, `icon` | `pack.py`, which adds the sparks |
 | `pumpjack-wagon` | named `pumpjack-in` here | `body`, `motion`, `slope`, `icon`, all with `PHASES=12` set | `pack_pumpjack.py` (expects `quant.exe` beside it), `pack_icon.py` |
 | `radar-wagon` | `radar-wagon` | `body`, `slope`, `icon`; `dish` in its own folder | `pack.py`, `pack_dish.py` |
+| `reactor-wagon` | `reactor-wagon` | `body`, `fan`, `glow` (windows), `heat` (heat pipes), `gauge`, `slope`, `icon` | `pack.py` |
 | `smelting-wagons` | `furnace-wagon`, `burner-wagon` | `body`, `fire`, `ore`, `pour`, `slope`, `icon`; `motion` for the furnace | `pack.py` |
 | `tender-wagon` | `tender-wagon` | `body`, `slope`, `icon`; `side-KIND` and `mid-KIND` for the fuel, KIND = `chunks`, `cubes`, `logs`, `cans`; `full.sh` renders all | `pack.py` |
 
