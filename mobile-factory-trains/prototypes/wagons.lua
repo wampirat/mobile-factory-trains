@@ -90,6 +90,22 @@ return {
     effects = sprites.power_plant_effects()
   },
   {
+    -- The output of one heat exchanger with its two turbines. The water stays in the wagon
+    name = "reactor-wagon", base = "cargo-wagon", color = {0.75, 0.7, 0.5}, craft_time = 20,
+    slots = 20,
+    ingredients = {
+      {type = "item", name = "cargo-wagon", amount = 1},
+      {type = "item", name = "nuclear-reactor", amount = 1},
+      {type = "item", name = "heat-exchanger", amount = 1},
+      {type = "item", name = "steam-turbine", amount = 2}
+    },
+    machines = {hidden.machine("burner-generator", "burner-generator", "reactor-wagon", {
+      max_power_output = "10MW",
+      burner = {type = "burner", fuel_categories = {"nuclear"}, effectivity = 1, fuel_inventory_size = 1, burnt_inventory_size = 1}
+    })},
+    effects = sprites.reactor_effects()
+  },
+  {
     name = "defense-wagon", base = "cargo-wagon", color = {0.7, 0.1, 0.1}, craft_time = 10,
     slots = 20,
     ingredients = {

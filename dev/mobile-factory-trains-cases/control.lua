@@ -215,6 +215,32 @@ local CASES = {
         check = function(c)
             check("takes its own", cargo(c.wagon).get_item_count() == 42 and cargo(c.cargo).get_item_count() == 50, {cargo(c.wagon).get_item_count(), cargo(c.cargo).get_item_count()})
         end},
+    {name = "reactor", ticks = 300,
+        build = function(x, c)
+            track(x)
+            c.reactor, c.furnace, c.cargo = put("reactor-wagon", x, -7), put("furnace-wagon", x, 0), put("cargo-wagon", x, 7)
+            c.reactor.insert{name = "uranium-fuel-cell", count = 2}
+            c.cargo.insert{name = "uranium-fuel-cell", count = 10}
+            c.cargo.insert{name = "iron-ore", count = 50}
+            hidden(c.furnace).set_recipe("iron-plate")
+            hidden(c.reactor).burner.burnt_result_inventory.insert{name = "depleted-uranium-fuel-cell", count = 3}
+        end,
+        check = function(c)
+            local burner = hidden(c.reactor).burner
+            check("own cells first, then from cargo wagons", cargo(c.reactor).is_empty() and cargo(c.cargo).get_item_count("uranium-fuel-cell") < 10, cargo(c.cargo).get_contents())
+            check("no more cells than needed", burner.inventory.get_item_count() == 5, burner.inventory.get_contents())
+            check("spent cells in cargo wagon", cargo(c.cargo).get_item_count("depleted-uranium-fuel-cell") == 3, cargo(c.cargo).get_contents())
+            check("powers the train", hidden(c.furnace).products_finished > 0, hidden(c.furnace).products_finished)
+        end},
+    {name = "reactor without cargo wagon", ticks = 60,
+        build = function(x, c)
+            track(x)
+            c.reactor = put("reactor-wagon", x, 0)
+            hidden(c.reactor).burner.burnt_result_inventory.insert{name = "depleted-uranium-fuel-cell", count = 3}
+        end,
+        check = function(c)
+            check("spent cells in its own cargo", cargo(c.reactor).get_item_count("depleted-uranium-fuel-cell") == 3, cargo(c.reactor).get_contents())
+        end},
     {name = "tender", ticks = 60,
         build = function(x, c)
             track(x)

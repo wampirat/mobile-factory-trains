@@ -80,6 +80,12 @@ local function work(record)
                 end
             end
             if type.products then items.unload(unit.machine.get_output_inventory(), stocks) end
+            if type.spent_fuel then
+                -- To cargo wagons, and what does not fit there to its own cargo
+                local places = {table.unpack(stocks)}
+                places[#places + 1] = {inventory = unit.wagon.get_inventory(defines.inventory.cargo_wagon)}
+                items.unload(unit.machine.burner.burnt_result_inventory, places)
+            end
             if type.fuel then
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
                 table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))
