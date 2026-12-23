@@ -392,6 +392,40 @@ local CASES = {
                 check(wagon.name .. ": and so are its parts", count > 0 and wrong == 0, {count, wrong})
             end
         end},
+    {name = "moving parts on a ramp", elevated = true, ticks = 300,
+        build = function(x, c)
+            put("rail-ramp", x, 0) -- up to the north
+            for y = 9, 29, 2 do put("straight-rail", x, y) put("elevated-straight-rail", x, -y) end
+            for y = 18, 28, 10 do put("rail-support", x, -y) end
+            c.wagon = put("mining-wagon", x, 20)
+            c.wagon.insert{name = "stone", count = 100}
+            c.tilted, c.wrong, c.pictures = 0, 0, {}
+        end,
+        each = function(c, tick)
+            if tick < 30 then return end
+            local wagon, on_ramp, level = c.wagon, 0, 0
+            for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
+                if object.type == "animation" and object.target.entity == wagon and object.visible then
+                    if object.animation:find("-ramp", 1, true) then
+                        on_ramp = on_ramp + 1
+                        c.pictures[math.floor(object.orientation * 160 + 0.5) % 80] = true
+                    else level = level + 1 end
+                end
+            end
+            if math.abs(wagon.draw_data.slope) > 0.02 then
+                c.tilted = c.tilted + 1
+                if on_ramp < 3 or level > 0 then c.wrong = c.wrong + 1 end -- the drill and the ore of both bins
+            end
+            c.on_ramp, c.level = on_ramp, level
+            wagon.train.manual_mode = true
+            wagon.train.speed = wagon.position.y > -20 and 0.2 or 0
+        end,
+        check = function(c)
+            check("took the ramp", c.wagon.draw_data.height > 2.9 and c.tilted > 50, {c.wagon.draw_data.height, c.tilted})
+            check("the parts have their pictures for ramps there", c.wrong == 0, c.wrong)
+            check("one for each slope", table_size(c.pictures) > 15, table_size(c.pictures))
+            check("and the usual ones after it", c.on_ramp == 0 and c.level >= 3, {c.on_ramp, c.level})
+        end},
     {name = "tender", ticks = 60,
         build = function(x, c)
             track(x)
