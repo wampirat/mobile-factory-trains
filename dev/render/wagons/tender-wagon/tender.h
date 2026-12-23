@@ -80,7 +80,7 @@ static void bin(H& h, V p, float c, int trim) {
   h.add(max(max(max(o.x - 45, o.y - 32), fabsf(p.z - 138) - 2.2f), -max(o.x - 39.5f, o.y - 26.5f)), trim);
   for (int i = 0; i < 2; i++) h.add(beam(o, {i ? 32.f : 11.f, 27, 111}, {i ? 32.f : 11.f, 32, 137}, 1.8f, 2.2f), trim);
   h.add(beam(o, {0, 30, 111}, {0, 47, 82}, 2.4f, 7), STEEL);
-  if (part == WHOLE || (part == LOAD && c == loaded && p.x > (c ? 60 : -1e9f))) fuel(h, p, c, max(max(o.x - 37 - fl, o.y - 24 - fl), 111 - p.z));
+  if (part == WHOLE || (part == LOAD && c == loaded && p.x * side > (c ? 60 : -1e9f))) fuel(h, p, c * side, max(max(o.x - 37 - fl, o.y - 24 - fl), 111 - p.z));
 }
 static H tender(V p) {
   H h{1e9f, NONE};

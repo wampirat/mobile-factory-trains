@@ -500,6 +500,33 @@ local CASES = {
         end}
 }
 
+-- Every wagon with moving parts, standing on a ramp: how many of them can be seen there, and what they need for it
+local ON_RAMP = {
+    ["tender-wagon"] = {3, function(wagon) wagon.insert{name = "coal", count = 500} end},
+    ["burner-wagon"] = {2, function(_, machine) machine.set_recipe("iron-plate") machine.insert{name = "iron-ore", count = 50} end},
+    ["furnace-wagon"] = {3, function(_, machine) machine.set_recipe("iron-plate") machine.insert{name = "iron-ore", count = 50} end},
+    ["assembler-wagon-1"] = {1}, ["assembler-wagon-2"] = {3}, ["assembler-wagon"] = {5}, ["power-plant-wagon"] = {1}, ["reactor-wagon"] = {2},
+    ["refinery-wagon"] = {2, function(_, machine) machine.set_recipe("basic-oil-processing") end}, ["chemical-wagon"] = {1}, ["radar-wagon"] = {1},
+    ["mining-wagon"] = {2, function(wagon) wagon.insert{name = "iron-ore", count = 100} end}
+}
+for name, wanted in pairs(ON_RAMP) do
+    CASES[#CASES + 1] = {name = name .. " on a ramp", elevated = true, ticks = 60,
+        build = function(x, c)
+            put("rail-ramp", x, 0)
+            c.wagon = put(name, x, 0)
+            if wanted[2] then wanted[2](c.wagon, hidden(c.wagon)) end
+        end,
+        check = function(c)
+            local on_ramp, level = 0, 0
+            for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
+                if object.type == "animation" and object.target.entity == c.wagon and object.visible then
+                    if object.animation:find("-ramp", 1, true) then on_ramp = on_ramp + 1 else level = level + 1 end
+                end
+            end
+            check("has its parts for ramps", on_ramp == wanted[1] and level == 0, {on_ramp, level})
+        end}
+end
+
 script.on_event(defines.events.on_tick, function()
     storage.tick = (storage.tick or 0) + 1
     local tick = storage.tick

@@ -8,7 +8,7 @@ A draft takes about a minute, a final several times longer. Finished frames are 
 
 - `render.cpp`: camera, materials, light. `scenes.h`: the models. Units, modes and canvas sizes are in the comments.
 - `pack.py`: frames to sheets, `sprite.lua` and the icon. `quant.cpp`: 256 colour palette.
-- `pack_ramp.py`: pictures for ramps of a wagon whose parts move there too (modes `slope` and `ramp-*`), and their `ramp.lua`. So far the mining wagon.
+- `pack_ramp.py`: pictures for ramps of the moving parts (modes `ramp-*`) and their `ramp.lua`, and of the wagon without them (`ramp-body`). See the notes in `wagons/README.md`.
 - `preview.py <wagon> <graphics mod folder> <Factorio data folder> <r,g,b tint> <out.png>`: a wagon from the packed sheets on the vanilla sprites, without the game.
 
 Pictures: `body` 128 directions over half a turn, because front equals back; `slope` 80 for ramps, 40 pointing north and 40 east, with moving parts drawn in; `motion` 8 phases of the parts marked `+ MOVING`; `icon`.

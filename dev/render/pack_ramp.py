@@ -1,6 +1,6 @@
 # Packs the pictures for ramps from raw frames: the wagon without its moving parts, and the moving parts for the script.
 # Writes the sheets and ramp.lua into the graphics mod. Render the modes ramp-* first, all frames. If <frames dir>/slope has frames of the
-# mode slope, the sheets of the wagon on ramps and their lines in sprite.lua are written too, or else they stay as they are.
+# mode ramp-body or slope, the sheets of the wagon on ramps and their lines in sprite.lua are written too, or else they stay as they are.
 # Usage: python pack_ramp.py <wagon> <frames dir> <graphics mod folder> <quant.exe>
 import math
 import os
@@ -8,22 +8,45 @@ import re
 import subprocess
 import sys
 import tempfile
-from PIL import Image
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image, ImageChops, ImageFilter
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "wagons", "power-plant-wagon"))
+import sparks
 
 name, frames, mod, quant = sys.argv[1:5]
 out = os.path.join(mod, "graphics", "entity", name)
 K = math.sqrt(0.5)
 
 # Moving parts of each wagon: key in the mod, extension of the frames, the point u, z of the model in the middle of the canvas
-# (as in render.cpp), canvas size, phases, channels of a grey picture that is tinted in the game (None = colours).
-# With u other than 0 there are 160 pictures: this end of the wagon for all 80 slopes, then the other end
+# (as in render.cpp), canvas size, phases, what is in the frames.
+# With u other than 0 there are 160 pictures: this end of the wagon for all 80 slopes, then the other end.
+# WHOLE = the canvas of the whole wagon, whose origin the game puts at the target
+RGBA, LA = "RGBA", "LA"
+GREY, GREY2 = (0, 1), (2, 3)  # channels of a grey picture that is tinted in the game, and of the one for the second ore
+WHOLE = (None, None, (480, 512), 1)
+FLUID, PUMPS = (0, 99, (220, 240)), (0, 148, (220, 240))
+SMELTING = [("ore", "ramp-ore", *WHOLE, RGBA), ("pour", "ramp-pour", 0, 113, (300, 300), 6, RGBA),
+            ("fire", "ramp-fire", *FLUID, 16, RGBA), ("light", "ramp-light", *WHOLE, RGBA)]
 PARTS = {
     "mining-wagon": [
-        ("ore", "ramp-load", 125, 128, (160, 180), 8, (0, 1)),
-        ("ore2", "ramp-load", 125, 128, (160, 180), 8, (2, 3)),
-        ("belt", "ramp-belt", 80, 128, (160, 180), 1, (0, 1)),
-        ("belt2", "ramp-belt", 80, 128, (160, 180), 1, (2, 3)),
+        ("ore", "ramp-load", 125, 128, (180, 220), 8, GREY), ("ore2", "ramp-load", 125, 128, (180, 220), 8, GREY2),
+        ("belt", "ramp-belt", 80, 128, (180, 220), 1, GREY), ("belt2", "ramp-belt", 80, 128, (180, 220), 1, GREY2),
     ],
+    "refinery-wagon": [("motion", "ramp-motion", *PUMPS, 12, RGBA), ("fluid", "ramp-fluid", *FLUID, 12, LA)],
+    "chemical-wagon": [("motion", "ramp-motion", *PUMPS, 12, RGBA), ("fluid", "ramp-fluid", *FLUID, 12, LA),
+                       ("foam", "ramp-foam", *FLUID, 12, LA), ("vat", "ramp-vat", *WHOLE, LA)],
+    "burner-wagon": SMELTING,
+    "furnace-wagon": SMELTING + [("motion", "ramp-motion", *PUMPS, 8, RGBA)],
+    "power-plant-wagon": [("motion", "ramp-motion", 0, 133, (140, 160), 8, RGBA), ("sparks", None, 0, 172, None, 7, "sparks")],
+    "reactor-wagon": [("fan", "ramp-fan", 120, 164, (120, 130), 8, RGBA), ("gauge", "ramp-gauge", 0, 87, (200, 220), 10, RGBA),
+                      ("glow", "ramp-glow", *WHOLE, RGBA), ("heat", "ramp-heat", *WHOLE, RGBA)],
+    "assembler-wagon": [("works", "ramp-works", 0, 136, (180, 180), 16, RGBA), ("arm", "ramp-arm", 125, 140, (180, 180), 16, RGBA),
+                        ("pistons", "ramp-pistons", 125, 84, (230, 230), 16, RGBA), ("gauge", "ramp-gauge", 0, 87, (200, 220), 10, RGBA)],
+    "assembler-wagon-1": [], "assembler-wagon-2": [],  # they use the parts of assembler-wagon
+    "lab-wagon": [(f"light-{k + 1}", "ramp-lights", *WHOLE, k) for k in range(6)],
+    "radar-wagon": [("dish", "ramp-dish", 0, 124, (220, 260), 16, RGBA)],
+    "tender-wagon": [(f"{bin_}-{look}", f"ramp-{bin_}-{'cans' if look == 'glass' else look}", u, 128, (180, 220), 6, look)
+                     for bin_, u in (("side", 125), ("mid", 0)) for look in ("chunks", "cubes", "logs", "cans", "glass")],
 }
 # More contrast, with the lit sides nearly white, so that they take on the full tint. The same as for the level sheets
 CURVE = [min(255, round(255 * (v / 255 * 1.18) ** 1.6)) for v in range(256)]
@@ -66,7 +89,9 @@ def pack(suffix, images, origin, columns, rows, scale):
 
 
 def offset(j, u, z):
-    """Where the middle of picture j belongs, in tiles from draw_data.position. The same as View in render.cpp."""
+    """Where the middle of picture j belongs, in tiles from draw_data.position. The same as View::screen in render.cpp."""
+    if u is None:
+        return 0, 0
     i, u = j % 80, u if j < 80 else -u
     k = i % 40
     a = math.radians(25 - 1.25 * k if k < 20 else -1.25 * (k - 19))
@@ -86,12 +111,13 @@ def read(path, mode, size):
 
 
 def pack_slope():
-    body = pack("-slope", [read(f"{slope}/{i:03}.rgba", "RGBA", (480, 512)) for i in range(80)], (240, 310), 8, 5, 0.5)
-    shadow = pack("-slope-shadow", [read(f"{slope}/{i:03}.shadow", "L", (400, 320)) for i in range(80)], (140, 160), 8, 10, 1)
+    sheets = {"slope": pack("-slope", [read(f"{slope}/{i:03}.rgba", "RGBA", (480, 512)) for i in range(80)], (240, 310), 8, 5, 0.5)}
+    if os.path.exists(f"{slope}/000.shadow"):
+        sheets["slope_shadow"] = pack("-slope-shadow", [read(f"{slope}/{i:03}.shadow", "L", (400, 320)) for i in range(80)], (140, 160), 8, 10, 1)
     path = os.path.join(out, "sprite.lua")
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    for key, value in (("slope", body), ("slope_shadow", shadow)):
+    for key, value in sheets.items():
         text, n = re.subn(rf"^(  {key} = \{{).*?(\}},?)$", lambda m: m[1] + value + m[2], text, flags=re.M)
         assert n == 1, key
     with open(path, "w", newline="\n", encoding="utf-8") as f:
@@ -102,20 +128,72 @@ slope = os.path.join(frames, "slope")
 if os.path.isdir(slope):
     pack_slope()
 
-lines = []
-for key, ext, u, z, (w, h), phases, channels in PARTS[name]:
+
+
+def light(im):
+    """A layer of light with its halo, as for the level sheets of the lab wagon. im = grey, number k of the six layers in its name."""
+    k = im.info["layer"]
+    radius, strength = (9, .35) if k < 3 else (3, .5)
+    halo = im.filter(ImageFilter.GaussianBlur(radius)).point(lambda v: int(v * strength))
+    alpha = ImageChops.add(im, halo).point(lambda v: v if v > 3 else 0)
+    white = Image.new("L", im.size, 255)
+    return Image.merge("RGBA", (white, white, white, alpha))
+
+
+def pictures(j, ext, size, phases, kind):
+    """All phases of picture j."""
+    if kind == "sparks":  # drawn here, the last one is empty
+        return [sparks.sparks(j, k, lambda i, *p: sparks.project_ramp(i, *p)) if k < 6 else Image.new("RGBA", (sparks.W, sparks.H)) for k in range(phases)]
+    path = f"{frames}/{j:03}.{ext}"
+    w, h = size
+    if isinstance(kind, int):
+        im = read(path, "L", (w, h * 6)).crop((0, kind * h, w, kind * h + h))
+        im.info["layer"] = kind
+        return [light(im)]
+    if kind == LA:
+        im = read(path, "LA", (w, h * phases)).convert("RGBA")
+    else:
+        im = read(path, "RGBA", (w, h * phases * (2 if ext.endswith("cans") else 1)))
+    top = h * phases if kind == "glass" else 0  # the glass is below the canisters
+    if kind in ("chunks", "cubes", "glass"):
+        grey = im.convert("RGB").convert("L").point(CURVE)
+        im = Image.merge("RGBA", (grey, grey, grey, im.getchannel("A")))
+    elif kind in (GREY, GREY2):
+        planes = im.split()
+        grey = planes[kind[0]].point(CURVE)
+        im = Image.merge("RGBA", (grey, grey, grey, planes[kind[1]]))
+    return [im.crop((0, top + k * h, w, top + k * h + h)) for k in range(phases)]
+
+
+def part(entry):
+    key, ext, u, z, size, phases, kind = entry
     count = 160 if u else 80
-    images = []
-    for j in range(count):
-        im = read(f"{frames}/{j:03}.{ext}", "RGBA", (w, h * phases))
-        if channels:
-            planes = im.split()
-            grey, alpha = planes[channels[0]].point(CURVE), planes[channels[1]]
-            im = Image.merge("RGBA", (grey, grey, grey, alpha))
-        images += [im.crop((0, k * h, w, k * h + h)) for k in range(phases)]
-    text = pack(f"-ramp-{key}", images, (w / 2, h / 2), phases * 2, 40, 0.5)
+    if kind == "sparks":
+        size = sparks.W, sparks.H
+    images = [im for j in range(count) for im in pictures(j, ext, size, phases, kind)]
+    if u is not None and kind != "sparks":
+        check(key, images)
+    # Sheets of up to 4096 pixels
+    boxes = [b for b in (i.getchannel("A").getbbox() for i in images) if b]
+    w, h = max(b[2] for b in boxes) - min(b[0] for b in boxes), max(b[3] for b in boxes) - min(b[1] for b in boxes)
+    columns = min(len(images), 4096 // w)
+    rows = min(-(-len(images) // columns), 4096 // h)
+    text = pack(f"-ramp-{key}", images, (240, 310) if u is None else (size[0] / 2, size[1] / 2), columns, rows, 0.5)
     offsets = ", ".join("{%.4g, %.4g}" % offset(j, u, z) for j in range(count))
-    lines.append(f"  {key} = {{{text}, frame_count = {phases}, direction_count = {count},\n    offsets = {{{offsets}}}}}")
+    return f'  ["{key}"] = {{{text}, frame_count = {phases}, direction_count = {count},\n    offsets = {{{offsets}}}}}'
+
+
+def check(key, images):
+    for im in images:
+        b = im.getchannel("A").getbbox()
+        if b and (b[0] == 0 or b[1] == 0 or b[2] == im.width or b[3] == im.height):
+            sys.exit(f"{name} {key} touches the edge of its canvas: {b}")
+
+
+if not PARTS[name]:
+    sys.exit()
+with ThreadPoolExecutor(3) as pool:
+    lines = list(pool.map(part, PARTS[name]))
 with open(os.path.join(out, "ramp.lua"), "w", newline="\n") as f:
     f.write("-- Written by dev/render/pack_ramp.py. Moving parts on ramps: a picture for each slope, and where it belongs\n"
             "return {\n" + ",\n".join(lines) + "\n}\n")

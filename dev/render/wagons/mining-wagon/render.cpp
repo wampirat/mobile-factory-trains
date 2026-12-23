@@ -80,6 +80,7 @@ enum { BODY, MOTION, WHOLE, LOAD, BELT, MASK };    // body without the moving pa
 static int part = WHOLE;
 static thread_local float load01 = 1;   // how full the bins are
 static thread_local float belt = 0;   // how far the lumps on the conveyor have moved, 0-1
+static thread_local float side = 0;  // on ramps, 1 or -1: only the end at u > 0 or at u < 0 of a part that is at both
 static thread_local float turn;  // angle of the moving part
 
 // An angular chunk of ore: a few random planes cut from a ball
@@ -279,7 +280,7 @@ static RGBA shade(const View& w, float sx, float sy) {
   bool moving = h.m & MOVING;
   h.m &= MOVING - 1;
   if (part == MOTION && !moving) return {0, 0, 0, 0};
-  if (part >= LOAD && h.m != ORE && h.m != ORE2) return {0, 0, 0, 0};
+  if (part >= LOAD && ((h.m != ORE && h.m != ORE2) || w.model(p).x * side < 0)) return {0, 0, 0, 0};
   bool second = h.m == ORE2; if (second) h.m = ORE;
   const float e = .35f;
   auto D = [&](V q) { return mapAll(w, q).d; };
@@ -407,16 +408,16 @@ int main(int c, char** v) {
     }
     return 0;
   }
-  // ramp-load, ramp-belt: the ore on ramps around RAMP_U, RAMP_Z of the model (the same numbers are in pack_ramp.py), canvas 160 x 180.
+  // ramp-load, ramp-belt: the ore on ramps around RAMP_U, RAMP_Z of the model (the same numbers are in pack_ramp.py), canvas 180 x 220.
   // 160 pictures: the end at u > 0 for all 80 slopes, then the other end. load: 8 levels stacked. belt: one phase, the wagon never mines on a ramp
   if (ramp) {
     part = mode == "ramp-load" ? LOAD : BELT;
     const float RAMP_U = part == LOAD ? 125 : 80, RAMP_Z = 128;
-    const int N = part == LOAD ? 8 : 1, w0 = 160, h0 = 180;
+    const int N = part == LOAD ? 8 : 1, w0 = 180, h0 = 220;
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       for (int j; (j = nx++) < (int)fr.size();) {
-        View w(fr[j] % 80);
+        View w(fr[j] % 80); side = fr[j] < 80 ? 1 : -1;
         float cx, cy; w.screen(fr[j] < 80 ? RAMP_U : -RAMP_U, RAMP_Z, cx, cy); cx = roundf(cx); cy = roundf(cy);
         vector<unsigned char> b(w0 * h0 * N * 4);
         for (int f = 0; f < N; f++) {

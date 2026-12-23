@@ -1,5 +1,5 @@
 -- Parts that the script draws on top of a wagon, in a higher layer on elevated rails. The parts follow the wagon's height by themselves.
--- On ramps they take pictures of their own (parts.use_ramps). Parts without such pictures are hidden there, and the pictures of the wagon have them in them.
+-- On ramps they take pictures of their own (parts.use_ramps). Parts without them are hidden there, and the picture of the wagon has them in it, at rest.
 -- State in unit.fx: parts, level, near, seen, root, clear, attached, pose, applied, slope (number of the picture on a ramp).
 local hidden = require("scripts.hidden")
 local parts = {}
@@ -40,7 +40,7 @@ local function pose_of(wagon)
 end
 
 local function apply(part, wagon, pose)
-    local offset = part.offset or part.ramp
+    local offset = part.ramp or part.offset
     if offset then
         part.object.target = {entity = wagon, offset = {pose.drawn_x + offset[1], pose.drawn_y + offset[2]}}
         return
@@ -65,9 +65,25 @@ local function attach(wagon, part)
     return part.object
 end
 
--- Keeps an object that does not turn with the wagon, such as smoke or a light, at this offset from where the wagon is drawn
-function parts.attach_upright(wagon, object, offset)
-    return attach(wagon, {object = object, offset = offset or {0, 0}})
+-- Where a point of the 3D model is on a ramp, in tiles from the point where the wagon is drawn. along = its distance from the middle
+-- of the wagon towards the north or east, height = above the ground, both in units of the model. The same as offset() in dev/render/pack_ramp.py
+local function on_slope(picture, along, height)
+    local k, north = picture % 40, picture < 40
+    local angle = k < 20 and 20 * STEP - k * STEP or (19 - k) * STEP
+    local s, c = math.sin(angle), math.cos(angle)
+    if north then along = along * 1.245 end
+    local forward, up = along * c - (height - 3) * s, 3 + along * s + (height - 3) * c
+    if north then return {0, -K * (forward + up) / 64} end
+    return {forward / 64, -K * up / 64}
+end
+
+-- Keeps an object that does not turn with the wagon, such as smoke or a light, at this offset from where the wagon is drawn.
+-- For ramps, those that are given to parts.set also need one of these:
+--   height     of the point in the middle of the wagon where the object is, above the ground in units of the model
+--   animation  its name, when it has pictures for ramps. slower = how many times fewer frames a cycle has there
+function parts.attach_upright(wagon, object, offset, ramp)
+    ramp = ramp or {}
+    return attach(wagon, {object = object, offset = offset or {0, 0}, height = ramp.height, animation = ramp.animation, slower = ramp.slower})
 end
 
 local function is_same(a, b)
@@ -119,14 +135,23 @@ end
 -- Gives a part its picture for this slope, or with picture = nil the one for level track. Returns whether it can be seen now
 local function tilt(unit, part, picture, turned)
     local object = part.object
+    if part.height then
+        part.ramp = picture and on_slope(picture, 0, part.height)
+        apply(part, unit.wagon, unit.fx.applied or pose_of(unit.wagon))
+        return true
+    end
     if picture then
         local offsets = ramp_offsets[part.animation]
         if not offsets then return false end
         if not part.ramp then
+            local frame, speed = object.animation_frame, object.animation_speed
             object.animation = part.animation .. "-ramp"
-            object.use_target_orientation = false
-            object.orientation_target = nil
-            object.oriented_offset = {0, 0}
+            if part.slower then object.animation_speed, object.animation_frame = speed / part.slower, frame / part.slower end
+            if not part.offset then
+                object.use_target_orientation = false
+                object.orientation_target = nil
+                object.oriented_offset = {0, 0}
+            end
         end
         -- Sheets of one end of the wagon have the other end after it
         if #offsets > SLOPES and (part.orientation == 0.5) ~= turned then picture = picture + SLOPES end
@@ -134,9 +159,15 @@ local function tilt(unit, part, picture, turned)
         part.ramp = offsets[picture + 1]
     elseif part.ramp then
         part.ramp = nil
+        local frame, speed = object.animation_frame, object.animation_speed
         object.animation = part.animation
-        object.orientation_target = unit.wagon
-        object.use_target_orientation = true
+        if part.slower then object.animation_speed, object.animation_frame = speed * part.slower, frame * part.slower end
+        if part.offset then
+            object.orientation = 0
+        else
+            object.orientation_target = unit.wagon
+            object.use_target_orientation = true
+        end
     else
         return true
     end
@@ -192,7 +223,7 @@ function parts.follow(unit)
     fx.level, fx.near, fx.slope = level, near, slope
     local drawn_parts = {}
     for _, part in pairs(fx.attached or {}) do
-        if part.animation and part.object.valid then drawn_parts[part.object.id] = part end
+        if (part.animation or part.height) and part.object.valid then drawn_parts[part.object.id] = part end
     end
     for _, object in pairs(fx.parts) do
         if object.valid then
@@ -208,6 +239,11 @@ function parts.puff(unit, smoke, chimney)
     local fx = unit.fx
     fx.chimney = -(fx.chimney or 1)
     local drawn = unit.wagon.draw_data
+    if fx.slope then
+        local offset = on_slope(fx.slope, fx.chimney * chimney.distance, chimney.height)
+        unit.wagon.surface.create_trivial_smoke{name = smoke, position = {drawn.position.x + offset[1], drawn.position.y + offset[2]}}
+        return
+    end
     -- Angle of the model in the picture that the game takes for this direction (see drawn_shift in dev/render/pack.py)
     local angle = drawn.orientation * 2 * math.pi
     angle = math.atan2(math.sin(angle) * K, math.cos(angle))

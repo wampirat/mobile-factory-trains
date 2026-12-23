@@ -5,7 +5,7 @@ Date: 2026-12-23
     - Graphics of the nuclear reactor wagon
     - The dirt on moving parts of the refinery, chemical, smelting, mining and pumpjack wagons moves with them, so they no longer shimmer
     - Graphics of assembler wagons 1 and 2, and new ones of the assembler wagon
-    - Moving parts of the mining wagon for ramps
+    - Moving parts of all wagons for ramps
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.0
 Date: 2026-12-23
