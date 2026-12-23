@@ -10,6 +10,14 @@ local function close_panel(player)
     if panel then panel.destroy() end
 end
 
+function gui.on_open_control(event)
+    local player = game.get_player(event.player_index)
+    local wagon = player.selected
+    if not (wagon and wagon.type == "fluid-wagon" and player.is_cursor_empty() and player.can_reach_entity(wagon)) then return end
+    local unit = units.of(wagon)
+    if unit and unit.machine then player.opened = unit.machine end
+end
+
 function gui.on_opened(event)
     local entity = event.entity
     if not (entity and entity.valid) then return end

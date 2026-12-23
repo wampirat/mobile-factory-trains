@@ -1,13 +1,16 @@
 <#
-Loads the mod in the installed Factorio and runs the smoke test, without touching
+Loads the mod in the installed Factorio and runs the tests, without touching
 your normal saves, mods or settings. Everything it writes goes to .factorio-test\.
+There are two: smoke (one train with every wagon) and cases (single rules, each on its own track).
 
-  .\dev\test.ps1                  base game and Space Age, in parallel
-  .\dev\test.ps1 -Variant base    base game only (fastest)
+  .\dev\test.ps1                  both tests on the base game and on Space Age, in parallel
+  .\dev\test.ps1 -Variant base    base game only
+  .\dev\test.ps1 -Test cases      one of the tests
   .\dev\test.ps1 -Mod <folder>    another copy of the mod, for example from a worktree
 #>
 param(
     [ValidateSet('all', 'base', 'space-age')][string]$Variant = 'all',
+    [ValidateSet('all', 'smoke', 'cases')][string]$Test = 'all',
     [string]$Mod,
     [string]$FactorioExe = $env:FACTORIO_EXE,
     [int]$TimeoutSec = 300
@@ -25,6 +28,8 @@ if (-not (Test-Path $graphics)) { $graphics = "$root\mobile-factory-trains-graph
 & "$PSScriptRoot\check-graphics.ps1" -Graphics $graphics
 if ($LASTEXITCODE) { Write-Output 'RESULT: FAILED (graphics files)'; exit 1 }
 $variants = if ($Variant -eq 'all') { 'base', 'space-age' } else { , $Variant }
+$ticks = @{ smoke = 2310; cases = 2410 }
+$tests = if ($Test -eq 'all') { 'smoke', 'cases' } else { , $Test }
 
 function Start-Factorio($run, $arguments, $log) {
     $p = Start-Process $FactorioExe -PassThru -WindowStyle Hidden -RedirectStandardOutput "$($run.Dir)\$log" -RedirectStandardError "$($run.Dir)\$log.err" `
@@ -39,25 +44,25 @@ function Wait-Factorio($runs) {
     }
 }
 
-$runs = foreach ($v in $variants) {
-    $dir = Join-Path $root ".factorio-test\$prefix$v"
+$runs = foreach ($v in $variants) { foreach ($t in $tests) {
+    $dir = Join-Path $root ".factorio-test\$prefix$v-$t"
     New-Item -ItemType Directory -Force "$dir\mods" | Out-Null
     Get-ChildItem "$dir\mods" -Directory | ForEach-Object { $_.Delete() } # links of the last run
-    foreach ($src in $modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-smoke") {
+    foreach ($src in $modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-$t") {
         New-Item -ItemType Junction -Path "$dir\mods\$(Split-Path $src -Leaf)" -Target $src | Out-Null
     }
-    $list = @(@{name = 'base'; enabled = $true }, @{name = 'mobile-factory-trains'; enabled = $true }, @{name = 'mobile-factory-trains-graphics'; enabled = $true }, @{name = 'mobile-factory-trains-smoke'; enabled = $true })
+    $list = @('base', 'mobile-factory-trains', 'mobile-factory-trains-graphics', "mobile-factory-trains-$t" | ForEach-Object { @{name = $_; enabled = $true } })
     foreach ($m in 'elevated-rails', 'quality', 'recycler', 'space-age') { $list += @{name = $m; enabled = ($v -eq 'space-age') } }
     [IO.File]::WriteAllText("$dir\mods\mod-list.json", (@{mods = $list } | ConvertTo-Json -Depth 4))
     [IO.File]::WriteAllText("$dir\config.ini", "[path]`nread-data=$data`nwrite-data=$($dir -replace '\\', '/')`n[other]`ncache-prototype-data=true`n")
-    @{ Name = $v; Dir = $dir; Process = $null; Log = $null; Failed = $null }
-}
+    @{ Name = "$t on $v"; Dir = $dir; Ticks = $ticks[$t]; Process = $null; Log = $null; Failed = $null }
+} }
 $runs = @($runs)
 
-foreach ($r in $runs) { Start-Factorio $r "--create `"$($r.Dir)\smoke.zip`"" 'create.log' }
+foreach ($r in $runs) { Start-Factorio $r "--create `"$($r.Dir)\test.zip`"" 'create.log' }
 Wait-Factorio $runs
 $ok = @($runs | Where-Object { -not $_.Failed })
-foreach ($r in $ok) { Start-Factorio $r "--benchmark `"$($r.Dir)\smoke.zip`" --benchmark-ticks 2310 --benchmark-runs 1" 'run.log' }
+foreach ($r in $ok) { Start-Factorio $r "--benchmark `"$($r.Dir)\test.zip`" --benchmark-ticks $($r.Ticks) --benchmark-runs 1" 'run.log' }
 Wait-Factorio $ok
 
 $bad = 0
