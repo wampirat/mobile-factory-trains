@@ -175,4 +175,11 @@ function sprites.power_plant_effects()
   return {sparks, smoke}
 end
 
+-- The machinery and the robot arms, used by all three assembler wagons. The arm sheet shows one end, for a full turn
+function sprites.assembler_effects()
+  local wagon = "assembler-wagon"
+  local description = described(wagon)
+  return {part(wagon, "works", description.works, 16), part(wagon, "arm", description.arm, 16, nil, 128)}
+end
+
 return sprites

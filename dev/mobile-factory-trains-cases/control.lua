@@ -215,6 +215,26 @@ local CASES = {
         check = function(c)
             check("takes its own", cargo(c.wagon).get_item_count() == 42 and cargo(c.cargo).get_item_count() == 50, {cargo(c.wagon).get_item_count(), cargo(c.cargo).get_item_count()})
         end},
+    {name = "assembler tiers", ticks = 300,
+        build = function(x, c)
+            track(x)
+            c.wagons = {}
+            for i, name in ipairs({"assembler-wagon-1", "assembler-wagon-2", "assembler-wagon"}) do
+                c.wagons[i] = put(name, x, (i - 2) * 7)
+                c.wagons[i].insert{name = "iron-plate", count = 50}
+                hidden(c.wagons[i]).set_recipe("iron-gear-wheel")
+            end
+            c.plant = put("power-plant-wagon", x, 14)
+            hidden(c.plant).insert{name = "coal", count = 50}
+        end,
+        check = function(c)
+            for i, tier in ipairs({{0.5, 0, 0}, {0.75, 2, 2}, {1.25, 4, 2}}) do
+                local machine = hidden(c.wagons[i])
+                local slots = machine.get_module_inventory()
+                check("tier " .. i, machine.crafting_speed == tier[1] and (slots and #slots or 0) == tier[2] and #machine.prototype.fluidbox_prototypes == tier[3]
+                    and machine.products_finished > 0, {machine.crafting_speed, slots and #slots or 0, #machine.prototype.fluidbox_prototypes, machine.products_finished})
+            end
+        end},
     {name = "tender", ticks = 60,
         build = function(x, c)
             track(x)
