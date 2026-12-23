@@ -24,4 +24,4 @@ Date: 2026-12-23
 Version: 1.0.0
 Date: 2026-12-23
   Graphics:
-    - Graphics and icons of all wagons of Mobile Factory Trains
+    - Graphics and icons of all wagons of Mobile Factory Train Suite
