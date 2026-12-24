@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.7.0
+Date: 2026-12-24
+  Changes:
+    - The beacon, defense and radar wagons no longer have cargo space, because their work neither uses nor makes items there. Take your items out of them before updating: what is still inside is lost when the save is loaded
+---------------------------------------------------------------------------------------------------
 Version: 1.6.1
 Date: 2026-12-24
   Features:
