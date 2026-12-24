@@ -39,13 +39,17 @@ local function close_panels(player)
     end
 end
 
--- A frame under a window, with a button named mobile-factory-trains-<text>
-local function add_button(player, unit, entity, window, i, text)
-    local panel = player.gui.relative.add{
-        type = "frame", name = PANEL .. "-" .. i,
+-- A frame under the window of a wagon or a machine
+local function add_frame(player, entity, window, i, caption)
+    return player.gui.relative.add{
+        type = "frame", name = PANEL .. "-" .. i, direction = "vertical", caption = caption,
         anchor = {gui = window, position = defines.relative_gui_position.bottom, name = entity.name}
     }
-    panel.add{
+end
+
+-- A button named mobile-factory-trains-<text>
+local function add_button(frame, unit, text)
+    return frame.add{
         type = "button", name = "mobile-factory-trains-" .. text, tags = {unit = unit.id},
         caption = {"mobile-factory-trains." .. text}, tooltip = {"mobile-factory-trains." .. text .. "-tooltip"}
     }
@@ -82,17 +86,16 @@ local function free_slot(cargo, name)
     return other
 end
 
-local function add_picker(player, unit, window, picker)
+-- As wide as one half of the machine's window, with the slots in line with those of the inventory above
+local function add_picker(frame, unit, picker)
     local cargo = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
-    local panel = player.gui.relative.add{
-        type = "frame", name = PANEL .. "-picker", direction = "vertical", caption = picker.caption,
-        anchor = {gui = window, position = defines.relative_gui_position.bottom, name = unit.machine.name}
-    }
-    panel.style.horizontally_stretchable = false
-    local label = panel.add{type = "label", caption = picker.text}
+    frame.style.horizontally_stretchable = false
+    local inside = frame.add{type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding"}
+    local label = inside.add{type = "label", caption = picker.text}
     label.style.single_line = false
     label.style.maximal_width = FILTERS_IN_ROW * 40
-    local buttons = panel.add{type = "frame", style = "slot_button_deep_frame"}.add{type = "table", column_count = FILTERS_IN_ROW, style = "filter_slot_table"}
+    label.style.bottom_margin = 8
+    local buttons = inside.add{type = "frame", style = "slot_button_deep_frame"}.add{type = "table", column_count = FILTERS_IN_ROW, style = "filter_slot_table"}
     local function add(filter)
         buttons.add{
             type = "choose-elem-button", style = "slot_button", elem_type = "item-with-quality", elem_filters = {{filter = "name", name = picker.items()}},
@@ -108,8 +111,13 @@ local function add_panels(player, unit)
     local cargo, picker = has_cargo(unit.wagon), wagon_types[unit.name].picker
     if not cargo and unit.wagon.type ~= "fluid-wagon" then return end -- the accumulator wagon has nothing inside
     for i, window in ipairs(WINDOWS[unit.machine.type] or {}) do
-        add_button(player, unit, unit.machine, window, i, cargo and "cargo" or "flush")
-        if picker and i == 1 then add_picker(player, unit, window, picker) end
+        local frame = add_frame(player, unit.machine, window, i, picker and picker.caption)
+        if picker then add_picker(frame, unit, picker) end
+        local button = add_button(frame, unit, cargo and "cargo" or "flush")
+        if picker then
+            button.style.horizontally_stretchable = true
+            button.style.top_margin = 8
+        end
     end
 end
 
@@ -130,7 +138,7 @@ function gui.on_opened(event)
 
     if opening_cargo then
         close_panels(player)
-        add_button(player, unit, unit.wagon, windows.container_gui, 1, "machine")
+        add_button(add_frame(player, unit.wagon, windows.container_gui, 1), unit, "machine")
     elseif entity ~= unit.machine then
         player.opened = unit.machine -- raises this event again
     else
