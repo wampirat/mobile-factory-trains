@@ -1,13 +1,13 @@
 {
   "name": "mobile-factory-trains-recycler",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": "Mobile Factory Train Suite: Recycler",
   "author": "wampir",
   "factorio_version": "2.1",
   "dependencies": [
     "base >= 2.1.28",
     "recycler >= 2.1.28",
-    "mobile-factory-trains >= 1.6.0",
+    "mobile-factory-trains >= 1.6.1",
     "mobile-factory-trains-recycler-graphics >= 1.0.0",
     "(?) elevated-rails",
     "? quality",

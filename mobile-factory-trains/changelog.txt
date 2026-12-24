@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.6.1
+Date: 2026-12-24
+  Features:
+    - The window of a wagon's cargo has a button that leads back to its machine
+    - The window of a machine can show the filters of its wagon's cargo, for wagons of other mods
+---------------------------------------------------------------------------------------------------
 Version: 1.6.0
 Date: 2026-12-23
   Features:

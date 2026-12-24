@@ -71,6 +71,24 @@ local function inputs(machine, wagon)
     return input, wanted
 end
 
+-- Names of the items that can be recycled, for the buttons in the window
+local recyclable
+local function items()
+    if not recyclable then
+        local found = {}
+        recyclable = {}
+        for _, recipe in pairs(prototypes.get_recipe_filtered{{filter = "category", category = "recycling"}}) do
+            for _, ingredient in pairs(recipe.ingredients) do
+                if ingredient.type == "item" and not found[ingredient.name] then
+                    found[ingredient.name] = true
+                    recyclable[#recyclable + 1] = ingredient.name
+                end
+            end
+        end
+    end
+    return recyclable
+end
+
 return function(shared)
     local parts = shared.parts
     parts.use_ramps("recycler-wagon", ramp)
@@ -115,5 +133,6 @@ return function(shared)
         if unit.fx.running then parts.puff(unit, "recycler-wagon-smoke", points.chimney) end
     end
 
-    return {inputs = inputs, products = true, effect = effect}
+    local picker = {caption = {"mobile-factory-trains-recycler.filters"}, text = {"mobile-factory-trains-recycler.filters-text"}, items = items}
+    return {inputs = inputs, products = true, effect = effect, picker = picker}
 end

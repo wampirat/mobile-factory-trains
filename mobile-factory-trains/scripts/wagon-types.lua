@@ -9,6 +9,7 @@
 --   fuel      true: its cargo fuels the whole train
 --   robots    true: it has a personal roboport, see roboport.lua
 --   own_window  true: a click opens the wagon and not the machine
+--   picker    {caption, text, items = function that lists item names}: the machine's window shows the filters of the wagon's own cargo and lets the player pick them
 --   effect    module that draws the moving parts, all functions but update are optional:
 --               update(unit, train)  when the wagon is new, then every 15 ticks
 --               move(unit, moving)   every tick while the train moves, and once when it has stopped
