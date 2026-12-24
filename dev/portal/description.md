@@ -77,7 +77,7 @@ Every wagon has its own graphics. Drills turn, pumpjacks nod, robot arms and pis
 * **Elevated Rails** and **Quality** are optional. With Quality, better wagons have more health and cargo space, and the machines inside them improve as well.
 * Languages: English and Polish.
 
-**Updating from 1.0.1:** your saves will load, but the machines inside the wagons start empty. Set their recipes, modules and fuel again. The old assembler wagon is now called assembler wagon 3.
+**Updating from 1.0.1:** your saves will load, but the machines inside the wagons start empty. Set their recipes, modules and fuel again. The defense and radar wagons no longer have cargo space, so take your items out of them before you update, or they are lost. The old assembler wagon is now called assembler wagon 3.
 
 ---
 
