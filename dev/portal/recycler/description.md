@@ -12,8 +12,8 @@ An add-on for **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobil
 
 * **Recycles its own cargo:** whatever you load into the wagon is taken apart, one kind of item after another.
 * **Products go to the cargo wagons:** the wagon puts what it recovers into the cargo wagons of its train.
-* **Your cargo is safe:** it leaves the contents of the cargo wagons alone, unless you tell it otherwise with filters.
-* **Filters:** set filters on the slots of its cargo space, and it also takes those items from the cargo wagons.
+* **Your cargo is safe:** it leaves the contents of the cargo wagons alone, except for the items that you pick.
+* **Recycler input:** pick items in the window of the wagon, and it also takes those from the cargo wagons.
 * **Modules:** it has the 4 module slots of a recycler, and the beacon wagon of the main mod works on it too.
 * **Power:** it runs on the electricity of the train, for example from a power plant wagon.
 
@@ -22,7 +22,7 @@ An add-on for **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobil
 1. Research **Mobile recycling**. It needs the railway and recycling technologies.
 2. Craft the wagon from a cargo wagon, a recycler, 5 advanced circuits and 10 steel plates.
 3. Couple it to a train with a power plant wagon and a cargo wagon.
-4. Click the wagon and use the button **Open wagon cargo** to load it or to set filters. Inserters can load it as well.
+4. Click the wagon and use the button **Open wagon cargo** to load it, or pick items that it should take from the cargo wagons. Inserters can load it as well.
 
 Without a cargo wagon in the train the products have nowhere to go, and the recycler stops when its output is full.
 
@@ -37,7 +37,7 @@ The jaws at both ends open in turns, carriages run over the toothed rollers in t
 ## 📋 Requirements and compatibility
 
 * Factorio **2.1.28** or newer.
-* **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)** 1.6.0 or newer.
+* **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)** 1.6.1 or newer.
 * The official mod **Recycler**, which is part of the Space Age expansion. You need to own the expansion, but the mod Space Age itself can stay off.
 * The mod **Mobile Factory Train Suite: Recycler Graphics**. The game downloads it together with this mod.
 * **Elevated Rails**, **Quality** and **Space Age** are optional.
