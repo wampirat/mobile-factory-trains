@@ -42,6 +42,7 @@ script.on_event("mobile-factory-trains-open", gui.on_open_control)
 script.on_event(events.on_gui_opened, gui.on_opened)
 script.on_event(events.on_gui_closed, gui.on_closed)
 script.on_event(events.on_gui_click, gui.on_click)
+script.on_event(events.on_gui_elem_changed, gui.on_elem_changed)
 
 script.on_event(events.on_tick, trains.on_tick)
 

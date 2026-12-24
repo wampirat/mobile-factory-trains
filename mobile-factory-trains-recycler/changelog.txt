@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.0.1
+Date: 2026-12-24
+  Features:
+    - The window of the recycler wagon has buttons to pick the items that it takes from the cargo wagons. Until now this needed filters on the slots of its cargo
+---------------------------------------------------------------------------------------------------
 Version: 1.0.0
 Date: 2026-12-23
   Features:
