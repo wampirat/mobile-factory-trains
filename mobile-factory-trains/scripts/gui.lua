@@ -109,7 +109,7 @@ end
 
 local function add_panels(player, unit)
     local cargo, picker = has_cargo(unit.wagon), wagon_types[unit.name].picker
-    if not cargo and unit.wagon.type ~= "fluid-wagon" then return end -- the accumulator wagon has nothing inside
+    if not cargo and unit.wagon.type ~= "fluid-wagon" then return end -- a wagon without cargo space needs no button
     for i, window in ipairs(WINDOWS[unit.machine.type] or {}) do
         local frame = add_frame(player, unit.machine, window, i, picker and picker.caption)
         if picker then add_picker(frame, unit, picker) end

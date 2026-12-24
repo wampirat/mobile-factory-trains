@@ -302,6 +302,17 @@ local CASES = {
             check("ingredients for four crafts", machine.get_inventory(INV.crafter_input).get_item_count("speed-module") == 16,
                 machine.get_inventory(INV.crafter_input).get_contents())
         end},
+    {name = "cargo space only where items are used or made", ticks = 1,
+        build = function() end,
+        check = function()
+            local without = {["accumulator-wagon"] = true, ["beacon-wagon"] = true, ["defense-wagon"] = true, ["radar-wagon"] = true}
+            for name, wagon in pairs(prototypes.get_entity_filtered{{filter = "type", type = "cargo-wagon"}}) do
+                if prototypes.entity[name .. "-slave"] then
+                    local slots = wagon.get_inventory_size(INV.cargo_wagon) or 0
+                    check(name, (slots == 0) == (without[name] == true), slots)
+                end
+            end
+        end},
     {name = "own cargo first", ticks = 60,
         build = function(x, c)
             track(x)

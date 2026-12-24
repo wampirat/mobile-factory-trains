@@ -1,7 +1,7 @@
 -- All wagons: the item, its recipe, the wagon and the hidden machine in it. data.lua makes the prototypes.
 -- What the script does with a wagon is in scripts/wagon-types.lua, and its technology in technologies.lua.
 --   base       vanilla wagon that it is made from and drawn on
---   slots      size of its own cargo space; capacity on a fluid wagon
+--   slots      size of its own cargo space, 0 if its work neither uses nor makes items; capacity on a fluid wagon
 --   machines   hidden entities, the first one named "<wagon>-slave"
 --   effects    animations and smoke that the script draws
 --   fields     more fields of the wagon itself
@@ -136,7 +136,7 @@ return {
   {
     -- The machine itself has the window, the modules and the power use. Its effect goes through the relays
     name = "beacon-wagon", base = "cargo-wagon", color = {0.6, 0.45, 0.35}, craft_time = 15,
-    slots = 20,
+    slots = 0,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
       {type = "item", name = "beacon", amount = 1},
@@ -205,7 +205,7 @@ return {
   },
   {
     name = "defense-wagon", base = "cargo-wagon", color = {0.7, 0.1, 0.1}, craft_time = 10,
-    slots = 20,
+    slots = 0,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
       {type = "item", name = "laser-turret", amount = 1},
@@ -251,7 +251,7 @@ return {
   },
   {
     name = "radar-wagon", base = "cargo-wagon", color = {0.1, 0.6, 0.7}, craft_time = 8,
-    slots = 20,
+    slots = 0,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
       {type = "item", name = "radar", amount = 1},
