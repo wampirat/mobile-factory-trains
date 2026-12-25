@@ -32,7 +32,7 @@ local function with_crane(parts, module)
         end
     end
     function module.move(unit, moving)
-        move(unit)
+        move(unit, moving)
         place(unit, moving)
     end
     return module

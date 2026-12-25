@@ -159,7 +159,6 @@ local function follow(record, speed, leaving)
     record.travelled = record.travelled + math.abs(speed)
     local move_poles = record.travelled > POLE_STEP or speed == 0
     if move_poles then record.travelled = 0 end
-    local surface = record.units[1].wagon.surface_index
 
     for _, unit in ipairs(record.units) do
         local position = hidden.position_of(unit.wagon)
@@ -172,9 +171,10 @@ local function follow(record, speed, leaving)
             place_machine(unit, position)
             local switched = type.drill and drill.switch(unit)
             if type.effect then
-                local seen, new = parts.look(unit, surface, position)
+                -- Whether it is seen is checked in each round of work, see draw. Every tick would cost more than it saves near a player
+                local seen = not unit.fx.unseen
                 -- Drills stop at once when the train starts, and so do their moving parts
-                if seen and (switched or new) then type.effect.update(unit, record) end
+                if seen and switched then type.effect.update(unit, record) end
                 if seen then parts.align(unit, speed ~= 0) end
                 if type.effect.move and (seen or type.places_machine) then type.effect.move(unit, speed ~= 0) end
             end

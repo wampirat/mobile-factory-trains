@@ -246,11 +246,12 @@ end
 
 -- Sets fx.level: 0 on the ground, 1 on elevated rails, -1 on a ramp.
 -- Has to run every tick while the wagon moves, or the parts are missing, doubled or tilted differently than the wagon.
-function parts.follow(unit)
+-- moving = true when the wagon is known to move, which saves reading its speed
+function parts.follow(unit, moving)
     local fx = unit.fx
     if not fx.parts or fx.seen == game.tick then return end
     -- A wagon that stands stays on the ground, the elevated rails or the ramp where it is. fx.still = the tick of the last look at that
-    local stands = unit.wagon.speed == 0
+    local stands = not moving and unit.wagon.speed == 0
     if stands and fx.level and fx.still and game.tick < fx.still + SEARCH_TICKS then return end
     local drawn = unit.wagon.draw_data
     -- Scripts run before the trains move, so the picture shows the next slope. Its square root changes evenly at the ends of a ramp
