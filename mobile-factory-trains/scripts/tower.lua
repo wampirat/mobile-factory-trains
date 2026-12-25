@@ -1,7 +1,8 @@
 -- The hidden towers of agricultural wagons. Like drills they work only while the wagon stands on level ground.
 -- For the ride the wagon gets a second tower, "<wagon>-slave-travelling", which can not plant or harvest and whose crane goes at once
 -- where the script wants it: the script folds it along the wagon, and unfolds it when the wagon has stopped.
--- State in unit: crane = {pose, from, goal, step} while there is the travelling tower.
+-- The train waits for that, as it does for an artillery wagon.
+-- State in unit: crane = {pose, from, folding, step, rest} while there is the travelling tower.
 -- pose = {angle, reach, height} of the end of the crane, seen from its tower, in tiles of the 3D space of the game, where y points north
 -- and is longer than on the map. angle = 0 to the north, grows to the east.
 local drill = require("scripts.drill")
@@ -9,7 +10,7 @@ local hidden = require("scripts.hidden")
 
 local tower = {}
 
-local STEPS = 75                     -- ticks for folding or unfolding
+local STEPS = 50                     -- ticks for folding or unfolding
 local REACH, HEIGHT = 2.35, 2.6      -- of the folded crane
 local K = math.sqrt(0.5)             -- how long a tile to the north of the map is, seen from the camera
 local TURN = 2 * math.pi
@@ -56,10 +57,44 @@ local function replace(unit, name)
     return new
 end
 
+-- Whether the train is about to go. The game says so one tick before it moves
+function tower.is_leaving(train)
+    if train.state == defines.train_state.on_the_path then return true end
+    if train.state ~= defines.train_state.manual_control then return false end
+    local acceleration = train.riding_state.acceleration
+    return acceleration == defines.riding.acceleration.accelerating or acceleration == defines.riding.acceleration.reversing
+end
+
+local function is_folded(unit)
+    return unit.crane and unit.crane.folding and unit.crane.step == STEPS
+end
+
+-- Keeps a train that starts in its place until all its cranes are folded. record = the train in storage.trains.
+-- Returns whether the cranes have to be folded, and whether the train waits for them
+function tower.hold(record, speed)
+    local train, brake = record.train, record.brake
+    record.brake = nil
+    if speed == 0 and not tower.is_leaving(train) then return false, false end
+    -- Trains that move already, for example after coupling, are not stopped
+    if not brake and (record.moving or math.abs(speed) > 0.1) then return true, false end
+    local waits = false
+    for _, unit in ipairs(record.towers) do
+        if unit.machine and unit.machine.valid and not is_folded(unit) then waits = true end
+    end
+    if not waits then return true, false end
+    -- With a driver it is pushed back as strongly as it accelerates and stands still. The game forbids that for automatic trains,
+    -- so those creep on, by less than half a tile in all
+    local push = 0
+    if train.manual_mode and train.riding_state.acceleration ~= defines.riding.acceleration.nothing then push = (brake or 0) - speed end
+    record.brake = push
+    if speed ~= push then train.speed = push end
+    return true, true
+end
+
 -- Every tick while the wagon moves or its crane is not back yet, after the tower was put in its place.
--- Returns whether it needs the next tick, too
-function tower.follow(unit)
-    local crane, stopped = unit.crane, not drill.may_work(unit.wagon)
+-- leaving = the train is about to go or on its way. Returns whether it needs the next tick, too
+function tower.follow(unit, leaving)
+    local crane, stopped = unit.crane, leaving or not drill.may_work(unit.wagon)
     if not crane then
         if not stopped then return false end
         local pose = pose_of(unit.machine)

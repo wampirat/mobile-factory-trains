@@ -17,7 +17,7 @@ They take their ingredients from the cargo and fluid wagons of the train and put
 ## Gathering
 
 * **Big mining wagon:** mines a wide area, also tungsten, and depletes deposits half as fast.
-* **Agricultural wagon:** plants seeds around it and harvests what has grown. It folds its crane along the wagon for the ride.
+* **Agricultural wagon:** plants seeds around it and harvests what has grown. It folds its crane along the wagon for the ride, and the train waits for that, as with an artillery wagon.
 
 Both work while the train stands on level track on the ground.
 

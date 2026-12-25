@@ -216,6 +216,42 @@ local CASES = {
             local seeds = c.cargo.get_item_count("yumako-seed") + hidden(c.wagon).get_item_count("yumako-seed")
             check("all are planted", seeds == 0, seeds)
         end},
+    {name = "trains wait for the crane", ticks = 400,
+        build = function(x, c)
+            track(x) track(x + 6)
+            c.trains = {}
+            for i, key in ipairs({"automatic", "driver"}) do
+                local at = x + (i - 1) * 6
+                local loco = put("locomotive", at, 20)
+                loco.insert{name = "coal", count = 50}
+                c.trains[i] = {key = key, loco = loco, wagon = put("agricultural-wagon", at, 27)}
+            end
+            put("train-stop", x + 2, -LENGTH + 2).backer_name = "crane test"
+            c.driver = surface.create_entity{name = "character", position = {x + 9, 20}, force = "player"}
+            c.trains[2].loco.set_driver(c.driver)
+        end,
+        each = function(c, tick)
+            local first = c.trains[1].loco.train
+            if tick == 60 then
+                first.schedule = {current = 1, records = {{station = "crane test"}}}
+                first.manual_mode = false
+                for _, t in pairs(c.trains) do t.y = t.loco.position.y end
+            end
+            if tick >= 60 then c.driver.riding_state = {acceleration = tick < 180 and defines.riding.acceleration.accelerating or defines.riding.acceleration.braking, direction = defines.riding.direction.straight} end
+            for _, t in pairs(c.trains) do
+                if tick == 100 then t.waited, t.folding = math.abs(t.loco.position.y - t.y), hidden(t.wagon, "agricultural-wagon-slave-travelling") ~= nil end
+                if tick == 180 then
+                    local machine = hidden(t.wagon, "agricultural-wagon-slave-travelling")
+                    t.went, t.aside = math.abs(t.loco.position.y - t.y), machine and math.abs(machine.crane_end_position_3d.x - machine.position.x)
+                end
+            end
+        end,
+        check = function(c)
+            for i, t in pairs(c.trains) do
+                check(t.key .. ": waits while the crane folds", t.folding and t.waited < (i == 1 and 0.5 or 0.05), {t.folding, t.waited})
+                check(t.key .. ": goes when it is folded", t.went > 1 and t.aside and t.aside < 0.2, {t.went, t.aside})
+            end
+        end},
     {name = "heating tower", ticks = 600,
         build = function(x, c)
             track(x)

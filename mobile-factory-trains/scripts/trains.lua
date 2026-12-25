@@ -85,7 +85,10 @@ function trains.register(train, old_id_1, old_id_2, adopted)
             effect.update(unit, record)
             parts.align(unit, false)
             if effect.move then effect.move(unit, false) end
-            if wagon_types[unit.name].tower then record.cranes = true end
+            if wagon_types[unit.name].tower then
+                record.cranes, record.towers = true, record.towers or {}
+                table.insert(record.towers, unit)
+            end
         end
     end
 end
@@ -133,7 +136,7 @@ local function work(record)
 end
 
 -- The game moves only the wagons, so what is hidden in them is moved after them
-local function follow(record, speed)
+local function follow(record, speed, leaving)
     record.travelled = record.travelled + math.abs(speed)
     local move_poles = record.travelled > POLE_STEP or speed == 0
     if move_poles then record.travelled = 0 end
@@ -151,16 +154,16 @@ local function follow(record, speed)
             if type.drill and drill.switch(unit) and type.effect then type.effect.update(unit, record) end
             parts.align(unit, speed ~= 0)
             if type.effect and type.effect.move then type.effect.move(unit, speed ~= 0) end
-            if type.tower and tower.follow(unit) then record.cranes = true end
+            if type.tower and tower.follow(unit, leaving) then record.cranes = true end
         end
     end
 end
 
 -- Cranes that fold or unfold while the train stands
-local function follow_cranes(record)
+local function follow_cranes(record, leaving)
     record.cranes = nil
     for _, unit in ipairs(record.units) do
-        if unit.machine and wagon_types[unit.name].tower and tower.follow(unit) then record.cranes = true end
+        if unit.machine and wagon_types[unit.name].tower and tower.follow(unit, leaving) then record.cranes = true end
     end
 end
 
@@ -169,11 +172,13 @@ function trains.on_tick(event)
     for id, record in pairs(storage.trains) do
         if record.train.valid then
             local speed = record.train.speed
+            local leaving, waits
+            if record.towers then leaving, waits = tower.hold(record, speed) end
             if speed ~= 0 or record.moving then
-                follow(record, speed)
-                record.moving = speed ~= 0
-            elseif record.cranes then
-                follow_cranes(record)
+                follow(record, speed, leaving)
+                record.moving = speed ~= 0 and not waits
+            elseif record.cranes or leaving then
+                follow_cranes(record, leaving)
             end
             if id % WORK_TICKS == turn then work(record) end
         else
