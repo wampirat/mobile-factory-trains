@@ -5,6 +5,7 @@ Date: 2026-12-25
     - Support for the wagons of the mod Mobile Factory Train Suite: Space Age
   Changes:
     - What spoils in the machine of a wagon goes to the cargo wagons of the train
+    - The mining and pumpjack wagons show the icon for missing resources only when they used up the resources at this stop, until the train leaves
 ---------------------------------------------------------------------------------------------------
 Version: 1.7.1
 Date: 2026-12-25

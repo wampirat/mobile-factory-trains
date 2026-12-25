@@ -18,10 +18,39 @@ local function resources_for(machine)
     return names
 end
 
+-- The game counts a resource as in range by its centre, in a square
+local function in_range(unit, position)
+    local center, range = hidden.position_of(unit.wagon), unit.machine.prototype.get_mining_drill_radius(unit.machine.quality)
+    return math.abs(position.x - center.x) <= range and math.abs(position.y - center.y) <= range
+end
+
+local function has_resources(unit)
+    local names = resources_for(unit.machine)
+    if #names == 0 then return false end
+    local center, range = hidden.position_of(unit.wagon), unit.machine.prototype.get_mining_drill_radius(unit.machine.quality)
+    local area = {{center.x - range, center.y - range}, {center.x + range, center.y + range}}
+    for _, resource in pairs(unit.wagon.surface.find_entities_filtered{name = names, area = area}) do
+        if in_range(unit, resource.position) then return true end -- the search also finds what only touches the area
+    end
+    return false
+end
+
+-- A drill that stops where there is nothing to mine is switched off, or the game would flash the icon for missing resources
+-- over it. Only a drill that used up the resources at this stop shows the icon, until the train leaves.
+-- Without a power network it stays on for the warning about that.
+local function look_at_ground(unit)
+    if unit.moved then unit.mined = nil end
+    if not (unit.moved or unit.nothing or unit.mined == nil) then return end
+    local found = has_resources(unit)
+    if found and unit.nothing then unit.moved = true end -- a new drill has to look for them
+    if found then unit.mined = true end
+    unit.nothing = not found and unit.machine.is_connected_to_electric_network() or nil
+end
+
 -- A drill that is moved keeps mining what it found at its old position, however far away.
 -- Only a new drill looks for resources again, so replace it once its target is out of range.
 local function look_for_resources(unit)
-    local machine, wagon = unit.machine, unit.wagon
+    local machine = unit.machine
     local target = machine.mining_target
     -- A new drill finds its target a few ticks later and starts from zero then, so it gets the progress of the old one here
     if unit.mining_progress and target then
@@ -31,13 +60,11 @@ local function look_for_resources(unit)
 
     if not unit.moved then return end
     unit.moved = nil
-    local position, range = hidden.position_of(wagon), machine.prototype.get_mining_drill_radius(machine.quality)
     if target then
-        if math.abs(target.position.x - position.x) <= range and math.abs(target.position.y - position.y) <= range then return end
+        if in_range(unit, target.position) then return end
         unit.mining_progress = machine.mining_progress
-    else
-        local names = resources_for(machine)
-        if #names == 0 or wagon.surface.count_entities_filtered{name = names, position = position, radius = range, limit = 1} == 0 then return end
+    elseif not unit.mined then
+        return
     end
     hidden.replace_machine(unit, machine.name).destroy()
 end
@@ -50,10 +77,13 @@ end
 
 -- Switches the drill on or off. Returns whether that changed anything
 function drill.switch(unit)
-    local machine, stopped = unit.machine, not drill.may_work(unit.wagon)
-    if machine.disabled_by_script == stopped then return false end
-    machine.disabled_by_script = stopped
-    machine.custom_status = stopped and {diode = defines.entity_status_diode.yellow, label = {"mobile-factory-trains.drill-stopped"}} or nil
+    local machine, may_work = unit.machine, drill.may_work(unit.wagon)
+    if may_work then look_at_ground(unit) end
+    local label = not may_work and "mobile-factory-trains.drill-stopped" or unit.nothing and "entity-status.no-minable-resources" or nil
+    if machine.disabled_by_script == (label ~= nil) and unit.stopped == label then return false end
+    machine.disabled_by_script = label ~= nil
+    unit.stopped = label
+    machine.custom_status = label and {diode = defines.entity_status_diode.yellow, label = {label}} or nil
     return true
 end
 

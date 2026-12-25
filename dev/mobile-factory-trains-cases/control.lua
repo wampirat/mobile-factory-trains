@@ -168,6 +168,40 @@ local CASES = {
                 check("no ore: " .. key, cargo(wagon).is_empty() and hidden(wagon).status == defines.entity_status.disabled_by_script, {wagon.draw_data.height, wagon.draw_data.slope})
             end
         end},
+    {name = "icon for missing resources", ticks = 700,
+        -- The game shows it over drills with the status no_minable_resources, and not over those that are switched off
+        build = function(x, c)
+            track(x)
+            power(x, 20) power(x, 0) power(x, -20)
+            put("iron-ore", x - 1.5, 0.5, {amount = 1})
+            put("uranium-ore", x - 1.5, 20.5, {amount = 100})
+            c.wagons = {used_up = put("mining-wagon", x, 0), nothing = put("mining-wagon", x, -10), oil = put("pumpjack-wagon", x, -20), fluid = put("mining-wagon", x, 20)}
+            c.no_power = put("mining-wagon", x, 35)
+        end,
+        each = function(c, tick)
+            local wagon = c.wagons.used_up
+            if tick == 300 then
+                c.status = {}
+                for key, other in pairs(c.wagons) do c.status[key] = hidden(other).status end
+                c.status.no_power = hidden(c.no_power).status
+            end
+            if tick >= 300 and tick < 340 then
+                wagon.train.manual_mode = true
+                wagon.train.speed = -0.05
+                if tick > 303 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, hidden(wagon).status} end
+            elseif tick == 340 then
+                wagon.train.speed = 0
+            elseif tick > 341 and hidden(wagon).status == defines.entity_status.no_minable_resources then
+                c.wrong = {tick, "after it moved"}
+            end
+        end,
+        check = function(c)
+            local S = defines.entity_status
+            check("shown where the ore ran out", c.status.used_up == S.no_minable_resources, c.status.used_up)
+            check("not shown where there was none", c.status.nothing == S.disabled_by_script and c.status.oil == S.disabled_by_script, c.status)
+            check("not shown while moving and after it", not c.wrong and hidden(c.wagons.used_up).status == S.disabled_by_script, c.wrong)
+            check("other warnings stay", c.status.fluid == S.missing_required_fluid and c.status.no_power == S.no_power, c.status)
+        end},
     {name = "wagon mined with a full machine", ticks = 60,
         build = function(x, c)
             track(x)
