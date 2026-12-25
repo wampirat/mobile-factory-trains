@@ -21,6 +21,7 @@ local units = {}
 
 local PARTS = {"machine", "pole", "combinator"}
 local REPLACED = 3 -- tiles between a wagon and the one that takes its place, at most
+local PASSED = 100 -- tiles that a train goes between two looks at where its wagons are while their machines are parked, at most
 
 local function each_stack(unit, action)
     local machine = unit.machine
@@ -73,15 +74,19 @@ local function carry_over(old, new)
 end
 
 -- When a wagon is upgraded, or another one is built over it, the game puts a new wagon in its place and the old one is already gone.
--- Its unit is still here then, until on_object_destroyed
+-- Its unit is still here then, until on_object_destroyed. If its machine is parked, it is only known about where the wagon was
 local function find_replaced(wagon)
-    local position = wagon.position
+    local position, parked, count = wagon.position, nil, 0
     for _, unit in pairs(storage.units) do
         if unit.machine and not unit.wagon.valid and unit.machine.valid and unit.pole.valid and unit.pole.surface == wagon.surface then
-            local x, y = unit.pole.position.x - position.x, unit.pole.position.y - position.y
-            if x * x + y * y < REPLACED * REPLACED then return unit end
+            local at = unit.at or unit.pole.position
+            local x, y = at.x - position.x, at.y - position.y
+            local distance = x * x + y * y
+            if distance < REPLACED * REPLACED then return unit end
+            if unit.at and distance < PASSED * PASSED then parked, count = unit, count + 1 end
         end
     end
+    if count == 1 then return parked end
 end
 
 -- The unit of a wagon, a new one if it has none. adopted = its unit from before an update, whose hidden entities it takes over
@@ -157,7 +162,10 @@ end
 -- For a wagon that is about to be replaced: the contents of its machine stay there for the new one
 function units.spare(wagon)
     local unit = storage.units[wagon.unit_number]
-    if unit then unit.spared = true end
+    if unit then
+        unit.spared = true
+        if unit.at then unit.at = wagon.position end
+    end
 end
 
 -- Unit that a wagon or a hidden machine belongs to
