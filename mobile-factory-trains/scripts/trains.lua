@@ -87,7 +87,8 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         if unit.machine then place_machine(unit, hidden.position_of(unit.wagon)) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
-        if type and (type.places_machine or type.exact) then table.insert(record.exact, unit) end
+        -- An agricultural tower does nothing during the ride, it only has to be seen in the right place
+        if type and (type.places_machine and not type.tower or type.exact) then table.insert(record.exact, unit) end
         local effect = type and type.effect
         if effect then
             effect.update(unit, record)
