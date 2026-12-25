@@ -48,7 +48,21 @@ local function drain(machine, index, wagons)
     end
 end
 
--- Fills the inputs of a machine for its recipe and empties its outputs
+-- A drill has one input for whatever its ore needs. When the next ore needs another fluid, what is left goes back to the tanks,
+-- and what does not fit there is lost, or the drill would stay blocked
+local function supply_drill(machine, index, wagons)
+    local target = machine.mining_target
+    local name = target and target.prototype.mineable_properties.required_fluid
+    if not name then return end
+    local present = machine.get_fluid(index)
+    if present and present.name ~= name then
+        drain(machine, index, wagons)
+        machine.clear_fluid(index)
+    end
+    fill(machine, index, {name = name}, wagons)
+end
+
+-- Fills the inputs of a machine for its recipe or its ore and empties its outputs
 function fluids.exchange(machine, wagons)
     if #wagons == 0 or machine.fluids_count == 0 then return end
     local ingredients = {}
@@ -60,6 +74,8 @@ function fluids.exchange(machine, wagons)
         local type = type_of(machine, index)
         if type == "output" then
             drain(machine, index, wagons)
+        elseif machine.type == "mining-drill" then -- the type of its input is "none"
+            supply_drill(machine, index, wagons)
         elseif type == "input" then
             local filter = machine.get_fluid_filter(index)
             local ingredient = filter and ingredients[filter.name]

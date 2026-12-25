@@ -608,6 +608,55 @@ local CASES = {
             local out = cargo(c.cargo).get_item_count("uranium-238") + cargo(c.cargo).get_item_count("uranium-235")
             check("uranium in the cargo wagon", out > 0 and out == hidden(c.wagon).products_finished, {out, hidden(c.wagon).products_finished})
         end},
+    {name = "ore that needs a fluid", ticks = 900,
+        build = function(x, c)
+            for dx = -3, 2 do for y = -3, 2 do put("uranium-ore", x + dx, y, {amount = 10000}) end end
+            track(x) power(x, 0)
+            c.wagon, c.water, c.acid, c.cargo = put("mining-wagon", x, 0), put("fluid-wagon", x, 7), put("fluid-wagon", x, 14), put("cargo-wagon", x, 21)
+            c.water.insert_fluid{name = "water", amount = 1000}
+            c.acid.insert_fluid{name = "sulfuric-acid", amount = 1000}
+        end,
+        check = function(c)
+            local ore, acid = cargo(c.cargo).get_item_count("uranium-ore"), c.acid.get_fluid_count("sulfuric-acid")
+            check("mines uranium with acid from the tank", ore >= 3 and acid < 1000, {ore, acid, hidden(c.wagon).status == defines.entity_status.missing_required_fluid})
+            check("leaves other fluids alone", c.water.get_fluid_count("water") == 1000)
+        end},
+    {name = "ore that needs a fluid, without it", ticks = 300,
+        build = function(x, c)
+            for dx = -3, 2 do for y = -3, 2 do put("uranium-ore", x + dx, y, {amount = 10000}) end end
+            track(x) power(x, 0)
+            c.wagon, c.water = put("mining-wagon", x, 0), put("fluid-wagon", x, 7)
+            c.water.insert_fluid{name = "water", amount = 1000}
+        end,
+        check = function(c)
+            check("waits for the fluid", cargo(c.wagon).is_empty() and hidden(c.wagon).status == defines.entity_status.missing_required_fluid, hidden(c.wagon).status)
+            check("and takes no wrong one", c.water.get_fluid_count("water") == 1000)
+        end},
+    {name = "from one ore to another that needs another fluid", ticks = 1500,
+        build = function(x, c)
+            for dx = -3, 2 do for y = -3, 2 do
+                put("uranium-ore", x + dx, y, {amount = 10000})
+                put("test-wet-ore", x + dx, y - 16, {amount = 10000})
+            end end
+            track(x) power(x, 0) power(x, -16)
+            c.wagon, c.water, c.acid, c.cargo = put("mining-wagon", x, 0), put("fluid-wagon", x, 7), put("fluid-wagon", x, 14), put("cargo-wagon", x, 21)
+            c.water.insert_fluid{name = "water", amount = 1000}
+            c.acid.insert_fluid{name = "sulfuric-acid", amount = 1000}
+        end,
+        each = function(c, tick)
+            local train = c.wagon.train
+            if tick < 600 then return end
+            if tick == 600 then c.uranium, c.used = cargo(c.cargo).get_item_count("uranium-ore"), 1000 - c.acid.get_fluid_count("sulfuric-acid") end
+            train.manual_mode = true
+            local there = c.wagon.position.y <= -16
+            train.speed = there and 0 or train.front_stock == c.wagon and 0.2 or -0.2 -- to the north
+        end,
+        check = function(c)
+            local stone, water = cargo(c.cargo).get_item_count("stone"), c.water.get_fluid_count("water")
+            check("mines both", c.uranium > 0 and stone > 0 and water < 1000, {c.uranium, stone, water})
+            local left = hidden(c.wagon).get_fluid_count("sulfuric-acid")
+            check("the acid that is left goes back", left == 0 and 1000 - c.acid.get_fluid_count("sulfuric-acid") < c.used, {left, c.used, c.acid.get_fluid_count("sulfuric-acid")})
+        end},
     {name = "mining with a beacon", ticks = 900,
         build = function(x, c)
             for dx = -3, 2 do for y = -3, 2 do put("iron-ore", x + dx, y, {amount = 10000}) end end
@@ -1024,6 +1073,7 @@ script.on_event(defines.events.on_tick, function()
         surface.set_tiles(tiles)
         for _, entity in pairs(surface.find_entities()) do entity.destroy() end
         for _, recipe in pairs(game.forces.player.recipes) do recipe.enabled = true end
+        game.forces.player.mining_with_fluid = true
     end
     surface = storage.surface
     local last = 0

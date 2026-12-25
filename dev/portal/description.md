@@ -49,7 +49,7 @@ Each wagon is unlocked by research and crafted from an ordinary wagon and the ma
 
 ### ⛏️ Resources
 
-* **Mining wagon:** mines the ore under and around it and passes it on to the cargo wagons.
+* **Mining wagon:** mines the ore under and around it and passes it on to the cargo wagons. Uranium needs sulfuric acid, which it takes from the fluid wagons of the train.
 * **Pumpjack wagon:** pumps crude oil into the fluid wagons of the train.
 
 Both work only while the train stands on level track on the ground, not on ramps or elevated rails.

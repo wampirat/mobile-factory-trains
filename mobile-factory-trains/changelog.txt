@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.7.1
+Date: 2026-12-25
+  Bugfixes:
+    - The mining wagon takes the fluid that an ore needs from the fluid wagons of the train. Until now it could not mine uranium, which needs sulfuric acid
+---------------------------------------------------------------------------------------------------
 Version: 1.7.0
 Date: 2026-12-24
   Changes:

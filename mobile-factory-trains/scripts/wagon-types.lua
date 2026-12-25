@@ -3,7 +3,7 @@
 --   products  true: finished items go to cargo wagons
 --   spent_fuel  true: what is left of its fuel goes to cargo wagons, or to its own cargo
 --   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
---   fluids    true: fluids are exchanged with fluid wagons
+--   fluids    true: fluids are exchanged with fluid wagons, for a recipe or for the ore of a drill
 --   drill     true: the machine looks for resources under the wagon, and works only while it stands on level ground, see drill.lua
 --   beacon    true: the modules in it affect all machines of the train, see beacon.lua
 --   fuel      true: its cargo fuels the whole train
@@ -40,7 +40,7 @@ local types = {
     ["refinery-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
     ["chemical-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
     ["radar-wagon"] = {effect = require("scripts.effects.radar"), places_machine = true},
-    ["mining-wagon"] = {drill = true, effect = require("scripts.effects.mining")},
+    ["mining-wagon"] = {drill = true, fluids = true, effect = require("scripts.effects.mining")},
     ["pumpjack-wagon"] = {drill = true, fluids = true, effect = require("scripts.effects.pumpjack")}
 }
 
