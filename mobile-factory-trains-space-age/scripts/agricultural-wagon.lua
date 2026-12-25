@@ -27,6 +27,7 @@ local function with_crane(parts, module)
     end
     function module.update(unit)
         update(unit)
+        if unit.fx.unseen then unit.fx.last = nil end -- too old when it is seen again
         if not unit.fx.placed then
             place(unit, false)
             unit.fx.placed = true

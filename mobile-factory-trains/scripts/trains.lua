@@ -84,7 +84,10 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     storage.trains[train.id] = record
 
     for _, unit in ipairs(record.units) do
-        if unit.machine then place_machine(unit, hidden.position_of(unit.wagon)) end
+        local position = hidden.position_of(unit.wagon)
+        unit.pole.teleport(position)
+        unit.combinator.teleport(position)
+        if unit.machine then place_machine(unit, position) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
         -- An agricultural tower does nothing during the ride, it only has to be seen in the right place
@@ -165,11 +168,11 @@ local function work(record)
 end
 
 -- The game moves only the wagons, so what is hidden in them is moved after them.
--- A machine and its pole are left behind together, so it keeps its power, and at the start and the stop all are moved
+-- A machine and its pole are left behind together, so it keeps its power. At the start and the stop, and until all cranes are folded, all are moved
 local function follow(record, speed, leaving)
     local step, list = math.abs(speed), record.units
     record.travelled, record.lag = record.travelled + step, record.lag + step
-    if record.far and record.moving and speed ~= 0 and record.lag <= FAR_STEP then
+    if record.far and record.moving and speed ~= 0 and not record.cranes and record.lag <= FAR_STEP then
         list = record.exact
         if #list == 0 then return end
     end
@@ -177,7 +180,7 @@ local function follow(record, speed, leaving)
     -- After a time far away the poles are further behind than POLE_STEP
     local move_poles = record.travelled > POLE_STEP or speed == 0 or all and record.lag > POLE_STEP
     if move_poles then record.travelled = 0 end
-    if all then record.lag = 0 end
+    if all then record.lag, record.cranes = 0, nil end
 
     for _, unit in ipairs(list) do
         local position = hidden.position_of(unit.wagon)
