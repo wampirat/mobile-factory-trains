@@ -867,7 +867,7 @@ local CASES = {
             check("only the furnace has a relay", surface.count_entities_filtered{name = "beacon-wagon-relay", area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}} == 1)
             check("robots build", surface.count_entities_filtered{name = "wooden-chest", area = {{x, -LENGTH}, {x + 9, LENGTH}}} == 4)
         end},
-    {name = "moving parts on a ramp", elevated = true, ticks = 300,
+    {name = "moving parts on a ramp", elevated = true, ticks = 400,
         build = function(x, c)
             put("rail-ramp", x, 0) -- up to the north
             for y = 9, 29, 2 do put("straight-rail", x, y) put("elevated-straight-rail", x, -y) end
@@ -877,7 +877,7 @@ local CASES = {
             c.tilted, c.wrong, c.pictures = 0, 0, {}
         end,
         each = function(c, tick)
-            if tick < 30 then return end
+            if tick < 120 then return end -- the ore shows after up to 90 ticks
             local wagon, on_ramp, level = c.wagon, 0, 0
             for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
                 if object.type == "animation" and object.target.entity == wagon and object.visible then
@@ -1083,7 +1083,7 @@ if script.active_mods["mobile-factory-trains-space-age"] then
     CASES[#CASES + 1] = curve_case({"biochamber-wagon", "heating-tower-wagon", "big-mining-wagon"})
 end
 for name, wanted in pairs(ON_RAMP) do
-    CASES[#CASES + 1] = {name = name .. " on a ramp", elevated = true, ticks = 60,
+    CASES[#CASES + 1] = {name = name .. " on a ramp", elevated = true, ticks = 120, -- what they hold shows after up to 90 ticks
         build = function(x, c)
             put("rail-ramp", x, 0)
             c.wagon = put(name, x, 0)

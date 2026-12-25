@@ -12,6 +12,8 @@ local REACH = 3.5
 local AHEAD = 8
 -- Ramps can be built later, so a search counts for this many ticks
 local SEARCH_TICKS = 120
+-- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
+parts.LOOK_TICKS = 90
 
 local ON_GROUND, ELEVATED = "higher-object-under", "elevated-higher-object"
 local K = math.sqrt(0.5) -- the camera looks down at 45 degrees
@@ -260,6 +262,13 @@ function parts.puff(unit, smoke, chimney)
     unit.wagon.surface.create_trivial_smoke{name = smoke, position = {
         drawn.position.x + along * s / 64, drawn.position.y - K * (along * c + chimney.height) / 64
     }}
+end
+
+-- Whether it is time to look again at what the wagon holds
+function parts.is_look_due(unit)
+    if game.tick < (unit.fx.next_look or 0) then return false end
+    unit.fx.next_look = game.tick + parts.LOOK_TICKS
+    return true
 end
 
 function parts.is_running(machine)

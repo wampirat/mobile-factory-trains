@@ -7,6 +7,7 @@
 --   burners   locomotives and machines that burn fuel
 --   moving    whether it moved in the last tick
 --   travelled how far since the poles were moved
+--   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
 local beacon = require("scripts.beacon")
 local drill = require("scripts.drill")
