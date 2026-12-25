@@ -31,6 +31,13 @@ end
 
 local function item(name, amount) return {type = "item", name = name, amount = amount} end
 
+-- The crane that the game draws stands on the mast of the wagon, not on the building
+local function agricultural_tower(wagon)
+  local result = machine("agricultural-tower", "agricultural-tower", wagon)
+  result.crane.origin = {0, 0, 2.9}
+  return result
+end
+
 -- A generator that burns fuel, with the power of the machines in the wagon's recipe
 local function generator(wagon, power, category, effectivity, slots)
   return machine("burner-generator", "burner-generator", wagon, {
@@ -83,7 +90,7 @@ return {
     name = "agricultural-wagon", base = "cargo-wagon", color = {0.3, 0.55, 0.3}, craft_time = 15,
     slots = 30, fields = only_where({property = "pressure", min = 1000, max = 2000}),
     ingredients = {item("cargo-wagon", 1), item("agricultural-tower", 1), item("electronic-circuit", 10), item("steel-plate", 10)},
-    machines = {machine("agricultural-tower", "agricultural-tower", "agricultural-wagon")}
+    machines = {agricultural_tower("agricultural-wagon")}
   },
   {
     -- The output of one heat exchanger with its two turbines, like the reactor wagon. The water stays in the wagon

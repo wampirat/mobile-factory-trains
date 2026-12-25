@@ -1,6 +1,7 @@
 -- Development-only scene. Run it through dev/shoot.ps1.
 -- One picture per wagon: 4 columns and 2 rows of tracks, in the order of the lists below.
 local options = require("options")
+local feed = require("feed") -- with options.working the wagons work
 local D = defines.direction
 local CELL_X, CELL_Y, COLUMNS = 20, 22, 4
 
@@ -28,13 +29,16 @@ local function add(surface, name, x, y, track)
         for k = -n, n do put(rail, x + dx * k, y + dy * k, direction) end
     end
     -- A drill and a pumpjack look for something to mine only when they are created
-    local resource = (name == "mining-wagon" or name == "big-mining-wagon") and "stone" or name == "pumpjack-wagon" and "crude-oil"
+    local resource = name == "mining-wagon" and "stone" or feed.ORES[name]
     if resource then surface.create_entity{name = resource, position = {x, y}, amount = 1000000} end
     local wagon = surface.create_entity{name = name, position = {x, y}, direction = facing, force = "player", raise_built = true}
     if not wagon then log("SHOT FAIL no " .. name .. " on " .. rail .. " " .. direction) return end
-    put("medium-electric-pole", x + 6, y + 6)
+    storage.wagons[#storage.wagons + 1] = wagon
+    put(options.working and "substation" or "medium-electric-pole", x + 6, y + 6)
     local power = put("electric-energy-interface", x + 8, y + 7)
-    power.power_production, power.electric_buffer_size, power.energy = 1e6, 1e8, 1e8
+    power.electric_buffer_size = 1e8
+    if options.working and feed.GENERATORS[name] then power.power_production, power.power_usage, power.energy = 0, 1e6, 0
+    else power.power_production, power.energy = 1e6, 1e8 end
     if rail == "rail-ramp" then
         local slope = wagon.draw_data.slope
         log((slope ~= 0 and "SHOT INFO " or "SHOT FAIL ") .. name .. " on ramp " .. direction .. ": slope " .. slope)
@@ -66,7 +70,8 @@ script.on_init(function()
     surface.set_tiles(tiles)
     for _, e in pairs(surface.find_entities()) do e.destroy() end
 
-    storage.surface, storage.views = surface, {}
+    storage.surface, storage.views, storage.wagons = surface, {}, {}
+    if options.working then for _, technology in pairs(game.forces.player.technologies) do technology.researched = true end end
     for i, name in ipairs(names) do
         local top = -height / 2 + (i - 1) * block
         storage.views[name] = {0, top + block / 2}
@@ -81,10 +86,16 @@ script.on_init(function()
 end)
 
 script.on_event(defines.events.on_tick, function(event)
+    if options.working and event.tick >= 10 then
+        for _, wagon in pairs(storage.wagons) do
+            local machine = wagon.surface.find_entities_filtered{name = wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+            if machine and event.tick == 10 then feed(wagon, machine) elseif machine then feed.keep(wagon, machine, 5e4) end
+        end
+    end
     if event.tick == 120 then -- time for scripts and animations to start
         for name, position in pairs(storage.views) do
             game.take_screenshot{surface = storage.surface, position = position, zoom = options.zoom, path = name .. ".png",
-                resolution = {COLUMNS * CELL_X * 32 * options.zoom, 2 * CELL_Y * 32 * options.zoom}, show_entity_info = false, force_render = true, daytime = 0}
+                resolution = {COLUMNS * CELL_X * 32 * options.zoom, 2 * CELL_Y * 32 * options.zoom}, show_entity_info = false, force_render = true, daytime = options.night and 0.5 or 0}
         end
         game.set_wait_for_screenshots_to_finish()
     elseif event.tick == 180 then

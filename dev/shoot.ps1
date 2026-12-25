@@ -7,12 +7,15 @@ touching your normal saves, mods or settings. Everything it writes goes to .fact
   .\dev\shoot.ps1 -Wagon lab-wagon -Zoom 2      one wagon, larger
   .\dev\shoot.ps1 -Mod <folder> -Extra <folder> another copy of the mod, plus overlay mods
   .\dev\shoot.ps1 -SpaceAge -Wagon foundry-wagon   with Space Age and its wagons
+  .\dev\shoot.ps1 -Working -Wagon lab-wagon      its machine works (-Night: in the dark)
   .\dev\shoot.ps1 -Scene <folder> -Ticks 800    own scene mod instead of the standard one
 #>
 param(
     [string[]]$Wagon = @(),
     [switch]$Elevated,
     [switch]$SpaceAge,
+    [switch]$Working,
+    [switch]$Night,
     [double]$Zoom = 1,
     [string]$Mod,
     [string[]]$Extra = @(),
@@ -49,9 +52,10 @@ $copy = "$d\scene\$sceneName"
 if (Test-Path $copy) { Remove-Item $copy -Recurse -Force }
 New-Item -ItemType Directory -Force "$d\scene" | Out-Null
 Copy-Item $Scene $copy -Recurse
+Copy-Item "$PSScriptRoot\feed.lua" $copy
 $names = ($Wagon | ForEach-Object { "[`"$_`"] = true" }) -join ', '
 $zoomText = $Zoom.ToString([Globalization.CultureInfo]::InvariantCulture)
-[IO.File]::WriteAllText("$copy\options.lua", "return {zoom = $zoomText, elevated = $("$Elevated".ToLower()), wagons = $(if ($names) { "{$names}" } else { 'nil' })}`n")
+[IO.File]::WriteAllText("$copy\options.lua", "return {zoom = $zoomText, elevated = $("$Elevated".ToLower()), working = $("$Working".ToLower()), night = $("$Night".ToLower()), wagons = $(if ($names) { "{$names}" } else { 'nil' })}`n")
 
 $enabled = @('base')
 foreach ($src in @($modDir.FullName, $graphics) + $recycler + $Extra + $copy) {

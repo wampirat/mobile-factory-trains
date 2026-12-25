@@ -1,6 +1,6 @@
 ---
 name: deploy-mod
-description: Package the current versions of the Mobile Factory Trains mod, the recycler add-on and their graphics mods and copy them into Factorio's mods folder, so the user can try it in the game. Use when the user asks to deploy, install, copy or upload the mod to their local game ("wgraj moda do gry", "skopiuj moda", "chcę przetestować w Factorio"). Not for publishing on the mod portal, that is release-mod.
+description: Package the current versions of the Mobile Factory Trains mod, the recycler and Space Age add-ons and their graphics mods and copy them into Factorio's mods folder, so the user can try it in the game. Use when the user asks to deploy, install, copy or upload the mod to their local game ("wgraj moda do gry", "skopiuj moda", "chcę przetestować w Factorio"). Not for publishing on the mod portal, that is release-mod.
 ---
 
 # Deploy the mod to the local game

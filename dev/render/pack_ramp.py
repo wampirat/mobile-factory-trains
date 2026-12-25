@@ -227,6 +227,12 @@ def check(key, images):
             sys.exit(f"{name} {key} touches the edge of its canvas: {b}")
 
 
+listed = os.path.join(frames, "parts.txt")  # written by render.exe of the space-age-wagons
+if os.path.exists(listed):
+    with open(listed) as f:
+        rows = [line.split() for line in f]
+    PARTS[name] = [small(r[0], int(r[4]), int(r[5]), int(r[1]), int(r[2]), int(r[3])) for r in rows]
+    LOWER[name] = {r[0]: int(r[7]) for r in rows}
 if not PARTS[name]:
     sys.exit()
 with ThreadPoolExecutor(3) as pool:

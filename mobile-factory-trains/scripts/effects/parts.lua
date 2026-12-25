@@ -234,6 +234,14 @@ function parts.follow(unit)
     end
 end
 
+-- How far a ramp moves a point above the middle of the wagon, in x and y, for hidden entities that draw themselves on top of it.
+-- height as in parts.attach_upright. Needs parts.follow first
+function parts.lean(unit, height)
+    if not unit.fx.slope then return 0, 0 end
+    local offset = on_slope(unit.fx.slope, 0, height)
+    return offset[1], offset[2] + K * height / 64
+end
+
 -- One puff from one of the two chimneys, in turns. chimney = its distance from the middle of the wagon and its height in the 3D model, 64 units per tile
 function parts.puff(unit, smoke, chimney)
     local fx = unit.fx

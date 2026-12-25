@@ -2,37 +2,10 @@
 -- dev/shoot.ps1 -Elevated -Wagon <wagon> -Scene dev/mobile-factory-trains-ride -Ticks 330
 -- Pictures: <n|e|s|w>-<tick>.png, one every EVERY ticks. Every second track has the wagon the other way round.
 local options = require("options")
+local feed = require("feed")
 local D = defines.direction
 local TRACKS = {{"n", D.north, 0, -1}, {"e", D.east, 1, 0}, {"s", D.south, 0, 1}, {"w", D.west, -1, 0}}
 local CELL, START, FIRST, LAST, EVERY, SPEED = 48, 14, 120, 280, 2, 0.18
-
-local function feed(wagon, machine)
-    local name = wagon.name
-    if name == "mining-wagon" then wagon.insert{name = "iron-ore", count = 170}
-    elseif name == "refinery-wagon" then machine.set_recipe("basic-oil-processing") machine.insert_fluid{name = "crude-oil", amount = 1000}
-    elseif name == "chemical-wagon" then
-        machine.set_recipe("plastic-bar") machine.insert{name = "coal", count = 50} machine.insert_fluid{name = "petroleum-gas", amount = 1000}
-    elseif name == "furnace-wagon" then machine.set_recipe("iron-plate") machine.insert{name = "iron-ore", count = 100}
-    elseif name == "burner-wagon" then machine.set_recipe("copper-plate") machine.insert{name = "coal", count = 20} machine.insert{name = "copper-ore", count = 100}
-    elseif name:find("assembler", 1, true) then machine.set_recipe("iron-gear-wheel") machine.insert{name = "iron-plate", count = 200}
-    elseif name == "power-plant-wagon" then machine.insert{name = "coal", count = 50}
-    elseif name == "reactor-wagon" then machine.insert{name = "uranium-fuel-cell", count = 5}
-    elseif name == "centrifuge-wagon" then machine.set_recipe("uranium-processing") machine.insert{name = "uranium-ore", count = 100}
-    elseif name == "beacon-wagon" then machine.insert{name = "speed-module-3", count = 1} machine.insert{name = "efficiency-module-2", count = 1}
-    elseif name == "recycler-wagon" then wagon.insert{name = "rocket-silo", count = 10}
-    elseif name == "roboport-wagon" then wagon.insert{name = "construction-robot", count = 10}
-    elseif name == "accumulator-wagon" then machine.energy = 6e7
-    elseif name == "tender-wagon" then -- three kinds, one in each bin
-        for item, count in pairs({["coal"] = 700, ["solid-fuel"] = 500, ["rocket-fuel"] = 100}) do wagon.insert{name = item, count = count} end
-    elseif name == "lab-wagon" then
-        local force = wagon.force
-        if not force.current_research then
-            force.technologies["utility-science-pack"].researched = false
-            force.add_research("utility-science-pack")
-        end
-        for _, pack in pairs(force.current_research.research_unit_ingredients) do machine.insert{name = pack.name, count = 50} end
-    end
-end
 
 script.on_init(function()
     local name = next(options.wagons)
@@ -57,14 +30,14 @@ script.on_init(function()
         put("rail-ramp", 0, 0, direction)
         for k = 9, 21, 2 do put("straight-rail", -k, 0, direction % 8) put("elevated-straight-rail", k, 0, direction % 8) end
         put("rail-support", 18, 0, direction % 8)
-        local resource = name == "mining-wagon" and "iron-ore" or name == "pumpjack-wagon" and "crude-oil"
+        local resource = feed.ORES[name]
         for k = -20, 20 do for side = -1, 1 do
             if resource then surface.create_entity{name = resource, position = {cx + vx * k + vy * side, cy + vy * k + vx * side}, amount = 1000000} end
         end end
         for k = -16, 16, 16 do put("substation", k, 6) end
         local power = put("electric-energy-interface", 8, 6)
         power.electric_buffer_size = 1e8
-        if name == "power-plant-wagon" or name == "reactor-wagon" then power.power_production, power.power_usage, power.energy = 0, 1e6, 0
+        if feed.GENERATORS[name] then power.power_production, power.power_usage, power.energy = 0, 1e6, 0
         else power.power_production, power.energy = 1e6, 1e8 end
         local wagon = surface.create_entity{name = name, position = {cx - vx * START, cy - vy * START}, direction = (direction + i % 2 * 8) % 16, force = "player", raise_built = true}
         if wagon then storage.rides[#storage.rides + 1] = {key = key, wagon = wagon, up = i % 2 == 0 and 1 or -1, x = cx, y = cy} else log("SHOT FAIL no wagon on track " .. key) end
@@ -84,9 +57,9 @@ script.on_event(defines.events.on_tick, function(event)
             local machine = wagon.surface.find_entities_filtered{name = wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
             if machine then feed(wagon, machine) else log("SHOT FAIL no machine on track " .. ride.key) end
         end
-        if tick > 30 and wagon.name == "accumulator-wagon" then -- charges on two tracks and gives power on the others
-            local machine = wagon.surface.find_entities_filtered{name = "accumulator-wagon-slave", position = wagon.position, radius = 3}[1]
-            machine.energy = machine.energy + ((ride.key == "n" or ride.key == "e") and 5e4 or -5e4)
+        if tick > 30 then -- an accumulator charges on two tracks and gives power on the others
+            local machine = wagon.surface.find_entities_filtered{name = wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+            if machine then feed.keep(wagon, machine, (ride.key == "n" or ride.key == "e") and 5e4 or -5e4) end
         end
         if tick >= FIRST and tick <= LAST then
             wagon.train.manual_mode = true
