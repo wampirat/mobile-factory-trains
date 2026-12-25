@@ -40,7 +40,7 @@ local types = {
     ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, effect = require("scripts.effects.reactor")},
     ["accumulator-wagon"] = {effect = require("scripts.effects.accumulator")},
     ["roboport-wagon"] = {robots = true, own_window = true, effect = require("scripts.effects.roboport")},
-    ["defense-wagon"] = {effect = require("scripts.effects.turret"), places_machine = true},
+    ["defense-wagon"] = {exact = true, effect = require("scripts.effects.turret"), places_machine = true},
     ["lab-wagon"] = {inputs = items.for_research, effect = require("scripts.effects.lab")},
     ["refinery-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
     ["chemical-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},

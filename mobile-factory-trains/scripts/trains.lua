@@ -35,15 +35,19 @@ local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply ar
 local FAR_STEP = 4      -- tiles between two moves of the machines, with their poles, while no player looks at the train
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
-local function place_machine(unit, position)
-    local wagon, machine = unit.wagon, unit.machine
-    local before = machine.position
-    if not wagon_types[unit.name].places_machine then
-        if math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 then unit.moved = true end
+-- passing = true on the way while no player looks at the train: it gets its direction later
+local function place_machine(unit, position, moving, passing)
+    local machine, type = unit.machine, wagon_types[unit.name]
+    if not type.places_machine then
+        if type.drill and not unit.moved then
+            local before = not moving and machine.position
+            unit.moved = moving or math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 or nil
+        end
         machine.teleport(position)
     end
     beacon.move(unit)
-    local direction = hidden.direction_of(wagon)
+    if passing then return end
+    local direction = hidden.direction_of(unit.wagon)
     if machine.direction ~= direction then machine.direction = direction end
 end
 
@@ -90,8 +94,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         if unit.machine then place_machine(unit, position) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
-        -- An agricultural tower does nothing during the ride, it only has to be seen in the right place
-        if type and (type.places_machine and not type.tower or type.exact) then table.insert(record.exact, unit) end
+        if type and type.exact then table.insert(record.exact, unit) end
         local effect = type and type.effect
         if effect then
             effect.update(unit, record)
@@ -181,17 +184,19 @@ local function follow(record, speed, leaving)
     local move_poles = record.travelled > POLE_STEP or speed == 0 or all and record.lag > POLE_STEP
     if move_poles then record.travelled = 0 end
     if all then record.lag, record.cranes = 0, nil end
+    local passing, starts = record.far and speed ~= 0, not record.moving
 
     for _, unit in ipairs(list) do
-        local position = hidden.position_of(unit.wagon)
-        if move_poles then
-            unit.pole.teleport(position)
-            unit.combinator.teleport(position)
-        end
+        -- While nobody looks it does not matter that the game draws the wagon a little beside its position
+        local position = passing and unit.wagon.position or hidden.position_of(unit.wagon)
+        if move_poles then unit.pole.teleport(position) end
+        -- Its wires reach any distance and it does nothing where it is, so it stays behind until the train stops
+        if speed == 0 then unit.combinator.teleport(position) end
         if unit.machine then
             local type = wagon_types[unit.name]
-            place_machine(unit, position)
-            local switched = type.drill and drill.switch(unit)
+            place_machine(unit, position, speed ~= 0, passing)
+            -- Nothing about a drill changes on the way
+            local switched = type.drill and (starts or speed == 0) and drill.switch(unit)
             if type.effect then
                 -- Whether it is seen is checked in each round of work, see draw. Every tick would cost more than it saves near a player
                 local seen = not unit.fx.unseen
