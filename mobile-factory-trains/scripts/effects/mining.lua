@@ -150,7 +150,7 @@ end
 -- Drops a chunk from the end of each conveyor. The particles are copies of the ones the game throws up while mining the same ore
 function mining.pulse(unit)
     local fx, wagon = unit.fx, unit.wagon
-    if not fx.pouring then return end
+    if not fx.pouring or not parts.is_seen(wagon) then return end
     local drawn = wagon.draw_data
     for side = -1, 1, 2 do
         local second = fx.ore2 and math.random() < 0.5

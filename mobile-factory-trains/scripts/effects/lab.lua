@@ -4,7 +4,6 @@ local parts = require("scripts.effects.parts")
 local lab = {PULSE_TICKS = 6, move = parts.follow}
 parts.use_ramps("lab-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.lab-wagon.ramp"))
 
-local VIEW = 150        -- labs further than this from every player are left alone, in tiles
 local DOME_TURN = 240   -- ticks in which one colour takes the place of the next one on the dome
 local BLINK = 18        -- ticks between two changes of the diodes
 local GLOW = 7          -- index of the light that falls on the surroundings at night
@@ -103,20 +102,8 @@ local function show(unit, tints, blink)
   switch(unit, true)
 end
 
--- Whether a player looks at the wagon, in the game or in remote view. Without players everything counts as seen
-local function is_seen(wagon)
-  local players = game.connected_players
-  if #players == 0 then return true end
-  local surface, position = wagon.surface_index, wagon.position
-  for _, player in pairs(players) do
-    local view = player.position
-    if player.surface_index == surface and math.abs(view.x - position.x) < VIEW and math.abs(view.y - position.y) < VIEW then return true end
-  end
-  return false
-end
-
 function lab.pulse(unit)
-  if not is_seen(unit.wagon) then return end
+  if not parts.is_seen(unit.wagon) then return end
   if parts.is_running(unit.machine) then
     local tints, blink = tints_of(unit.machine.force, game.tick)
     if tints then return show(unit, tints, blink) end

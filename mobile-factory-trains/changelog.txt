@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.8.1
+Date: 2026-12-25
+  Optimizations:
+    - The mining and pumpjack wagons look for resources once when they are placed and once at each stop
+    - The roboport wagon needs less time for many requester chests
+    - Wagons near ramps look for them less often
+    - Smoke and falling ore appear only where a player looks
+---------------------------------------------------------------------------------------------------
 Version: 1.8.0
 Date: 2026-12-25
   Features:

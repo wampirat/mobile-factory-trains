@@ -202,6 +202,29 @@ local CASES = {
             check("not shown while moving and after it", not c.wrong and hidden(c.wagons.used_up).status == S.disabled_by_script, c.wrong)
             check("other warnings stay", c.status.fluid == S.missing_required_fluid and c.status.no_power == S.no_power, c.status)
         end},
+    {name = "drill looks for ore only at a stop", ticks = 600,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon = put("mining-wagon", x, 0)
+        end,
+        each = function(c, tick)
+            local wagon = c.wagon
+            if tick == 30 then
+                local p = wagon.position
+                for dx = -1, 1 do for dy = -8, 1 do put("iron-ore", p.x + dx, p.y + dy, {amount = 1000}) end end
+            elseif tick == 200 then
+                c.before = hidden(wagon).status
+            elseif tick > 200 and tick < 240 then
+                wagon.train.manual_mode = true
+                wagon.train.speed = -0.05
+            elseif tick == 240 then
+                wagon.train.speed = 0
+            end
+        end,
+        check = function(c)
+            check("not while it stands", c.before == defines.entity_status.disabled_by_script, c.before)
+            check("at the next stop", cargo(c.wagon).get_item_count("iron-ore") > 0, hidden(c.wagon).status)
+        end},
     {name = "wagon mined with a full machine", ticks = 60,
         build = function(x, c)
             track(x)

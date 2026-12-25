@@ -88,6 +88,7 @@ end
 
 -- Moves everything from one inventory into others, and gives the rest to drop, a function that takes a stack
 local function empty(from, targets, drop)
+    if from.is_empty() then return end
     for i = 1, #from do
         local stack = from[i]
         for _, target in ipairs(targets) do
@@ -249,17 +250,18 @@ end
 
 -- What a chest still wants, and the same as the request of its proxy
 local function request(entry, wanted, targets)
-    local filters = {}
+    local filters, key = {}, {}
     deliver(entry)
     empty(entry.proxy.get_inventory(CHEST), targets)
     for i, item in ipairs(missing_in(entry.chest)) do
         filters[i] = {value = {type = "item", name = item.name, quality = item.quality, comparator = "="}, min = item.count}
+        key[i] = key_of(item) .. "=" .. item.count
         local want = wanted[key_of(item)]
         if want then want.count = want.count + item.count else wanted[key_of(item)] = item end
     end
-    local text = serpent.line(filters)
-    if text ~= entry.request then
-        entry.request = text
+    key = table.concat(key, ",")
+    if key ~= entry.request then
+        entry.request = key
         local own = entry.proxy.get_logistic_point(MEMBER)
         local section = own.get_section(1) or own.add_section()
         section.filters = filters

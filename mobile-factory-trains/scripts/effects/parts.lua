@@ -1,6 +1,6 @@
 -- Parts that the script draws on top of a wagon, in a higher layer on elevated rails. The parts follow the wagon's height by themselves.
 -- On ramps they take pictures of their own (parts.use_ramps). Parts without them are hidden there, and the picture of the wagon has them in it, at rest.
--- State in unit.fx: parts, level, near, seen, root, clear, attached, pose, applied, slope (number of the picture on a ramp).
+-- State in unit.fx: parts, level, near, seen, root, ramps, attached, pose, applied, slope (number of the picture on a ramp).
 local hidden = require("scripts.hidden")
 local parts = {}
 
@@ -8,10 +8,12 @@ local parts = {}
 local FLAT = 0.0076
 -- Half the length of a wagon with its overhang, in tiles
 local REACH = 3.5
--- A wider search says for how many tiles no ramp can come near, so most moving wagons need no search at all
+-- A wider search finds all ramps that can come near within so many tiles, so most moving wagons need no search at all
 local AHEAD = 8
 -- Ramps can be built later, so a search counts for this many ticks
 local SEARCH_TICKS = 120
+-- Smoke, falling chunks and lights further than this from every player are left out, in tiles
+local VIEW = 150
 -- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
 parts.LOOK_TICKS = 90
 
@@ -181,20 +183,44 @@ function parts.set_elevated(object, elevated)
     object.render_layer = elevated and ELEVATED or ON_GROUND
 end
 
-local function has_ramp(wagon, reach)
-    local p = wagon.position
-    return wagon.surface.count_entities_filtered{type = "rail-ramp", area = {{p.x - reach, p.y - reach}, {p.x + reach, p.y + reach}}, limit = 1} > 0
+-- Whether a level wagon reaches over a ramp. fx.ramps = the last search: where and when it was, and the boxes of the ramps it found
+function parts.is_near_ramp(unit)
+    local p, ramps = unit.wagon.position, unit.fx.ramps
+    if not (ramps and math.abs(p.x - ramps.x) < AHEAD and math.abs(p.y - ramps.y) < AHEAD and game.tick < ramps.tick + SEARCH_TICKS) then
+        ramps = {x = p.x, y = p.y, tick = game.tick, boxes = {}}
+        unit.fx.ramps = ramps
+        local reach = REACH + AHEAD
+        for i, ramp in ipairs(unit.wagon.surface.find_entities_filtered{type = "rail-ramp", area = {{p.x - reach, p.y - reach}, {p.x + reach, p.y + reach}}}) do
+            local box = ramp.bounding_box
+            ramps.boxes[i] = {box.left_top.x - REACH, box.left_top.y - REACH, box.right_bottom.x + REACH, box.right_bottom.y + REACH}
+        end
+    end
+    for _, box in ipairs(ramps.boxes) do
+        if p.x > box[1] and p.y > box[2] and p.x < box[3] and p.y < box[4] then return true end
+    end
+    return false
 end
 
--- Whether a level wagon reaches over a ramp
-function parts.is_near_ramp(unit)
-    local p, clear = unit.wagon.position, unit.fx.clear
-    if clear and math.abs(p.x - clear.x) < AHEAD and math.abs(p.y - clear.y) < AHEAD and game.tick < clear.tick + SEARCH_TICKS then return false end
-    if has_ramp(unit.wagon, REACH + AHEAD) then
-        unit.fx.clear = nil
-        return has_ramp(unit.wagon, REACH)
+-- Where the players look, in the game or in remote view. Read once per tick, so it need not be saved
+local views, views_tick
+local function views_now()
+    if views_tick == game.tick then return views end
+    views, views_tick = {}, game.tick
+    for i, player in ipairs(game.connected_players) do
+        local position = player.position
+        views[i] = {surface = player.surface_index, x = position.x, y = position.y}
     end
-    unit.fx.clear = {x = p.x, y = p.y, tick = game.tick}
+    return views
+end
+
+-- Whether a player looks at the wagon. Without players everything counts as seen
+function parts.is_seen(wagon)
+    local all = views_now()
+    if #all == 0 then return true end
+    local surface, position = wagon.surface_index, wagon.position
+    for _, view in ipairs(all) do
+        if view.surface == surface and math.abs(view.x - position.x) < VIEW and math.abs(view.y - position.y) < VIEW then return true end
+    end
     return false
 end
 
@@ -248,6 +274,7 @@ end
 function parts.puff(unit, smoke, chimney)
     local fx = unit.fx
     fx.chimney = -(fx.chimney or 1)
+    if not parts.is_seen(unit.wagon) then return end
     local drawn = unit.wagon.draw_data
     if fx.slope then
         local offset = on_slope(fx.slope, fx.chimney * chimney.distance, chimney.height)
