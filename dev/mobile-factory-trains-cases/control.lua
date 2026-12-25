@@ -1041,6 +1041,13 @@ if script.active_mods["mobile-factory-trains-recycler"] then
     ON_RAMP["recycler-wagon"] = {3} -- its lights are on only while it works
     CASES[#CASES + 1] = curve_case({"recycler-wagon", "assembler-wagon", "lab-wagon"})
 end
+if script.active_mods["mobile-factory-trains-space-age"] then
+    for name, count in pairs({["foundry-wagon"] = 6, ["electromagnetic-wagon"] = 1, ["biochamber-wagon"] = 4, ["cryogenic-wagon"] = 2, ["biolab-wagon"] = 5,
+        ["big-mining-wagon"] = 3, ["agricultural-wagon"] = 2, ["heating-tower-wagon"] = 2, ["fusion-wagon"] = 3, ["lightning-wagon"] = 4}) do ON_RAMP[name] = {count} end
+    CASES[#CASES + 1] = curve_case({"foundry-wagon", "electromagnetic-wagon", "biolab-wagon"})
+    CASES[#CASES + 1] = curve_case({"fusion-wagon", "lightning-wagon", "cryogenic-wagon"})
+    CASES[#CASES + 1] = curve_case({"biochamber-wagon", "heating-tower-wagon", "big-mining-wagon"})
+end
 for name, wanted in pairs(ON_RAMP) do
     CASES[#CASES + 1] = {name = name .. " on a ramp", elevated = true, ticks = 60,
         build = function(x, c)
