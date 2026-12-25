@@ -4,7 +4,7 @@ Date: 2026-12-25
   Optimizations:
     - The mining and pumpjack wagons look for resources once when they are placed and once at each stop
     - The roboport wagon needs less time for many requester chests
-    - Wagons near ramps look for them less often
+    - Wagons near ramps look for them less often, and standing wagons remember whether they are on the ground, on elevated rails or on a ramp
     - Smoke and falling ore appear only where a player looks
 ---------------------------------------------------------------------------------------------------
 Version: 1.8.0

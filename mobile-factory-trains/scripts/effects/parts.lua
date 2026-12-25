@@ -1,6 +1,6 @@
 -- Parts that the script draws on top of a wagon, in a higher layer on elevated rails. The parts follow the wagon's height by themselves.
 -- On ramps they take pictures of their own (parts.use_ramps). Parts without them are hidden there, and the picture of the wagon has them in it, at rest.
--- State in unit.fx: parts, level, near, seen, root, ramps, attached, pose, applied, slope (number of the picture on a ramp).
+-- State in unit.fx: parts, level, near, seen, root, still, ramps, attached, pose, applied, slope (number of the picture on a ramp).
 local hidden = require("scripts.hidden")
 local parts = {}
 
@@ -236,11 +236,15 @@ end
 function parts.follow(unit)
     local fx = unit.fx
     if not fx.parts or fx.seen == game.tick then return end
+    -- A wagon that stands stays on the ground, the elevated rails or the ramp where it is. fx.still = the tick of the last look at that
+    local stands = unit.wagon.speed == 0
+    if stands and fx.level and fx.still and game.tick < fx.still + SEARCH_TICKS then return end
     local drawn = unit.wagon.draw_data
     -- Scripts run before the trains move, so the picture shows the next slope. Its square root changes evenly at the ends of a ramp
     local root = math.sqrt(math.abs(drawn.slope))
     local before = fx.seen == game.tick - 1 and fx.root or root
     fx.seen, fx.root = game.tick, root
+    fx.still = stands and before == root and game.tick or nil -- before ~= root: it has just stopped and is not yet drawn as it stays
     local ahead = math.max(0, 2 * root - before)
     local level = ahead * ahead < FLAT and (drawn.height > 0.5 and 1 or 0) or -1
     -- The game draws the part of a level wagon that reaches over the foot of a ramp once more, above the normal layers
