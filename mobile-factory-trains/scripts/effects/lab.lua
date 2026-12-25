@@ -103,7 +103,6 @@ local function show(unit, tints, blink)
 end
 
 function lab.pulse(unit)
-  if not parts.is_seen(unit.wagon) then return end
   if parts.is_running(unit.machine) then
     local tints, blink = tints_of(unit.machine.force, game.tick)
     if tints then return show(unit, tints, blink) end

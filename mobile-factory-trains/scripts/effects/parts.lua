@@ -1,6 +1,6 @@
 -- Parts that the script draws on top of a wagon, in a higher layer on elevated rails. The parts follow the wagon's height by themselves.
 -- On ramps they take pictures of their own (parts.use_ramps). Parts without them are hidden there, and the picture of the wagon has them in it, at rest.
--- State in unit.fx: parts, level, near, seen, root, still, ramps, attached, pose, applied, slope (number of the picture on a ramp).
+-- State in unit.fx: parts, level, near, seen, root, still, unseen, ramps, attached, pose, applied, slope (number of the picture on a ramp).
 local hidden = require("scripts.hidden")
 local parts = {}
 
@@ -12,7 +12,7 @@ local REACH = 3.5
 local AHEAD = 8
 -- Ramps can be built later, so a search counts for this many ticks
 local SEARCH_TICKS = 120
--- Smoke, falling chunks and lights further than this from every player are left out, in tiles
+-- Wagons further than this from what every player looks at are not animated, in tiles
 local VIEW = 150
 -- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
 parts.LOOK_TICKS = 90
@@ -213,14 +213,27 @@ local function views_now()
     return views
 end
 
--- Whether a player looks at the wagon. Without players everything counts as seen
-function parts.is_seen(wagon)
+-- Whether a player looks at this place. Without players everything counts as seen
+local function is_seen(surface, position)
     local all = views_now()
     if #all == 0 then return true end
-    local surface, position = wagon.surface_index, wagon.position
     for _, view in ipairs(all) do
         if view.surface == surface and math.abs(view.x - position.x) < VIEW and math.abs(view.y - position.y) < VIEW then return true end
     end
+    return false
+end
+
+-- Sets fx.unseen, which is true while nobody looks at the wagon. Its parts are left as they are then.
+-- surface = the index of its surface. Returns whether it is seen, and whether it was not until now, so that its parts have to be brought up to date
+function parts.look(unit, surface, position)
+    local fx = unit.fx
+    if is_seen(surface, position) then
+        local new = fx.unseen
+        fx.unseen = nil
+        return true, new
+    end
+    -- What was known of its last step is of no use when it is seen again
+    fx.unseen, fx.pose, fx.still = true, nil, nil
     return false
 end
 
@@ -278,7 +291,6 @@ end
 function parts.puff(unit, smoke, chimney)
     local fx = unit.fx
     fx.chimney = -(fx.chimney or 1)
-    if not parts.is_seen(unit.wagon) then return end
     local drawn = unit.wagon.draw_data
     if fx.slope then
         local offset = on_slope(fx.slope, fx.chimney * chimney.distance, chimney.height)

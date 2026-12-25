@@ -7,6 +7,7 @@
 --   burners   locomotives and machines that burn fuel
 --   moving    whether it moved in the last tick
 --   travelled how far since the poles were moved
+--   pulses    units whose effect has a pulse, by its interval
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
 local beacon = require("scripts.beacon")
@@ -54,7 +55,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, moving = false, travelled = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, moving = false, travelled = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -86,6 +87,11 @@ function trains.register(train, old_id_1, old_id_2, adopted)
             effect.update(unit, record)
             parts.align(unit, false)
             if effect.move then effect.move(unit, false) end
+            if effect.pulse then
+                local interval = effect.PULSE_TICKS
+                record.pulses[interval] = record.pulses[interval] or {}
+                table.insert(record.pulses[interval], unit)
+            end
             if wagon_types[unit.name].tower then
                 record.cranes, record.towers = true, record.towers or {}
                 table.insert(record.towers, unit)
@@ -94,12 +100,24 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     end
 end
 
+-- Draws the parts of a wagon as they are now, when it is seen again. Otherwise only what has changed since the last round of work
+local function draw(unit, record, surface)
+    local type = wagon_types[unit.name]
+    local seen, new = parts.look(unit, surface, unit.wagon.position)
+    if not seen and not type.places_machine then return end
+    type.effect.update(unit, record)
+    if new then
+        parts.align(unit, record.moving)
+        parts.follow(unit)
+    end
+end
+
 -- Items, fluids, fuel and signals
 local function work(record)
     local stocks = {}
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
-    local fuel_sources = {}
+    local fuel_sources, surface = {}, record.units[1].wagon.surface_index
     for _, unit in ipairs(record.units) do
         local type = unit.machine and wagon_types[unit.name]
         if type then
@@ -128,7 +146,7 @@ local function work(record)
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
                 table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))
             end
-            if type.effect then type.effect.update(unit, record) end
+            if type.effect then draw(unit, record, surface) end
         end
         signals.update(unit)
     end
@@ -141,6 +159,7 @@ local function follow(record, speed, leaving)
     record.travelled = record.travelled + math.abs(speed)
     local move_poles = record.travelled > POLE_STEP or speed == 0
     if move_poles then record.travelled = 0 end
+    local surface = record.units[1].wagon.surface_index
 
     for _, unit in ipairs(record.units) do
         local position = hidden.position_of(unit.wagon)
@@ -151,10 +170,14 @@ local function follow(record, speed, leaving)
         if unit.machine then
             local type = wagon_types[unit.name]
             place_machine(unit, position)
-            -- Drills stop at once when the train starts, and so do their moving parts
-            if type.drill and drill.switch(unit) and type.effect then type.effect.update(unit, record) end
-            parts.align(unit, speed ~= 0)
-            if type.effect and type.effect.move then type.effect.move(unit, speed ~= 0) end
+            local switched = type.drill and drill.switch(unit)
+            if type.effect then
+                local seen, new = parts.look(unit, surface, position)
+                -- Drills stop at once when the train starts, and so do their moving parts
+                if seen and (switched or new) then type.effect.update(unit, record) end
+                if seen then parts.align(unit, speed ~= 0) end
+                if type.effect.move and (seen or type.places_machine) then type.effect.move(unit, speed ~= 0) end
+            end
             if type.tower and tower.follow(unit, leaving) then record.cranes = true end
         end
     end
@@ -191,10 +214,11 @@ end
 -- Effects that run between two rounds of work
 function trains.pulse(interval)
     for _, record in pairs(storage.trains) do
-        if record.train.valid then
-            for _, unit in ipairs(record.units) do
-                local effect = unit.machine and wagon_types[unit.name].effect
-                if effect and effect.PULSE_TICKS == interval then effect.pulse(unit) end
+        local list = record.pulses[interval]
+        if list and record.train.valid then
+            for _, unit in ipairs(list) do
+                local effect = wagon_types[unit.name].effect
+                if not unit.fx.unseen or effect.always then effect.pulse(unit) end
             end
         end
     end

@@ -17,6 +17,7 @@
 --               update(unit, train)  when the wagon is new, then every 15 ticks
 --               move(unit, moving)   every tick while the train moves, and once when it has stopped
 --               pulse(unit)          every PULSE_TICKS ticks
+--             While no player looks at the wagon only move is called, and only with places_machine, but pulse also with always = true in the module.
 --             It keeps its state in unit.fx, which is emptied when the mod is updated.
 --   places_machine  true: the effect puts the hidden machine where it has to be
 local items = require("scripts.items")
