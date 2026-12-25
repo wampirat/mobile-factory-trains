@@ -90,10 +90,10 @@ function items.trash_of(machine)
     return TRASH[machine.type] and machine.get_inventory(TRASH[machine.type])
 end
 
--- The inventory of a wagon with a list of its contents, so that several machines can look through it quickly
+-- The inventory of a wagon for one round of work. When a machine looks for something in it, supply adds the list of its contents
+-- for the other machines
 function items.stock_of(wagon)
-    local inventory = wagon.get_inventory(CARGO)
-    return {inventory = inventory, contents = inventory.get_contents()}
+    return {inventory = wagon.get_inventory(CARGO)}
 end
 
 -- Moves up to count items and returns how many it moved
@@ -122,6 +122,7 @@ function items.supply(input, wanted, stocks)
         local missing = want.count
         for i, stock in ipairs(stocks) do
             if want.own and i > 1 then break end
+            stock.contents = stock.contents or stock.inventory.get_contents()
             for _, item in ipairs(stock.contents) do
                 if missing > 0 and item.name == want.name and (not want.quality or item.quality == want.quality) then
                     missing = missing - move(stock.inventory, input, item.name, item.quality, missing)

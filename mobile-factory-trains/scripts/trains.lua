@@ -31,6 +31,7 @@ local wires = require("scripts.wires")
 local trains = {}
 
 local WORK_TICKS = 15   -- between two rounds of work for a train
+local SLOW_TICKS = 60   -- between two rounds of what can wait: fuel, what has spoiled, and the signals of a moving train
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
 local FAR_STEP = 4      -- tiles between two moves of the machines, with their poles, while no player looks at the train
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
@@ -127,7 +128,7 @@ end
 
 -- Items, fluids, fuel and signals
 local function work(record)
-    local stocks = {}
+    local stocks, slow = {}, game.tick % SLOW_TICKS < WORK_TICKS
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
     local fuel_sources, surface, far = {}, record.units[1].wagon.surface_index, true
@@ -135,7 +136,7 @@ local function work(record)
         local type = unit.machine and wagon_types[unit.name]
         if type then
             if type.drill then
-                drill.update(unit)
+                if not record.moving then drill.update(unit) end
                 items.unload(unit.wagon.get_inventory(defines.inventory.cargo_wagon), stocks)
             end
             if type.tower then tower.update(unit) end
@@ -149,13 +150,15 @@ local function work(record)
             end
             if type.products then items.unload(unit.machine.get_output_inventory(), stocks) end
             -- To cargo wagons, and what does not fit there to its own cargo
-            local own = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
-            local places = {table.unpack(stocks)}
-            if own then places[#places + 1] = {inventory = own} end
-            items.unload(items.trash_of(unit.machine), places)
-            if type.spent_fuel then items.unload(unit.machine.burner.burnt_result_inventory, places) end
+            if slow then
+                local own = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
+                local places = {table.unpack(stocks)}
+                if own then places[#places + 1] = {inventory = own} end
+                items.unload(items.trash_of(unit.machine), places)
+                if type.spent_fuel then items.unload(unit.machine.burner.burnt_result_inventory, places) end
+            end
             if type.robots then roboport.work(unit, stocks, record.moving) end
-            if type.fuel then
+            if type.fuel and slow then
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
                 table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))
             end
@@ -163,7 +166,7 @@ local function work(record)
             -- The unit of an upgraded wagon is found by where its pole is, so that must not be far behind
             if not unit.fx.unseen or unit.wagon.to_be_upgraded() then far = false end
         end
-        signals.update(unit)
+        if slow or not record.moving then signals.update(unit) end
     end
     beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
