@@ -14,6 +14,7 @@ local ROW = 2 * CHUNK   -- between two trains. Poles reach machines up to 6.3 ti
 local SPACE = 8         -- between two wagons, more than a hidden beacon reaches
 local IN_LINE = CHUNK / SPACE
 local IN_CHUNK = IN_LINE * IN_LINE
+local LOOK = 1.5        -- tiles between two looks at the radars, at least, for trains that go along the border of a chunk
 
 -- index = number of the wagon in its train
 local function place_of(slot, index)
@@ -27,7 +28,7 @@ end
 -- Whether a unit stays with its wagon: its machine works on what is around the train
 function parking.rides(unit)
     local type = unit.machine and wagon_types[unit.name]
-    return type and (type.exact or type.rides) or false
+    return type and (type.exact or type.by_chunk) or false
 end
 
 -- Puts the machines and poles of a train on its place
@@ -37,7 +38,7 @@ function parking.enter(record)
         if other.slot then used[other.slot] = true end
     end
     while used[slot] do slot = slot + 1 end
-    record.slot = slot
+    record.slot, record.lag, record.reach = slot, 0, 0
     for i, unit in ipairs(record.units) do
         if not parking.rides(unit) then
             local place = place_of(slot, i)
@@ -50,6 +51,23 @@ function parking.enter(record)
             end
         end
     end
+end
+
+-- A radar covers whole chunks around its own, so it shows the same wherever it is in this chunk. It is moved, with its pole, when
+-- its wagon is in another one. Until the nearest border nobody has to look at it
+function parking.move_radars(record)
+    local reach = CHUNK
+    for _, unit in ipairs(record.radars) do
+        local wanted, present = unit.wagon.draw_data.position, unit.machine.position
+        if math.floor(wanted.x / CHUNK) ~= math.floor(present.x / CHUNK) or math.floor(wanted.y / CHUNK) ~= math.floor(present.y / CHUNK) then
+            unit.pole.teleport(wanted)
+            unit.machine.teleport(wanted)
+            beacon.move(unit)
+        end
+        local x, y = wanted.x % CHUNK, wanted.y % CHUNK
+        reach = math.min(reach, x, y, CHUNK - x, CHUNK - y)
+    end
+    record.lag, record.reach = 0, math.max(LOOK, reach)
 end
 
 -- Brings the pollution to the chunks where the wagons are now, and notes where they are, for units.remove

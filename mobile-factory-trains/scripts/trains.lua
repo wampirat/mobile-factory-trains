@@ -9,9 +9,10 @@
 --   travelled how far since the poles were moved
 --   far       true while no player looks at any of its wagons. During the ride most hidden machines are on the parking then, see parking.lua
 --   slot      its place there, while they are
---   riders    units whose machine stays with the wagon even then, but is moved only every few tiles
---   lag       how far since the riders were moved
---   exact     those of them whose machine has to be moved every tick
+--   exact     units whose machine is moved with the wagon every tick even then
+--   radars    units whose machine is moved then only when the wagon comes to another chunk
+--   lag       how far since the radars were looked at, while the machines are parked
+--   reach     how far the train can go until the next look
 --   pulses    units whose effect has a pulse, by its interval
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
@@ -36,7 +37,6 @@ local trains = {}
 local WORK_TICKS = 15   -- between two rounds of work for a train
 local SLOW_TICKS = 60   -- between two rounds of what can wait: fuel, what has spoiled, and the signals of a moving train
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
-local FAR_STEP = 4      -- tiles between two moves of the riders, with their poles, while no player looks at the train
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
 -- passing = true on the way while no player looks at the train: it gets its direction later
@@ -67,7 +67,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, riders = {}, exact = {}, moving = false, travelled = 0, lag = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, radars = {}, moving = false, travelled = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -99,8 +99,8 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         if unit.machine then place_machine(unit, position) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
-        if parking.rides(unit) then table.insert(record.riders, unit) end
         if type and type.exact then table.insert(record.exact, unit) end
+        if type and type.by_chunk then table.insert(record.radars, unit) end
         local effect = type and type.effect
         if effect then
             effect.update(unit, record)
@@ -183,21 +183,21 @@ end
 -- A machine and its pole are always moved together, so it keeps its power
 local function follow(record, speed, leaving)
     local step, list = math.abs(speed), record.units
-    record.travelled, record.lag = record.travelled + step, record.lag + step
+    record.travelled = record.travelled + step
     -- Not in the first tick, in which the drills are switched off, and not until all cranes are folded
     local parked, back = record.far and record.moving and speed ~= 0 and not record.cranes, false
     if parked then
         if not record.slot then parking.enter(record) end
-        if #record.riders == 0 then return end
-        list = record.lag > FAR_STEP and record.riders or record.exact
+        record.lag = record.lag + step
+        if #record.radars > 0 and record.lag > record.reach then parking.move_radars(record) end
+        list = record.exact
+        if #list == 0 then return end
     elseif record.slot then
         parking.leave(record)
         back = true
     end
-    local late = list ~= record.exact and record.lag > POLE_STEP -- the poles of the riders are as far behind as their machines
-    local move_poles = record.travelled > POLE_STEP or speed == 0 or late or back
+    local move_poles = record.travelled > POLE_STEP or speed == 0 or back
     if move_poles then record.travelled = 0 end
-    if list ~= record.exact then record.lag = 0 end
     if not parked then record.cranes = nil end
     local starts = not record.moving
 
