@@ -40,6 +40,7 @@ function parking.enter(record)
     while used[slot] do slot = slot + 1 end
     record.slot, record.lag, record.reach = slot, 0, 0
     for i, unit in ipairs(record.units) do
+        unit.at = unit.wagon.position
         if not parking.rides(unit) then
             local place = place_of(slot, i)
             unit.pole.teleport(place)
@@ -77,7 +78,7 @@ function parking.move_riders(record)
     record.lag, record.reach = 0, math.max(LOOK, reach)
 end
 
--- Brings the pollution to the chunks where the wagons are now, and notes where they are, for units.remove
+-- Brings the pollution to the chunks where the wagons are now, and notes where they are, for units.lua
 function parking.update(record)
     local surface, total, wagons = record.units[1].wagon.surface, 0, {}
     for i = 1, #record.units, IN_CHUNK do
