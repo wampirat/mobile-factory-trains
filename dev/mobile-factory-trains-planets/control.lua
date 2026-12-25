@@ -203,10 +203,11 @@ local CASES = {
                 c.folded = {working = hidden(c.wagon) ~= nil, aside = tip and tip.x - machine.position.x, plants = #plants(c.x)}
             end
             if tick == 1280 then drive(c.wagon, 0) end
-            if tick == 1290 then for _, plant in pairs(plants(c.x)) do plant.tick_grown = game.tick end end
             if tick >= 1370 and tick < 1450 then drive(c.wagon, -0.1) end
             if tick == 1450 then drive(c.wagon, 0) end
             if tick == 1535 then c.again = hidden(c.wagon) and #hidden(c.wagon).owned_plants or -1 end
+            -- Not earlier, or it harvests some of them before they are counted
+            if tick == 1536 then for _, plant in pairs(plants(c.x)) do plant.tick_grown = game.tick end end
         end,
         check = function(c)
             check("plants", c.planted == 4 and c.own == c.planted, {c.planted, c.own})
