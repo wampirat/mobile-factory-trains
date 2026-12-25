@@ -20,9 +20,10 @@
 --             While no player looks at the wagon only move is called, and only with places_machine, but pulse also with always = true in the module.
 --             It keeps its state in unit.fx, which is emptied when the mod is updated.
 --   places_machine  true: the effect puts the hidden machine where it has to be
---   exact     true: the machine works on what is around the train, so it stays with the wagon while the others are parked, see parking.lua
---   by_chunk  true: the same for a radar, which is moved only when it comes to another chunk
---   by_tiles  the same for a machine that may be this many tiles behind
+-- What works on what is around the train stays with it while the other machines are parked, see parking.lua:
+--   turret    true: while an enemy is near, moved every tick
+--   by_chunk  true: a radar, moved when it comes to another chunk
+--   by_tiles  a machine that may be this many tiles behind
 local items = require("scripts.items")
 
 local assembler = require("scripts.effects.assembler")
@@ -42,7 +43,7 @@ local types = {
     ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, effect = require("scripts.effects.reactor")},
     ["accumulator-wagon"] = {effect = require("scripts.effects.accumulator")},
     ["roboport-wagon"] = {robots = true, own_window = true, effect = require("scripts.effects.roboport")},
-    ["defense-wagon"] = {exact = true, effect = require("scripts.effects.turret"), places_machine = true},
+    ["defense-wagon"] = {turret = true, effect = require("scripts.effects.turret"), places_machine = true},
     ["lab-wagon"] = {inputs = items.for_research, effect = require("scripts.effects.lab")},
     ["refinery-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
     ["chemical-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},

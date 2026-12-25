@@ -9,7 +9,8 @@
 --   travelled how far since the poles were moved
 --   far       true while no player looks at any of its wagons. During the ride most hidden machines are on the parking then, see parking.lua
 --   slot      its place there, while they are
---   exact     units whose machine is moved with the wagon every tick even then
+--   turrets   units with a turret
+--   exact     those of them that have an enemy near then: their machine stays with the wagon and is moved every tick
 --   riders    units whose machine is moved then only now and then: radars and lightning collectors
 --   lag       how far since they were looked at, while the machines are parked
 --   reach     how far the train can go until the next look
@@ -67,7 +68,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, riders = {}, moving = false, travelled = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, turrets = {}, riders = {}, moving = false, travelled = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -99,7 +100,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         if unit.machine then place_machine(unit, position) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
-        if type and type.exact then table.insert(record.exact, unit) end
+        if type and type.turret then table.insert(record.turrets, unit) end
         if type and (type.by_chunk or type.by_tiles) then table.insert(record.riders, unit) end
         local effect = type and type.effect
         if effect then
@@ -176,7 +177,10 @@ local function work(record)
     beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
     record.far = far
-    if record.slot and slow then parking.update(record) end
+    if record.slot then
+        if #record.turrets > 0 then parking.watch(record, WORK_TICKS) end
+        if slow then parking.update(record) end
+    end
 end
 
 -- The game moves only the wagons, so what is hidden in them is moved after them, or parked while nobody looks.

@@ -5,7 +5,7 @@
 --   pole           carries power and circuit signals from wagon to wagon
 --   combinator     sends the contents of the wagon as signals
 --   relays         of a machine in a train with beacon wagons, see beacon.lua
---   at             where the wagon was at the last look, while its machine is parked, see parking.lua
+--   at             where the wagon was at the last look, while its machine is parked, see parking.lua. seat = its number in the train
 --   spared         true: its wagon is being replaced, so its machine is not emptied
 --   temperature    of a reactor, see reactor.lua
 --   crane          of a tower that is not at work, see tower.lua

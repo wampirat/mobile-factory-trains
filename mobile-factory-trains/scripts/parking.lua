@@ -14,6 +14,8 @@ local ROW = 2 * CHUNK   -- between two trains. Poles reach machines up to 6.3 ti
 local SPACE = 8         -- between two wagons, more than a hidden beacon reaches
 local IN_LINE = CHUNK / SPACE
 local IN_CHUNK = IN_LINE * IN_LINE
+local RANGE = 1.5       -- times the range of a turret: with the best quality it reaches this much further
+local READY = 10        -- and tiles for getting ready to shoot
 local LOOK = 1.5        -- tiles between two looks at the riders, at least, for trains that go along the border of a chunk
 
 -- index = number of the wagon in its train
@@ -28,7 +30,7 @@ end
 -- Whether a unit stays with its wagon: its machine works on what is around the train
 function parking.rides(unit)
     local type = unit.machine and wagon_types[unit.name]
-    return type and (type.exact or type.by_chunk or type.by_tiles) or false
+    return type and (type.turret or type.by_chunk or type.by_tiles) or false
 end
 
 -- Puts the machines and poles of a train on its place
@@ -39,8 +41,9 @@ function parking.enter(record)
     end
     while used[slot] do slot = slot + 1 end
     record.slot, record.lag, record.reach = slot, 0, 0
+    record.exact = {table.unpack(record.turrets)} -- until the first look for enemies
     for i, unit in ipairs(record.units) do
-        unit.at = unit.wagon.position
+        unit.at, unit.seat = unit.wagon.position, i
         if not parking.rides(unit) then
             local place = place_of(slot, i)
             unit.pole.teleport(place)
@@ -52,6 +55,26 @@ function parking.enter(record)
             end
         end
     end
+end
+
+-- Turrets are parked too, and come back to their wagons before an enemy is in range. ticks = until the next look
+function parking.watch(record, ticks)
+    local train, exact, stays = record.train, {}, {}
+    for _, unit in ipairs(record.exact) do stays[unit.id] = true end
+    for _, unit in ipairs(record.turrets) do
+        local wagon, machine = unit.wagon, unit.machine
+        local distance = machine.prototype.attack_parameters.range * RANGE + READY + math.abs(train.speed) * ticks
+        if wagon.surface.find_nearest_enemy{position = wagon.position, max_distance = distance, force = wagon.force} then
+            exact[#exact + 1] = unit
+            if not stays[unit.id] then record.travelled = math.huge end -- its pole comes along at once
+        elseif stays[unit.id] then
+            local place = place_of(record.slot, unit.seat)
+            unit.pole.teleport(place)
+            machine.teleport(place)
+            unit.fx.last = nil -- too old when it comes back
+        end
+    end
+    record.exact = exact
 end
 
 -- A radar covers whole chunks around its own, so it shows the same wherever it is in this chunk. It is moved, with its pole, when
