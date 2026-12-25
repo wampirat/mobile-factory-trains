@@ -10,8 +10,8 @@
 --   far       true while no player looks at any of its wagons. During the ride most hidden machines are on the parking then, see parking.lua
 --   slot      its place there, while they are
 --   exact     units whose machine is moved with the wagon every tick even then
---   radars    units whose machine is moved then only when the wagon comes to another chunk
---   lag       how far since the radars were looked at, while the machines are parked
+--   riders    units whose machine is moved then only now and then: radars and lightning collectors
+--   lag       how far since they were looked at, while the machines are parked
 --   reach     how far the train can go until the next look
 --   pulses    units whose effect has a pulse, by its interval
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
@@ -67,7 +67,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, radars = {}, moving = false, travelled = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, riders = {}, moving = false, travelled = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -100,7 +100,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
         if type and type.exact then table.insert(record.exact, unit) end
-        if type and type.by_chunk then table.insert(record.radars, unit) end
+        if type and (type.by_chunk or type.by_tiles) then table.insert(record.riders, unit) end
         local effect = type and type.effect
         if effect then
             effect.update(unit, record)
@@ -189,7 +189,7 @@ local function follow(record, speed, leaving)
     if parked then
         if not record.slot then parking.enter(record) end
         record.lag = record.lag + step
-        if #record.radars > 0 and record.lag > record.reach then parking.move_radars(record) end
+        if #record.riders > 0 and record.lag > record.reach then parking.move_riders(record) end
         list = record.exact
         if #list == 0 then return end
     elseif record.slot then

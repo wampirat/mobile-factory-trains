@@ -22,6 +22,7 @@
 --   places_machine  true: the effect puts the hidden machine where it has to be
 --   exact     true: the machine works on what is around the train, so it stays with the wagon while the others are parked, see parking.lua
 --   by_chunk  true: the same for a radar, which is moved only when it comes to another chunk
+--   by_tiles  the same for a machine that may be this many tiles behind
 local items = require("scripts.items")
 
 local assembler = require("scripts.effects.assembler")
