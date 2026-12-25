@@ -5,6 +5,7 @@ local CARGO = defines.inventory.cargo_wagon
 local CRAFTS = 4            -- a machine gets the ingredients of at least this many crafts
 local CRAFT_TICKS = 30      -- and a fast one of as many as it can finish in two rounds of work
 local FUEL = 5              -- a reactor keeps this many fuel cells, the others stay in the cargo
+local SEEDS = 10            -- an agricultural tower this many seeds of each kind
 local SCIENCE_PACKS = 20    -- and a lab this many packs of each kind, so that the labs of a train share them
 
 -- What a machine wants: an inventory for it, and a list of {name, quality, count, own}. Without a quality any will do. own = only from its own wagon.
@@ -53,13 +54,40 @@ local function fuels_of(burner, name)
     return fuels[name]
 end
 
-function items.for_burner(machine)
+-- count = how much fuel to keep in it, if not a few pieces
+function items.for_burner(machine, _, count)
     local burner, wanted = machine.burner, {}
-    local count = FUEL - burner.inventory.get_item_count()
+    count = (count or FUEL) - burner.inventory.get_item_count()
     if count > 0 then
         for i, name in ipairs(fuels_of(burner, machine.name)) do wanted[i] = {name = name, count = count} end
     end
     return burner.inventory, wanted
+end
+
+-- Seeds of every kind that can be planted
+local seeds
+function items.for_planting(tower)
+    if not seeds then
+        seeds = {}
+        for name, prototype in pairs(prototypes.item) do
+            if prototype.plant_result then seeds[#seeds + 1] = name end
+        end
+        table.sort(seeds)
+    end
+    local input, wanted = tower.get_inventory(defines.inventory.agricultural_tower_input), {}
+    for _, name in ipairs(seeds) do
+        local count = SEEDS - input.get_item_count(name)
+        if count > 0 then wanted[#wanted + 1] = {name = name, count = count} end
+    end
+    return input, wanted
+end
+
+-- Where a machine puts what has spoiled in it
+local TRASH = {
+    ["assembling-machine"] = defines.inventory.crafter_trash, ["furnace"] = defines.inventory.crafter_trash, ["lab"] = defines.inventory.lab_trash
+}
+function items.trash_of(machine)
+    return TRASH[machine.type] and machine.get_inventory(TRASH[machine.type])
 end
 
 -- The inventory of a wagon with a list of its contents, so that several machines can look through it quickly

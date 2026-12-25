@@ -1,0 +1,14 @@
+{
+  "name": "mobile-factory-trains-space-age",
+  "version": "1.0.0",
+  "title": "Mobile Factory Train Suite: Space Age",
+  "author": "wampir",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.28",
+    "space-age >= 2.1.28",
+    "mobile-factory-trains >= 1.8.0",
+    "mobile-factory-trains-space-age-graphics >= 1.0.0"
+  ],
+  "description": "Adds wagons with the machines of Space Age to Mobile Factory Train Suite: foundry, electromagnetic plant, biochamber, cryogenic plant, biolab, big mining drill, agricultural tower, heating tower, fusion reactor and lightning collector."
+}

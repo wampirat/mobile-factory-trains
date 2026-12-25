@@ -18,6 +18,7 @@ local parts = require("scripts.effects.parts")
 local reactor = require("scripts.reactor")
 local roboport = require("scripts.roboport")
 local signals = require("scripts.signals")
+local tower = require("scripts.tower")
 local units = require("scripts.units")
 local wagon_types = require("scripts.wagon-types")
 local wires = require("scripts.wires")
@@ -76,7 +77,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
 
     for _, unit in ipairs(record.units) do
         if unit.machine then place_machine(unit, hidden.position_of(unit.wagon)) end
-        if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
+        if unit.machine and (wagon_types[unit.name].drill or wagon_types[unit.name].tower) then drill.switch(unit) end
         local effect = unit.machine and wagon_types[unit.name].effect
         if effect then
             effect.update(unit, record)
@@ -99,20 +100,22 @@ local function work(record)
                 drill.update(unit)
                 items.unload(unit.wagon.get_inventory(defines.inventory.cargo_wagon), stocks)
             end
+            if type.tower then tower.update(unit) end
             if type.fluids then fluids.exchange(unit.machine, record.tanks) end
-            if type.inputs then
-                local input, wanted = type.inputs(unit.machine, unit.wagon)
+            for _, inputs in pairs({type.inputs or false, type.fuel_inputs or false}) do
+                local input, wanted
+                if inputs then input, wanted = inputs(unit.machine, unit.wagon) end
                 if input and #wanted > 0 then
                     items.supply(input, wanted, {items.stock_of(unit.wagon), table.unpack(stocks)})
                 end
             end
             if type.products then items.unload(unit.machine.get_output_inventory(), stocks) end
-            if type.spent_fuel then
-                -- To cargo wagons, and what does not fit there to its own cargo
-                local places = {table.unpack(stocks)}
-                places[#places + 1] = {inventory = unit.wagon.get_inventory(defines.inventory.cargo_wagon)}
-                items.unload(unit.machine.burner.burnt_result_inventory, places)
-            end
+            -- To cargo wagons, and what does not fit there to its own cargo
+            local own = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
+            local places = {table.unpack(stocks)}
+            if own then places[#places + 1] = {inventory = own} end
+            items.unload(items.trash_of(unit.machine), places)
+            if type.spent_fuel then items.unload(unit.machine.burner.burnt_result_inventory, places) end
             if type.robots then roboport.work(unit, stocks, record.moving) end
             if type.fuel then
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
@@ -142,7 +145,7 @@ local function follow(record, speed)
             local type = wagon_types[unit.name]
             place_machine(unit, position)
             -- Drills stop at once when the train starts, and so do their moving parts
-            if type.drill and drill.switch(unit) then type.effect.update(unit, record) end
+            if (type.drill or type.tower) and drill.switch(unit) and type.effect then type.effect.update(unit, record) end
             parts.align(unit, speed ~= 0)
             if type.effect and type.effect.move then type.effect.move(unit, speed ~= 0) end
         end

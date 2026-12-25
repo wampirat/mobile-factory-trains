@@ -67,7 +67,7 @@ local function carry_over(old, new)
         local fluid = old.get_fluid(i)
         if fluid then new.insert_fluid(fluid) end
     end
-    if old.type == "accumulator" or old.type == "electric-energy-interface" then new.energy = old.energy end
+    if old.type == "accumulator" or old.type == "lightning-attractor" or old.type == "electric-energy-interface" then new.energy = old.energy end
 end
 
 -- When a wagon is upgraded, or another one is built over it, the game puts a new wagon in its place and the old one is already gone.

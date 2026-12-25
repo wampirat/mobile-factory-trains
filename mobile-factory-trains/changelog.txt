@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.8.0
+Date: 2026-12-25
+  Features:
+    - Support for the wagons of the mod Mobile Factory Train Suite: Space Age
+  Changes:
+    - What spoils in the machine of a wagon goes to the cargo wagons of the train
+---------------------------------------------------------------------------------------------------
 Version: 1.7.1
 Date: 2026-12-25
   Bugfixes:

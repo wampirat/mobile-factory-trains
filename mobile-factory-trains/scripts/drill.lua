@@ -3,8 +3,6 @@ local hidden = require("scripts.hidden")
 
 local drill = {}
 
-local RANGE = 3 -- resource_searching_radius of both drills
-
 -- Names of the resources that a drill can mine. Depends only on the prototypes, so it need not be saved
 local mineable = {}
 local function resources_for(machine)
@@ -33,24 +31,24 @@ local function look_for_resources(unit)
 
     if not unit.moved then return end
     unit.moved = nil
-    local position = hidden.position_of(wagon)
+    local position, range = hidden.position_of(wagon), machine.prototype.get_mining_drill_radius(machine.quality)
     if target then
-        if math.abs(target.position.x - position.x) <= RANGE and math.abs(target.position.y - position.y) <= RANGE then return end
+        if math.abs(target.position.x - position.x) <= range and math.abs(target.position.y - position.y) <= range then return end
         unit.mining_progress = machine.mining_progress
     else
         local names = resources_for(machine)
-        if #names == 0 or wagon.surface.count_entities_filtered{name = names, position = position, radius = RANGE, limit = 1} == 0 then return end
+        if #names == 0 or wagon.surface.count_entities_filtered{name = names, position = position, radius = range, limit = 1} == 0 then return end
     end
     hidden.replace_machine(unit, machine.name).destroy()
 end
 
--- Drills work only in wagons that stand on level track on the ground
+-- Drills and agricultural towers work only in wagons that stand on level track on the ground
 local function may_work(wagon)
     local drawn = wagon.draw_data
     return wagon.speed == 0 and drawn.slope == 0 and drawn.height == 0
 end
 
--- Switches the drill on or off. Returns whether that changed anything
+-- Switches the drill or tower on or off. Returns whether that changed anything
 function drill.switch(unit)
     local machine, stopped = unit.machine, not may_work(unit.wagon)
     if machine.disabled_by_script == stopped then return false end

@@ -305,7 +305,7 @@ local CASES = {
     {name = "cargo space only where items are used or made", ticks = 1,
         build = function() end,
         check = function()
-            local without = {["accumulator-wagon"] = true, ["beacon-wagon"] = true, ["defense-wagon"] = true, ["radar-wagon"] = true}
+            local without = {["accumulator-wagon"] = true, ["lightning-wagon"] = true, ["beacon-wagon"] = true, ["defense-wagon"] = true, ["radar-wagon"] = true}
             for name, wagon in pairs(prototypes.get_entity_filtered{{filter = "type", type = "cargo-wagon"}}) do
                 if prototypes.entity[name .. "-slave"] then
                     local slots = wagon.get_inventory_size(INV.cargo_wagon) or 0

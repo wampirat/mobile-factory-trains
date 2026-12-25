@@ -28,7 +28,7 @@ local function add(surface, name, x, y, track)
         for k = -n, n do put(rail, x + dx * k, y + dy * k, direction) end
     end
     -- A drill and a pumpjack look for something to mine only when they are created
-    local resource = name == "mining-wagon" and "stone" or name == "pumpjack-wagon" and "crude-oil"
+    local resource = (name == "mining-wagon" or name == "big-mining-wagon") and "stone" or name == "pumpjack-wagon" and "crude-oil"
     if resource then surface.create_entity{name = resource, position = {x, y}, amount = 1000000} end
     local wagon = surface.create_entity{name = name, position = {x, y}, direction = facing, force = "player", raise_built = true}
     if not wagon then log("SHOT FAIL no " .. name .. " on " .. rail .. " " .. direction) return end
@@ -51,7 +51,7 @@ script.on_init(function()
         if not prototypes.entity[name] then log("SHOT FAIL no such wagon: " .. name) end
     end
 
-    local tracks = script.active_mods["elevated-rails"] and ELEVATED or LEVEL
+    local tracks = options.elevated and ELEVATED or LEVEL
     local width, block = COLUMNS * CELL_X, 2 * CELL_Y
     local height = #names * block
     local surface = game.create_surface("shots", {width = width + 64, height = height + 64, default_enable_all_autoplace_controls = false,
