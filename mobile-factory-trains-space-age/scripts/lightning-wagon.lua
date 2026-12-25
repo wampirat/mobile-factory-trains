@@ -27,5 +27,5 @@ end
 local EFFECT = {draw = {{"glow"}, {"end-glow"}, {"arcs", speed = 0.3}}, bright = bright, pulse = pulse, running = function() return false end}
 
 return function(shared)
-    return {effect = effect.new(shared, "lightning-wagon", EFFECT)}
+    return {exact = true, effect = effect.new(shared, "lightning-wagon", EFFECT)}
 end

@@ -6,6 +6,7 @@ Date: 2026-12-25
     - The roboport wagon needs less time for many requester chests
     - Wagons near ramps look for them less often, and standing wagons remember whether they are on the ground, on elevated rails or on a ramp
     - The moving parts, lights and smoke of wagons rest while no player looks at them
+    - Moving trains need less time while no player looks at them
     - Locomotives and machines take fuel from the tender wagon when their fuel slots are less than half full, and then fill them up
 ---------------------------------------------------------------------------------------------------
 Version: 1.8.0

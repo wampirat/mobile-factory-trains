@@ -7,6 +7,9 @@
 --   burners   locomotives and machines that burn fuel
 --   moving    whether it moved in the last tick
 --   travelled how far since the poles were moved
+--   far       true while no player looks at any of its wagons: then most hidden machines are moved only every few tiles
+--   lag       how far since they were moved, while far
+--   exact     units whose machine has to be moved every tick even then
 --   pulses    units whose effect has a pulse, by its interval
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
@@ -29,6 +32,7 @@ local trains = {}
 
 local WORK_TICKS = 15   -- between two rounds of work for a train
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
+local FAR_STEP = 4      -- tiles between two moves of the machines, with their poles, while no player looks at the train
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
 local function place_machine(unit, position)
@@ -55,7 +59,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, moving = false, travelled = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, moving = false, travelled = 0, lag = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -82,7 +86,9 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     for _, unit in ipairs(record.units) do
         if unit.machine then place_machine(unit, hidden.position_of(unit.wagon)) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
-        local effect = unit.machine and wagon_types[unit.name].effect
+        local type = unit.machine and wagon_types[unit.name]
+        if type and (type.places_machine or type.exact) then table.insert(record.exact, unit) end
+        local effect = type and type.effect
         if effect then
             effect.update(unit, record)
             parts.align(unit, false)
@@ -117,7 +123,7 @@ local function work(record)
     local stocks = {}
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
-    local fuel_sources, surface = {}, record.units[1].wagon.surface_index
+    local fuel_sources, surface, far = {}, record.units[1].wagon.surface_index, true
     for _, unit in ipairs(record.units) do
         local type = unit.machine and wagon_types[unit.name]
         if type then
@@ -147,20 +153,32 @@ local function work(record)
                 table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))
             end
             if type.effect then draw(unit, record, surface) end
+            -- The unit of an upgraded wagon is found by where its pole is, so that must not be far behind
+            if not unit.fx.unseen or unit.wagon.to_be_upgraded() then far = false end
         end
         signals.update(unit)
     end
     beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
+    record.far = far
 end
 
--- The game moves only the wagons, so what is hidden in them is moved after them
+-- The game moves only the wagons, so what is hidden in them is moved after them.
+-- A machine and its pole are left behind together, so it keeps its power, and at the start and the stop all are moved
 local function follow(record, speed, leaving)
-    record.travelled = record.travelled + math.abs(speed)
-    local move_poles = record.travelled > POLE_STEP or speed == 0
+    local step, list = math.abs(speed), record.units
+    record.travelled, record.lag = record.travelled + step, record.lag + step
+    if record.far and record.moving and speed ~= 0 and record.lag <= FAR_STEP then
+        list = record.exact
+        if #list == 0 then return end
+    end
+    local all = list == record.units
+    -- After a time far away the poles are further behind than POLE_STEP
+    local move_poles = record.travelled > POLE_STEP or speed == 0 or all and record.lag > POLE_STEP
     if move_poles then record.travelled = 0 end
+    if all then record.lag = 0 end
 
-    for _, unit in ipairs(record.units) do
+    for _, unit in ipairs(list) do
         local position = hidden.position_of(unit.wagon)
         if move_poles then
             unit.pole.teleport(position)

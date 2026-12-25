@@ -20,6 +20,7 @@
 --             While no player looks at the wagon only move is called, and only with places_machine, but pulse also with always = true in the module.
 --             It keeps its state in unit.fx, which is emptied when the mod is updated.
 --   places_machine  true: the effect puts the hidden machine where it has to be
+--   exact     true: the machine works on what is around it during the ride, so it is moved every tick even if no player looks at the train
 local items = require("scripts.items")
 
 local assembler = require("scripts.effects.assembler")
