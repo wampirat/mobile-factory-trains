@@ -1,0 +1,1 @@
+Adds ten wagons with the machines of Space Age to Mobile Factory Train Suite: foundry, electromagnetic plant, biochamber, cryogenic plant, biolab, big mining drill, agricultural tower, heating tower, fusion reactor and lightning collector.

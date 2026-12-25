@@ -6,7 +6,7 @@ static float lifted() { return part == P1 ? 7.5f * (1 - cosf(6.2831853f * phase 
 static H model(V p) {
   H h{1e9f, NONE}; Sides q(p); V a = q.a, r = q.r;
   if (cutIcon(h, a, 62)) return h;
-  deck(h, a, r, TEAL, HOSES);
+  deck(h, a, r, TEAL, HOSES, 0, false); panel(h, p, WHITE);
   if (nearBox(h, a, {0, 0, 155}, {48, 48, 46})) {
     h.add(cylz(p, {0, 0, 116}, 45, 4, 2), RUSTY);
     h.add(max(len(V{p.x, p.y, (p.z - 116) * .82f}) - 43, 114 - p.z), TEAL);
@@ -65,6 +65,7 @@ static H model(V p) {
 static V resting(V m) { V r = fold(m); if (r.z > 124) { float up = lifted(); r.z = r.z > 133 + up ? r.z - up : 122 + (r.z - 122) * 12 / (12 + up); } return r; }
 static V light(V m, int k) {
   V r = fold(m); const V blue{.10f, .38f, 1};
+  if (sheet == 3) return panelLight(m, k, {.15f, .65f, 1}, {.2f, .95f, .75f});
   if (sheet == 1) {
     float an = atan2f(m.y, m.x), t = 6.2831853f * phase / 12;
     if (fabsf(m.x) > 47) return {0, 0, 0};

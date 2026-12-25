@@ -61,7 +61,7 @@ static float beam(V p, V a, V b, float w, float h, float r = 1) {
 
 enum { NONE, WAGON, STEEL, YELLOW, METAL, CYAN, ORE, BLACK, RED, LAMP, COAL, BRICK, FIRE, WHITE, COPPER, GREEN, GLASS, CRATE, LASER, SAND, PURPLE, GLOW, CREAM, BLADE, GAUGE, OLIVE, DRUMS, WIRE, PLAIN, RUSTY, BLUE, HAZARD, STEELY, CIRCUIT,
   TEAL, LILAC, EMBLUE, FLESH, GOO, SLUDGE, BRASS, PINK, ICE, CYANGLASS, PLANTS, HOTPLATE, HOTPIPE, MOLTEN, FUSION, VIOLET, SOOT,
-  WIREHOT, COIL, GREENWIRE, REDPAINT, HAZARDY, LAMPGLASS, LEAF, PIPED, REDHOSE, CHROME, MOVING = 64 };  // MOVING is added to the material of animated parts
+  WIREHOT, COIL, GREENWIRE, REDPAINT, HAZARDY, LAMPGLASS, LEAF, PIPED, REDHOSE, CHROME, SCREEN, SIGNAL, HOTGLASS, MOVING = 64 };  // MOVING is added to the material of animated parts
 struct H { float d; int m; void add(float e, int k) { if (e < d) { d = e; m = k; } } };
 
 // The vanilla wagon body, used only to hide what is behind it and to catch shadows
@@ -89,11 +89,13 @@ static thread_local float from = -1e9f, to = 1e9f;  // on ramps only this stretc
 // full = 128 directions of the full turn, for a part of the front end
 // SOLID  part number `part` of the model
 // HOT    only the molten metal of such a part, which also glows at night
+// SHINE  light on a moving part and what is around it: as LIGHT, but with the part in its place in every picture
 // LIGHT  light on what the picture shows, from the wagon's light()
 // AIR    lightning or a flame: light in the air, from the wagon's air()
 // lower  how many pixels lower its point is on ramps, see LOWER in pack_ramp.py
-enum { SOLID, HOT, LIGHT, AIR };
+enum { SOLID, HOT, SHINE, LIGHT, AIR };
 struct Part { const char* name; int kind, part, w, h, n; V at; bool full; int lower; };
+static float ceiling = 222;       // nothing of the wagon is higher
 struct Bolt { V a, b; float strength; };
 struct Wagon {
   const char* name; H (*model)(V);
@@ -102,6 +104,7 @@ struct Wagon {
   void (*bolts)(vector<Bolt>&);        // lightning in this phase, or null
   V boltColor; V flame;                // foot of a flame, z = 0 without one
   vector<Part> parts;
+  float top = 0;                       // of a wagon that is higher than the others
 };
 #include "scenes.h"
 static const Wagon* wagon = 0;
@@ -139,7 +142,7 @@ struct View {
     float u = d.x * s - d.y * c, v = d.x * c + d.y * s, r = u * pc - d.z * ps;
     return {r * s + v * c, v * s - r * c, u * ps + d.z * pc};
   }
-  float top() const { return sloped ? 330 : 222; }
+  float top() const { return sloped ? ceiling + 108 : ceiling; }
   float bottom() const { return sloped ? -120 : 0; }
 };
 static H mapAll(const View& w, V p) { V m = w.model(p); H h = wagon->model(m); if (!iconOnly) h.add(wagonBody(m), WAGON); return h; }
@@ -290,6 +293,9 @@ static RGBA shade(const View& w, float sx, float sy) {
     case PIPED: alb = mix({.26f, .17f, .30f}, {.14f, .10f, .18f}, grime); spec = .5f; metal = .3f; bare = {.44f, .40f, .44f}; break;
     case REDHOSE: alb = mix({.30f, .055f, .035f}, {.15f, .03f, .025f}, grime); spec = .4f; bare = {.38f, .18f, .13f}; break;
     case CHROME: alb = mix({.17f, .175f, .19f}, {.32f, .325f, .335f}, fine); spec = 1.3f; gloss = 45; bare = {.8f, .8f, .8f}; break;
+    case SCREEN: alb = {.012f, .028f, .03f}; spec = 1.5f; gloss = 60; bare = alb; break;
+    case HOTGLASS: alb = {.10f, .04f, .02f}; spec = 1.3f; gloss = 50; bare = alb; break;
+    case SIGNAL: alb = {.09f, .07f, .05f}; spec = 1.2f; gloss = 50; bare = alb; break;
     case SOOT: alb = mix({.03f, .026f, .025f}, {.012f, .011f, .011f}, fine); spec = .1f; bare = {.06f, .05f, .045f}; break;
     case BLACK: alb = {.05f, .05f, .05f}; break;
     default: return {1, .95f, .75f, 1};  // lamp
@@ -320,6 +326,7 @@ static RGBA shade(const View& w, float sx, float sy) {
 static V seen(const View& w, float sx, float sy, int& k) {
   sy -= w.dy; k = NONE;
   V o{sx, sy / K + w.top(), w.top()}, d{0, -K, -K}; float t = 0;
+  if (box_ && leaves(w, o, d) < 0) return {0, 0, 0};
   for (int i = 0; i < 160; i++) {
     V p = o + d * t; if (p.z < w.bottom()) break;
     H h = mapAll(w, p);
@@ -354,7 +361,7 @@ static float ground(const View& w, float sx, float sy) {
   V p{sx, gy, w.pt * (sx * w.s - gy * w.c)}, l = w.tilt(norm({-1, 0, 2})); float t = 0;
   for (int i = 0; i < 90; i++) {
     V q = p + l * t;
-    if (w.model(q).z > 222) return 0;
+    if (w.model(q).z > ceiling) return 0;
     float d = wagon->model(w.model(q)).d;
     if (d < .5f) return 1;
     t += max(d, .8f);
@@ -381,13 +388,14 @@ int main(int c, char** v) {
   sloped = mode == "slope" || ramp;
   for (auto& w : WAGONS) if (w.name == string(v[1])) wagon = &w;
   if (!wagon) { fprintf(stderr, "no model %s here, see dev/render/wagons\n", v[1]); return 2; }
+  if (wagon->top) ceiling = wagon->top;
   bool ends = false; for (auto& q : wagon->parts) if (mode == q.name) ends = q.full;  // on ramps 160 pictures: the front end for all slopes, then the other one
   if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < (ramp && ends ? 160 : 80); i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // On ramps the small canvases are 60 wider and 80 higher
   // the others: small canvases around a point of the wagon, one below the other for each picture, see Part. Light has its strength as alpha
   for (auto& P : wagon->parts) if (mode == P.name) {
-    Around found; if (P.kind <= HOT) { found = findPart(P); box_ = &found; }
+    Around found; if (P.kind <= SHINE) { found = findPart(P); box_ = &found; }
     atomic<int> nx{0}; vector<thread> ts;
     for (int k = 0; k < th; k++) ts.emplace_back([&] {
       hotOnly = P.kind == HOT; part = P.part; sheet = &P - &wagon->parts[0];
@@ -421,11 +429,12 @@ int main(int c, char** v) {
           if (P.kind == LIGHT) for (int q = 0; q < ss * ss; q++) at[q] = seen(w, X(q), Y(q), kind[q]);
           for (phase = 0; phase < P.n; phase++) {
             V c{0, 0, 0}; float al = 0;
+            if (P.kind == SHINE) for (int q = 0; q < ss * ss; q++) at[q] = seen(w, X(q), Y(q), kind[q]);
             for (int k = 0; k < ss * ss; k++) {
               if (P.kind <= HOT && ss == 3 && k == 4 && al < 1e-3f) break;  // corners first
               static const int order[9] = {0, 2, 6, 8, 1, 3, 4, 5, 7};
               const int q = ss == 3 ? order[k] : k;
-              if (P.kind == LIGHT) { if (kind[q]) c = c + wagon->light(at[q], kind[q]) * (kind[q] == WAGON ? .3f : 1); }
+              if (P.kind == LIGHT || P.kind == SHINE) { if (kind[q]) c = c + wagon->light(at[q], kind[q]) * (kind[q] == WAGON ? .3f : 1); }
               else if (P.kind == AIR) c = c + inAir(air[phase], w, X(q), Y(q), side);
               else { RGBA s = shade(w, X(q), Y(q)); c = c + V{s.r, s.g, s.b} * s.a; al += s.a; }
             }

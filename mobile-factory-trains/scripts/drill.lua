@@ -43,14 +43,14 @@ local function look_for_resources(unit)
 end
 
 -- Drills and agricultural towers work only in wagons that stand on level track on the ground
-local function may_work(wagon)
+function drill.may_work(wagon)
     local drawn = wagon.draw_data
     return wagon.speed == 0 and drawn.slope == 0 and drawn.height == 0
 end
 
--- Switches the drill or tower on or off. Returns whether that changed anything
+-- Switches the drill on or off. Returns whether that changed anything
 function drill.switch(unit)
-    local machine, stopped = unit.machine, not may_work(unit.wagon)
+    local machine, stopped = unit.machine, not drill.may_work(unit.wagon)
     if machine.disabled_by_script == stopped then return false end
     machine.disabled_by_script = stopped
     machine.custom_status = stopped and {diode = defines.entity_status_diode.yellow, label = {"mobile-factory-trains.drill-stopped"}} or nil

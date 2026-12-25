@@ -15,6 +15,7 @@ end
 -- options:
 --   draw     list of the parts in the order in which they are drawn: {name, speed = pictures per tick at a crafting speed of 1,
 --            shift = pictures that the part at the rear end is ahead of the front one, rest = the part stops only at this picture or below}
+--            with = the light lies on moving parts, so it moves exactly as they do
 --            Parts that the graphics call a glow are light, which fades. Others are always there
 --   running  function(unit) that says whether the parts move, or nil for machines that craft
 --   bright   function(unit) that gives the strength of the light, from 0 to 1, or nil for the power
@@ -53,9 +54,11 @@ function effect.new(shared, wagon_name, options)
         parts.set(unit, shown)
     end
 
-    local function set_speed(list, speed)
+    -- with = nil for all of the list, or else only the parts that are light on moving parts (true) or are not (false)
+    local function set_speed(list, speed, with)
         for _, part in ipairs(list) do
             local own = options.draw[part.number]
+            if with ~= nil and with ~= (own.with or false) then goto continue end
             local wanted = (own.speed or 0) * speed
             if own.rest then
                 -- Goes on until it is at rest, at its normal speed
@@ -65,6 +68,7 @@ function effect.new(shared, wagon_name, options)
                 part.speed = wanted
                 part.object.animation_speed = wanted
             end
+            ::continue::
         end
     end
 
@@ -84,12 +88,13 @@ function effect.new(shared, wagon_name, options)
         local crafts = unit.machine.type == "assembling-machine" or unit.machine.type == "furnace"
         local fast = crafts and math.min(1.6, math.sqrt(unit.machine.crafting_speed)) or 1
         set_speed(fx.moving, fx.power * fast)
+        set_speed(fx.lights, fx.power * fast, true)
         local light = options.bright and options.bright(unit) or not options.bright and fx.power or 0
         light = math.floor(light * 20 + 0.5) / 20
         if light ~= fx.light then
             local switched = (light > 0) ~= (fx.light > 0)
             fx.light = light
-            set_speed(fx.lights, light > 0 and 1 or 0)
+            set_speed(fx.lights, light > 0 and 1 or 0, false)
             for _, part in ipairs(fx.lights) do part.object.color = {light, light, light} end
             if switched then show(unit) end
         end

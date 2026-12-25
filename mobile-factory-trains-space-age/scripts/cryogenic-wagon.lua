@@ -2,7 +2,7 @@
 local effect = require("__mobile-factory-trains-space-age__.scripts.effect")
 
 local EFFECT = {draw = {
-    {"pump", speed = 0.2, shift = 4}, {"swirl", speed = 0.12}, {"glow"}
+    {"pump", speed = 0.2, shift = 4}, {"swirl", speed = 0.12}, {"glow"}, {"panel", speed = 0.08}
 }, smoke = {name = "cryogenic-wagon-mist", chimney = {distance = 150, height = 122}, every = 3}}
 
 return function(shared)

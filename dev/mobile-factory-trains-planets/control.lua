@@ -195,20 +195,22 @@ local CASES = {
                 c.planted, c.own = #plants(c.x), #hidden(c.wagon).owned_plants
                 c.y = c.wagon.position.y
             end
-            -- Away and back again
-            if tick >= 1200 and tick < 1240 then drive(c.wagon, 0.2) end
-            if tick == 1220 then c.stopped = status_of(hidden(c.wagon)) end
-            if tick == 1240 then drive(c.wagon, 0) end
-            if tick == 1290 then for _, plant in pairs(plants(c.x)) do plant.tick_grown = game.tick end end
-            if tick >= 1300 and tick < 1340 then drive(c.wagon, -0.2) end
-            if tick == 1340 then drive(c.wagon, 0) end
-            if tick == 1400 then
-                c.again = #hidden(c.wagon).owned_plants
+            -- Away and back again, with the crane folded along the wagon
+            if tick >= 1200 and tick < 1280 then drive(c.wagon, 0.1) end
+            if tick == 1279 then
+                local machine = hidden(c.wagon, "agricultural-wagon-slave-travelling")
+                local tip = machine and machine.crane_end_position_3d
+                c.folded = {working = hidden(c.wagon) ~= nil, aside = tip and tip.x - machine.position.x, plants = #plants(c.x)}
             end
+            if tick == 1280 then drive(c.wagon, 0) end
+            if tick == 1290 then for _, plant in pairs(plants(c.x)) do plant.tick_grown = game.tick end end
+            if tick >= 1370 and tick < 1450 then drive(c.wagon, -0.1) end
+            if tick == 1450 then drive(c.wagon, 0) end
+            if tick == 1535 then c.again = hidden(c.wagon) and #hidden(c.wagon).owned_plants or -1 end
         end,
         check = function(c)
             check("plants", c.planted == 4 and c.own == c.planted, {c.planted, c.own})
-            check("not while moving", c.stopped == "disabled_by_script", c.stopped)
+            check("folds its crane while moving", not c.folded.working and c.folded.aside and math.abs(c.folded.aside) < 0.2, c.folded)
             check("finds its plants again", c.again >= c.own, {c.own, c.again})
             check("harvests into the cargo wagon", c.cargo.get_item_count("yumako") > 0, {status_of(hidden(c.wagon)), c.cargo.get_item_count("yumako")})
             local seeds = c.cargo.get_item_count("yumako-seed") + hidden(c.wagon).get_item_count("yumako-seed")

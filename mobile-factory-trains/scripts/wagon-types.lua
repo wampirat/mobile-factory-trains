@@ -6,7 +6,8 @@
 --   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
 --   fluids    true: fluids are exchanged with fluid wagons, for a recipe or for the ore of a drill
 --   drill     true: the machine looks for resources under the wagon, and works only while it stands on level ground, see drill.lua
---   tower     true: an agricultural tower, which works only while the wagon stands on level ground, see tower.lua
+--   tower     true: an agricultural tower, which works only while the wagon stands on level ground, see tower.lua.
+--             It needs a second machine, "<wagon>-slave-travelling"
 --   beacon    true: the modules in it affect all machines of the train, see beacon.lua
 --   fuel      true: its cargo fuels the whole train
 --   robots    true: it has a personal roboport, see roboport.lua

@@ -2,7 +2,7 @@
 local effect = require("__mobile-factory-trains-space-age__.scripts.effect")
 
 -- The lamps of the greenhouses are on whenever the tower could work
-local function powered(unit) return not unit.machine.disabled_by_script and unit.machine.energy > 0 end
+local function powered(unit) return not unit.crane and unit.machine.energy > 0 end
 local EFFECT = {draw = {
     {"fan", speed = 0.6}, {"glow"}
 }, running = powered}
@@ -17,15 +17,18 @@ local function with_crane(parts, module)
         x, y = drawn.x + x, drawn.y + y
         local last = moving and unit.fx.last
         -- Trains move after the scripts, so for a moving one it goes by the last step
-        unit.machine.teleport(last and {2 * x - last[1], 2 * y - last[2]} or {x, y})
         unit.fx.last = moving and {x, y} or nil
+        if last then x, y = 2 * x - last[1], 2 * y - last[2] end
+        local before = unit.machine.position
+        if math.abs(before.x - x) < 0.01 and math.abs(before.y - y) < 0.01 then return end
+        unit.machine.teleport({x, y})
+        unit.moved = true -- it has to look for its plants again
     end
     function module.update(unit)
         update(unit)
         if not unit.fx.placed then
             place(unit, false)
             unit.fx.placed = true
-            unit.moved = true -- so that it looks for its plants again
         end
     end
     function module.move(unit, moving)

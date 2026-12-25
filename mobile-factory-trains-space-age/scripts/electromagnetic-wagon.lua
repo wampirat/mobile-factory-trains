@@ -2,7 +2,7 @@
 local effect = require("__mobile-factory-trains-space-age__.scripts.effect")
 
 local EFFECT = {draw = {
-    {"rotor", speed = 0.6}, {"glow"}, {"arcs", speed = 0.3}
+    {"rotor", speed = 0.35}, {"shine", speed = 0.35, with = true}, {"arcs", speed = 0.35, with = true}, {"panel", speed = 0.1}
 }}
 
 return function(shared)

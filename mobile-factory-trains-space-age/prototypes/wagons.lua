@@ -38,6 +38,27 @@ local function agricultural_tower(wagon)
   return result
 end
 
+-- The same for a wagon that drives, see scripts/tower.lua of the main mod. The script moves its crane and gives it energy,
+-- which is never enough for a plant
+local function travelling(tower)
+  local result = table.deepcopy(tower)
+  result.name = tower.name .. "-travelling"
+  result.hidden = true
+  result.energy_source = {
+    type = "electric", usage_priority = "secondary-input", buffer_capacity = "1MJ", input_flow_limit = "0W", drain = "0W",
+    render_no_power_icon = false, render_no_network_icon = false
+  }
+  result.energy_usage, result.crane_energy_usage = "1TJ", "1W"
+  result.crane.speed = {
+    arm = {turn_rate = 0.5, extension_speed = 10},
+    grappler = {vertical_turn_rate = 0.5, horizontal_turn_rate = 0.5, extension_speed = 10, allow_transpolar_movement = true}
+  }
+  for _, sound in pairs({"arm_extending", "central_orienting", "grappler_extending", "grappler_orienting"}) do result[sound .. "_sound"] = nil end
+  return result
+end
+
+local TOWER = agricultural_tower("agricultural-wagon")
+
 -- A generator that burns fuel, with the power of the machines in the wagon's recipe
 local function generator(wagon, power, category, effectivity, slots)
   return machine("burner-generator", "burner-generator", wagon, {
@@ -90,7 +111,7 @@ return {
     name = "agricultural-wagon", base = "cargo-wagon", color = {0.3, 0.55, 0.3}, craft_time = 15,
     slots = 30, fields = only_where({property = "pressure", min = 1000, max = 2000}),
     ingredients = {item("cargo-wagon", 1), item("agricultural-tower", 1), item("electronic-circuit", 10), item("steel-plate", 10)},
-    machines = {agricultural_tower("agricultural-wagon")}
+    machines = {TOWER, travelling(TOWER)}
   },
   {
     -- The output of one heat exchanger with its two turbines, like the reactor wagon. The water stays in the wagon

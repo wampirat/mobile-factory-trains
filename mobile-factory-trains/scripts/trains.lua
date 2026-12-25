@@ -32,8 +32,10 @@ local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 local function place_machine(unit, position)
     local wagon, machine = unit.wagon, unit.machine
     local before = machine.position
-    if math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 then unit.moved = true end
-    if not wagon_types[unit.name].places_machine then machine.teleport(position) end
+    if not wagon_types[unit.name].places_machine then
+        if math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 then unit.moved = true end
+        machine.teleport(position)
+    end
     beacon.move(unit)
     local direction = hidden.direction_of(wagon)
     if machine.direction ~= direction then machine.direction = direction end
@@ -77,12 +79,13 @@ function trains.register(train, old_id_1, old_id_2, adopted)
 
     for _, unit in ipairs(record.units) do
         if unit.machine then place_machine(unit, hidden.position_of(unit.wagon)) end
-        if unit.machine and (wagon_types[unit.name].drill or wagon_types[unit.name].tower) then drill.switch(unit) end
+        if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local effect = unit.machine and wagon_types[unit.name].effect
         if effect then
             effect.update(unit, record)
             parts.align(unit, false)
             if effect.move then effect.move(unit, false) end
+            if wagon_types[unit.name].tower then record.cranes = true end
         end
     end
 end
@@ -145,10 +148,19 @@ local function follow(record, speed)
             local type = wagon_types[unit.name]
             place_machine(unit, position)
             -- Drills stop at once when the train starts, and so do their moving parts
-            if (type.drill or type.tower) and drill.switch(unit) and type.effect then type.effect.update(unit, record) end
+            if type.drill and drill.switch(unit) and type.effect then type.effect.update(unit, record) end
             parts.align(unit, speed ~= 0)
             if type.effect and type.effect.move then type.effect.move(unit, speed ~= 0) end
+            if type.tower and tower.follow(unit) then record.cranes = true end
         end
+    end
+end
+
+-- Cranes that fold or unfold while the train stands
+local function follow_cranes(record)
+    record.cranes = nil
+    for _, unit in ipairs(record.units) do
+        if unit.machine and wagon_types[unit.name].tower and tower.follow(unit) then record.cranes = true end
     end
 end
 
@@ -160,6 +172,8 @@ function trains.on_tick(event)
             if speed ~= 0 or record.moving then
                 follow(record, speed)
                 record.moving = speed ~= 0
+            elseif record.cranes then
+                follow_cranes(record)
             end
             if id % WORK_TICKS == turn then work(record) end
         else
