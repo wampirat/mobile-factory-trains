@@ -5,6 +5,7 @@
 --   pole           carries power and circuit signals from wagon to wagon
 --   combinator     sends the contents of the wagon as signals
 --   relays         of a machine in a train with beacon wagons, see beacon.lua
+--   at             where the wagon was at the last look, while its machine is parked, see parking.lua
 --   spared         true: its wagon is being replaced, so its machine is not emptied
 --   temperature    of a reactor, see reactor.lua
 --   crane          of a tower that is not at work, see tower.lua
@@ -122,7 +123,7 @@ function units.remove(id)
     if not unit then return end
     if unit.spared and unit.pole.valid then
         -- Nothing has taken its place after all
-        local surface, position = unit.pole.surface, unit.pole.position
+        local surface, position = unit.pole.surface, unit.at or unit.pole.position
         each_stack(unit, function(stack) surface.spill_item_stack{position = position, stack = stack} end)
     end
     logistics.close(unit, {})

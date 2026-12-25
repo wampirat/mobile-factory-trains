@@ -7,9 +7,11 @@
 --   burners   locomotives and machines that burn fuel
 --   moving    whether it moved in the last tick
 --   travelled how far since the poles were moved
---   far       true while no player looks at any of its wagons: then most hidden machines are moved only every few tiles
---   lag       how far since they were moved, while far
---   exact     units whose machine has to be moved every tick even then
+--   far       true while no player looks at any of its wagons. During the ride most hidden machines are on the parking then, see parking.lua
+--   slot      its place there, while they are
+--   riders    units whose machine stays with the wagon even then, but is moved only every few tiles
+--   lag       how far since the riders were moved
+--   exact     those of them whose machine has to be moved every tick
 --   pulses    units whose effect has a pulse, by its interval
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
@@ -19,6 +21,7 @@ local fluids = require("scripts.fluids")
 local fuel = require("scripts.fuel")
 local hidden = require("scripts.hidden")
 local items = require("scripts.items")
+local parking = require("scripts.parking")
 local parts = require("scripts.effects.parts")
 local reactor = require("scripts.reactor")
 local roboport = require("scripts.roboport")
@@ -33,7 +36,7 @@ local trains = {}
 local WORK_TICKS = 15   -- between two rounds of work for a train
 local SLOW_TICKS = 60   -- between two rounds of what can wait: fuel, what has spoiled, and the signals of a moving train
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
-local FAR_STEP = 4      -- tiles between two moves of the machines, with their poles, while no player looks at the train
+local FAR_STEP = 4      -- tiles between two moves of the riders, with their poles, while no player looks at the train
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
 -- passing = true on the way while no player looks at the train: it gets its direction later
@@ -64,7 +67,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, moving = false, travelled = 0, lag = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, riders = {}, exact = {}, moving = false, travelled = 0, lag = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -90,11 +93,13 @@ function trains.register(train, old_id_1, old_id_2, adopted)
 
     for _, unit in ipairs(record.units) do
         local position = hidden.position_of(unit.wagon)
+        unit.at = nil
         unit.pole.teleport(position)
         unit.combinator.teleport(position)
         if unit.machine then place_machine(unit, position) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
+        if parking.rides(unit) then table.insert(record.riders, unit) end
         if type and type.exact then table.insert(record.exact, unit) end
         local effect = type and type.effect
         if effect then
@@ -171,33 +176,40 @@ local function work(record)
     beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
     record.far = far
+    if record.slot and slow then parking.update(record) end
 end
 
--- The game moves only the wagons, so what is hidden in them is moved after them.
--- A machine and its pole are left behind together, so it keeps its power. At the start and the stop, and until all cranes are folded, all are moved
+-- The game moves only the wagons, so what is hidden in them is moved after them, or parked while nobody looks.
+-- A machine and its pole are always moved together, so it keeps its power
 local function follow(record, speed, leaving)
     local step, list = math.abs(speed), record.units
     record.travelled, record.lag = record.travelled + step, record.lag + step
-    if record.far and record.moving and speed ~= 0 and not record.cranes and record.lag <= FAR_STEP then
-        list = record.exact
-        if #list == 0 then return end
+    -- Not in the first tick, in which the drills are switched off, and not until all cranes are folded
+    local parked, back = record.far and record.moving and speed ~= 0 and not record.cranes, false
+    if parked then
+        if not record.slot then parking.enter(record) end
+        if #record.riders == 0 then return end
+        list = record.lag > FAR_STEP and record.riders or record.exact
+    elseif record.slot then
+        parking.leave(record)
+        back = true
     end
-    local all = list == record.units
-    -- After a time far away the poles are further behind than POLE_STEP
-    local move_poles = record.travelled > POLE_STEP or speed == 0 or all and record.lag > POLE_STEP
+    local late = list ~= record.exact and record.lag > POLE_STEP -- the poles of the riders are as far behind as their machines
+    local move_poles = record.travelled > POLE_STEP or speed == 0 or late or back
     if move_poles then record.travelled = 0 end
-    if all then record.lag, record.cranes = 0, nil end
-    local passing, starts = record.far and speed ~= 0, not record.moving
+    if list ~= record.exact then record.lag = 0 end
+    if not parked then record.cranes = nil end
+    local starts = not record.moving
 
     for _, unit in ipairs(list) do
         -- While nobody looks it does not matter that the game draws the wagon a little beside its position
-        local position = passing and unit.wagon.position or hidden.position_of(unit.wagon)
+        local position = parked and unit.wagon.position or hidden.position_of(unit.wagon)
         if move_poles then unit.pole.teleport(position) end
         -- Its wires reach any distance and it does nothing where it is, so it stays behind until the train stops
         if speed == 0 then unit.combinator.teleport(position) end
         if unit.machine then
             local type = wagon_types[unit.name]
-            place_machine(unit, position, speed ~= 0, passing)
+            place_machine(unit, position, speed ~= 0, parked)
             -- Nothing about a drill changes on the way
             local switched = type.drill and (starts or speed == 0) and drill.switch(unit)
             if type.effect then

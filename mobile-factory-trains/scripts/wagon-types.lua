@@ -20,7 +20,8 @@
 --             While no player looks at the wagon only move is called, and only with places_machine, but pulse also with always = true in the module.
 --             It keeps its state in unit.fx, which is emptied when the mod is updated.
 --   places_machine  true: the effect puts the hidden machine where it has to be
---   exact     true: the machine works on what is around it during the ride, so it is moved every tick even if no player looks at the train
+--   rides     true: the machine works on what is around the train, so it stays with the wagon while the others are parked, see parking.lua
+--   exact     true: the same, and it has to be moved every tick
 local items = require("scripts.items")
 
 local assembler = require("scripts.effects.assembler")
@@ -44,7 +45,7 @@ local types = {
     ["lab-wagon"] = {inputs = items.for_research, effect = require("scripts.effects.lab")},
     ["refinery-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
     ["chemical-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
-    ["radar-wagon"] = {effect = require("scripts.effects.radar"), places_machine = true},
+    ["radar-wagon"] = {rides = true, effect = require("scripts.effects.radar"), places_machine = true},
     ["mining-wagon"] = {drill = true, fluids = true, effect = require("scripts.effects.mining")},
     ["pumpjack-wagon"] = {drill = true, fluids = true, effect = require("scripts.effects.pumpjack")}
 }
