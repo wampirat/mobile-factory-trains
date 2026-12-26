@@ -7,10 +7,10 @@
 --   burners   locomotives and machines that burn fuel
 --   moving    whether it moved in the last tick
 --   travelled how far since the poles were moved
---   far       true while no player looks at any of its wagons. During the ride most hidden machines are on the parking then, see parking.lua
---   slot      its place there, while they are
---   turrets   units with a turret
---   exact     those of them that have an enemy near then: their machine stays with the wagon and is moved every tick
+--   far       true while no player looks at any of its wagons
+--   upgrade   true while one of its wagons is to be upgraded
+--   slot      its place on the parking, while most hidden machines are there during the ride, see parking.lua
+--   exact     units whose machine stays with the wagon then and is moved every tick
 --   riders    units whose machine is moved then only now and then: radars and lightning collectors
 --   lag       how far since they were looked at, while the machines are parked
 --   reach     how far the train can go until the next look
@@ -68,7 +68,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, turrets = {}, riders = {}, moving = false, travelled = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, riders = {}, moving = false, travelled = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -94,13 +94,12 @@ function trains.register(train, old_id_1, old_id_2, adopted)
 
     for _, unit in ipairs(record.units) do
         local position = hidden.position_of(unit.wagon)
-        unit.at = nil
+        unit.at, unit.exact = nil, nil
         unit.pole.teleport(position)
         unit.combinator.teleport(position)
         if unit.machine then place_machine(unit, position) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
-        if type and type.turret then table.insert(record.turrets, unit) end
         if type and (type.by_chunk or type.by_tiles) then table.insert(record.riders, unit) end
         local effect = type and type.effect
         if effect then
@@ -138,7 +137,7 @@ local function work(record)
     local stocks, slow = {}, game.tick % SLOW_TICKS < WORK_TICKS
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
-    local fuel_sources, surface, far = {}, record.units[1].wagon.surface_index, true
+    local fuel_sources, surface, far, upgrade = {}, record.units[1].wagon.surface_index, true, nil
     for _, unit in ipairs(record.units) do
         local type = unit.machine and wagon_types[unit.name]
         if type then
@@ -171,32 +170,67 @@ local function work(record)
             end
             if type.effect then draw(unit, record, surface) end
             -- The unit of an upgraded wagon is found by where its pole is, so that must not be far behind
-            if not unit.fx.unseen or unit.wagon.to_be_upgraded() then far = false end
+            if unit.wagon.to_be_upgraded() then upgrade = true end
+            if not unit.fx.unseen then far = false end
         end
         if slow or not record.moving then signals.update(unit) end
     end
     beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
-    record.far = far
+    record.far, record.upgrade = far, upgrade
     if record.slot then
-        if #record.turrets > 0 then parking.watch(record, WORK_TICKS) end
+        parking.choose(record)
         if slow then parking.update(record) end
     end
 end
 
--- The game moves only the wagons, so what is hidden in them is moved after them, or parked while nobody looks.
+-- What is drawn on a moving wagon whose machine is parked
+local function follow_parts(unit)
+    local effect = not unit.fx.unseen and unit.machine and wagon_types[unit.name].effect
+    if not effect then return end
+    parts.align(unit, true)
+    if effect.move then parts.follow(unit, true) end
+end
+
+-- Moves what is hidden in a wagon after it. passing = as in place_machine. Returns whether its crane is still on the way
+local function follow_machine(unit, record, speed, leaving, passing, move_pole)
+    -- While nobody looks it does not matter that the game draws the wagon a little beside its position
+    local position = passing and unit.wagon.position or hidden.position_of(unit.wagon)
+    if move_pole then unit.pole.teleport(position) end
+    -- Its wires reach any distance and it does nothing where it is, so it stays behind until the train stops
+    if speed == 0 then unit.combinator.teleport(position) end
+    if not unit.machine then return false end
+    local type = wagon_types[unit.name]
+    place_machine(unit, position, speed ~= 0, passing)
+    -- Nothing about a drill changes on the way
+    local switched = type.drill and (speed == 0 or not record.moving) and drill.switch(unit)
+    if type.effect then
+        -- Whether it is seen is checked in each round of work, see draw. Every tick would cost more than it saves near a player
+        local seen = not unit.fx.unseen
+        -- Drills stop at once when the train starts, and so do their moving parts
+        if seen and switched then type.effect.update(unit, record) end
+        if seen then parts.align(unit, speed ~= 0) end
+        if type.effect.move and (seen or type.places_machine) then type.effect.move(unit, speed ~= 0) end
+        if type.places_machine then beacon.move(unit) end
+    end
+    return type.tower and tower.follow(unit, leaving)
+end
+
+-- The game moves only the wagons, so what is hidden in them is moved after them, or parked.
 -- A machine and its pole are always moved together, so it keeps its power
 local function follow(record, speed, leaving)
     local step, list = math.abs(speed), record.units
     record.travelled = record.travelled + step
     -- Not in the first tick, in which the drills are switched off, and not until all cranes are folded
-    local parked, back = record.far and record.moving and speed ~= 0 and not record.cranes, false
+    local parked, back = record.moving and speed ~= 0 and not record.cranes and not record.upgrade, false
     if parked then
         if not record.slot then parking.enter(record) end
         record.lag = record.lag + step
         if #record.riders > 0 and record.lag > record.reach then parking.move_riders(record) end
-        list = record.exact
-        if #list == 0 then return end
+        if record.far then
+            list = record.exact
+            if #list == 0 then return end
+        end
     elseif record.slot then
         parking.leave(record)
         back = true
@@ -204,29 +238,12 @@ local function follow(record, speed, leaving)
     local move_poles = record.travelled > POLE_STEP or speed == 0 or back
     if move_poles then record.travelled = 0 end
     if not parked then record.cranes = nil end
-    local starts = not record.moving
 
     for _, unit in ipairs(list) do
-        -- While nobody looks it does not matter that the game draws the wagon a little beside its position
-        local position = parked and unit.wagon.position or hidden.position_of(unit.wagon)
-        if move_poles then unit.pole.teleport(position) end
-        -- Its wires reach any distance and it does nothing where it is, so it stays behind until the train stops
-        if speed == 0 then unit.combinator.teleport(position) end
-        if unit.machine then
-            local type = wagon_types[unit.name]
-            place_machine(unit, position, speed ~= 0, parked)
-            -- Nothing about a drill changes on the way
-            local switched = type.drill and (starts or speed == 0) and drill.switch(unit)
-            if type.effect then
-                -- Whether it is seen is checked in each round of work, see draw. Every tick would cost more than it saves near a player
-                local seen = not unit.fx.unseen
-                -- Drills stop at once when the train starts, and so do their moving parts
-                if seen and switched then type.effect.update(unit, record) end
-                if seen then parts.align(unit, speed ~= 0) end
-                if type.effect.move and (seen or type.places_machine) then type.effect.move(unit, speed ~= 0) end
-                if type.places_machine then beacon.move(unit) end
-            end
-            if type.tower and tower.follow(unit, leaving) then record.cranes = true end
+        if parked and not unit.exact then
+            follow_parts(unit)
+        elseif follow_machine(unit, record, speed, leaving, parked and unit.fx.unseen, move_poles) then
+            record.cranes = true
         end
     end
 end

@@ -1,4 +1,5 @@
 local gui = require("scripts.gui")
+local parking = require("scripts.parking")
 local reactor = require("scripts.reactor")
 local setup = require("scripts.setup")
 local trains = require("scripts.trains")
@@ -44,6 +45,7 @@ script.on_event(events.on_gui_closed, gui.on_closed)
 script.on_event(events.on_gui_click, gui.on_click)
 script.on_event(events.on_gui_elem_changed, gui.on_elem_changed)
 
+script.on_event(events.on_selected_entity_changed, parking.on_selected)
 script.on_event(events.on_tick, trains.on_tick)
 
 local intervals = {}

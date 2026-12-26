@@ -1,9 +1,13 @@
--- Where the hidden machines of a train stand during the ride while no player looks at it: far away on the same surface, where nothing
--- is around them. So they need not be moved with their wagons. Nobody gets there, and the game does not need chunks for it.
+-- Where the hidden machines of a train stand during the ride: far away on the same surface, where nothing is around them.
+-- So they need not be moved with their wagons. Nobody gets there, and the game does not need chunks for it.
+-- With its wagon stays what draws itself while a player looks at it, a turret with an enemy near, and a machine that a player
+-- points at or has a window of, because the game knows it only where it is. unit.exact = true for these. They are moved every tick.
 -- Each train has a place of its own, record.slot, so that its poles do not reach the machines of another one.
 -- The pollution that the machines make there is brought to the wagons.
 local beacon = require("scripts.beacon")
+local hidden = require("scripts.hidden")
 local tower = require("scripts.tower")
+local units = require("scripts.units")
 local wagon_types = require("scripts.wagon-types")
 
 local parking = {}
@@ -16,6 +20,7 @@ local IN_LINE = CHUNK / SPACE
 local IN_CHUNK = IN_LINE * IN_LINE
 local RANGE = 1.5       -- times the range of a turret: with the best quality it reaches this much further
 local READY = 10        -- and tiles for getting ready to shoot
+local WORK_TICKS = 15   -- between two rounds of work, see trains.lua
 local LOOK = 1.5        -- tiles between two looks at the riders, at least, for trains that go along the border of a chunk
 
 -- index = number of the wagon in its train
@@ -27,10 +32,72 @@ local function place_of(slot, index)
     }
 end
 
--- Whether a unit stays with its wagon: its machine works on what is around the train
+-- Whether a unit stays near its wagon: its machine works on what is around the train
 function parking.rides(unit)
     local type = unit.machine and wagon_types[unit.name]
     return type and (type.turret or type.by_chunk or type.by_tiles) or false
+end
+
+local function park(record, unit)
+    local place = place_of(record.slot, unit.seat)
+    unit.pole.teleport(place)
+    if not unit.machine then return end
+    unit.machine.teleport(place)
+    unit.moved = true
+    unit.fx.last = nil -- too old when it comes back
+    beacon.move(unit)
+    if unit.crane then tower.follow(unit, true) end -- the crane belongs over its tower
+end
+
+local function is_enemy_near(unit, speed)
+    local wagon = unit.wagon
+    local distance = unit.machine.prototype.attack_parameters.range * RANGE + READY + math.abs(speed) * WORK_TICKS
+    return wagon.surface.find_nearest_enemy{position = wagon.position, max_distance = distance, force = wagon.force} ~= nil
+end
+
+-- What a player points at, and what is in their window
+local function used_by(player)
+    return player.selected, player.opened_gui_type == defines.gui_type.entity and player.opened or nil
+end
+
+-- Decides anew which machines stay with their wagons, and puts them there or on the parking. Runs in every round of work
+function parking.choose(record)
+    local speed, used, exact = record.train.speed, {}, {}
+    for _, player in ipairs(game.connected_players) do
+        for _, entity in pairs({used_by(player)}) do
+            local unit = entity.valid and units.of(entity)
+            if unit then used[unit.id] = true end
+        end
+    end
+    for _, unit in ipairs(record.units) do
+        local type = unit.machine and wagon_types[unit.name]
+        if type then
+            local stays = used[unit.id] or (type.turret or type.tower) and not unit.fx.unseen or type.turret and is_enemy_near(unit, speed)
+            if stays then
+                exact[#exact + 1] = unit
+                if not unit.exact then record.travelled = math.huge end -- its pole comes along at once
+            elseif unit.exact and not (type.by_chunk or type.by_tiles) then
+                park(record, unit)
+            end
+            unit.exact = stays or nil
+        end
+    end
+    record.exact = exact
+end
+
+-- A player points at a wagon: its machine comes at once, so that a click finds it
+function parking.on_selected(event)
+    local entity = game.get_player(event.player_index).selected
+    local unit = entity and units.of(entity)
+    if not (unit and unit.machine and unit.wagon.valid) or unit.exact then return end
+    local record = storage.trains[unit.wagon.train.id]
+    if not (record and record.slot) then return end
+    local position = hidden.position_of(unit.wagon)
+    unit.pole.teleport(position)
+    unit.machine.teleport(position)
+    beacon.move(unit)
+    unit.exact = true
+    record.exact[#record.exact + 1] = unit
 end
 
 -- Puts the machines and poles of a train on its place
@@ -41,40 +108,13 @@ function parking.enter(record)
     end
     while used[slot] do slot = slot + 1 end
     record.slot, record.lag, record.reach = slot, 0, 0
-    record.exact = {table.unpack(record.turrets)} -- until the first look for enemies
     for i, unit in ipairs(record.units) do
         unit.at, unit.seat = unit.wagon.position, i
-        if not parking.rides(unit) then
-            local place = place_of(slot, i)
-            unit.pole.teleport(place)
-            if unit.machine then
-                unit.machine.teleport(place)
-                unit.moved = true
-                beacon.move(unit)
-                if unit.crane then tower.follow(unit, true) end -- the crane belongs over its tower
-            end
-        end
+        local type = unit.machine and wagon_types[unit.name]
+        -- Every machine is with its wagon now, so parking.choose puts the others away
+        if type and not (type.by_chunk or type.by_tiles) then unit.exact = true elseif not type then park(record, unit) end
     end
-end
-
--- Turrets are parked too, and come back to their wagons before an enemy is in range. ticks = until the next look
-function parking.watch(record, ticks)
-    local train, exact, stays = record.train, {}, {}
-    for _, unit in ipairs(record.exact) do stays[unit.id] = true end
-    for _, unit in ipairs(record.turrets) do
-        local wagon, machine = unit.wagon, unit.machine
-        local distance = machine.prototype.attack_parameters.range * RANGE + READY + math.abs(train.speed) * ticks
-        if wagon.surface.find_nearest_enemy{position = wagon.position, max_distance = distance, force = wagon.force} then
-            exact[#exact + 1] = unit
-            if not stays[unit.id] then record.travelled = math.huge end -- its pole comes along at once
-        elseif stays[unit.id] then
-            local place = place_of(record.slot, unit.seat)
-            unit.pole.teleport(place)
-            machine.teleport(place)
-            unit.fx.last = nil -- too old when it comes back
-        end
-    end
-    record.exact = exact
+    parking.choose(record)
 end
 
 -- A radar covers whole chunks around its own, so it shows the same wherever it is in this chunk. It is moved, with its pole, when
@@ -126,7 +166,7 @@ end
 function parking.leave(record)
     parking.update(record)
     record.slot = nil
-    for _, unit in ipairs(record.units) do unit.at = nil end
+    for _, unit in ipairs(record.units) do unit.at, unit.exact = nil, nil end
 end
 
 return parking
