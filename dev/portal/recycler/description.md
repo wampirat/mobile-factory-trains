@@ -1,6 +1,6 @@
 # Mobile Factory Train Suite: Recycler
 
-![A train with a recycler wagon at work](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/90b34367bddb9cb620567501e7f3fcdc849cacd0/dev/portal/recycler/images/train.jpg)
+![A train with a recycler wagon at work](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8384d8dc3797562631e3d62f21e337fdf88123cb/dev/portal/recycler/images/train.jpg)
 
 An add-on for **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)**, the mod that turns trains into factories on rails. It adds one more wagon: a **recycler that works on the move**.
 
@@ -57,12 +57,12 @@ Bug reports and balance suggestions are very welcome in the **Discussion** tab h
 
 **At work**
 
-![Recycler wagon at work](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/90b34367bddb9cb620567501e7f3fcdc849cacd0/dev/portal/recycler/images/wagon.jpg)
+![Recycler wagon at work](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8384d8dc3797562631e3d62f21e337fdf88123cb/dev/portal/recycler/images/wagon.jpg)
 
 **On a diagonal track**
 
-![Recycler wagon on a diagonal track](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/90b34367bddb9cb620567501e7f3fcdc849cacd0/dev/portal/recycler/images/diagonal.jpg)
+![Recycler wagon on a diagonal track](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8384d8dc3797562631e3d62f21e337fdf88123cb/dev/portal/recycler/images/diagonal.jpg)
 
 **At night**
 
-![Recycler wagon at night](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/90b34367bddb9cb620567501e7f3fcdc849cacd0/dev/portal/recycler/images/night.jpg)
+![Recycler wagon at night](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8384d8dc3797562631e3d62f21e337fdf88123cb/dev/portal/recycler/images/night.jpg)

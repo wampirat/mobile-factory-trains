@@ -1,6 +1,6 @@
 # Mobile Factory Train Suite
 
-![Three trains with all 19 wagons at work](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/trains.jpg)
+![Three trains with all 19 wagons at work](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/trains.jpg)
 
 > **Developer transparency note:** This mod is an **experimental work in progress** and an exploration of AI-assisted game development. Its code, configuration and wagon graphics were made with AI tools, under the supervision and design direction of a human software developer. Expect further changes, balancing and updates.
 
@@ -107,76 +107,76 @@ The project is still changing, so feedback, bug reports and balance suggestions 
 
 **Tender wagon**
 
-![Tender wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/tender-wagon.jpg)
+![Tender wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/tender-wagon.jpg)
 
 **Power plant wagon**
 
-![Power plant wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/power-plant-wagon.jpg)
+![Power plant wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/power-plant-wagon.jpg)
 
 **Nuclear reactor wagon**
 
-![Nuclear reactor wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/reactor-wagon.jpg)
+![Nuclear reactor wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/reactor-wagon.jpg)
 
 **Accumulator wagon**
 
-![Accumulator wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/accumulator-wagon.jpg)
+![Accumulator wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/accumulator-wagon.jpg)
 
 **Burner smelting wagon**
 
-![Burner smelting wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/burner-wagon.jpg)
+![Burner smelting wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/burner-wagon.jpg)
 
 **Electric smelting wagon**
 
-![Electric smelting wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/furnace-wagon.jpg)
+![Electric smelting wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/furnace-wagon.jpg)
 
 **Assembler wagon 1**
 
-![Assembler wagon 1](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon-1.jpg)
+![Assembler wagon 1](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/assembler-wagon-1.jpg)
 
 **Assembler wagon 2**
 
-![Assembler wagon 2](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon-2.jpg)
+![Assembler wagon 2](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/assembler-wagon-2.jpg)
 
 **Assembler wagon 3**
 
-![Assembler wagon 3](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/assembler-wagon.jpg)
+![Assembler wagon 3](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/assembler-wagon.jpg)
 
 **Refinery wagon**
 
-![Refinery wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/refinery-wagon.jpg)
+![Refinery wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/refinery-wagon.jpg)
 
 **Chemical wagon**
 
-![Chemical wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/chemical-wagon.jpg)
+![Chemical wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/chemical-wagon.jpg)
 
 **Centrifuge wagon**
 
-![Centrifuge wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/centrifuge-wagon.jpg)
+![Centrifuge wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/centrifuge-wagon.jpg)
 
 **Beacon wagon**
 
-![Beacon wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/beacon-wagon.jpg)
+![Beacon wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/beacon-wagon.jpg)
 
 **Mining wagon**
 
-![Mining wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/mining-wagon.jpg)
+![Mining wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/mining-wagon.jpg)
 
 **Pumpjack wagon**
 
-![Pumpjack wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/pumpjack-wagon.jpg)
+![Pumpjack wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/pumpjack-wagon.jpg)
 
 **Lab wagon**
 
-![Lab wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/lab-wagon.jpg)
+![Lab wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/lab-wagon.jpg)
 
 **Roboport wagon**
 
-![Roboport wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/roboport-wagon.jpg)
+![Roboport wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/roboport-wagon.jpg)
 
 **Defense wagon**
 
-![Defense wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/defense-wagon.jpg)
+![Defense wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/defense-wagon.jpg)
 
 **Radar wagon**
 
-![Radar wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/99955e73342bbcb04980627f05a7034d78332729/dev/portal/images/radar-wagon.jpg)
+![Radar wagon](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/8908d0c615e01373d39ba4f012cb0d490fb1ffba/dev/portal/images/radar-wagon.jpg)
