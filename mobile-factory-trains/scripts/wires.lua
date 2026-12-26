@@ -21,19 +21,13 @@ function wires.connect_unit(unit)
     if unit.machine then connect_circuit(unit.pole, unit.machine) end
 end
 
--- Wires that a player connected, in a version in which that was possible
-local function drop_foreign(entity)
-    for _, connector in pairs(entity.get_wire_connectors(false)) do connector.disconnect_all() end
-end
-
 -- units = those of one train, from one end to the other
 function wires.connect_train(units)
     for _, unit in ipairs(units) do
         for _, connector in pairs(unit.pole.get_wire_connectors(false)) do
             connector.disconnect_all(BY_SCRIPT)
+            connector.disconnect_all() -- by players
         end
-        drop_foreign(unit.pole)
-        if unit.machine then drop_foreign(unit.machine) end
     end
     for i, unit in ipairs(units) do
         wires.connect_unit(unit)

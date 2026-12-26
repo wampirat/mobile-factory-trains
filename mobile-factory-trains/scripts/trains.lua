@@ -95,22 +95,16 @@ local function add(id, record)
     storage.trains[id], storage.awake[id], storage.rounds[id % WORK_TICKS][id] = record, record, record
 end
 
--- Without any trains yet, or for a save from before there were these lists
+-- Before the first train is registered
 function trains.prepare()
-    storage.awake, storage.rounds = {}, {}
+    storage.trains, storage.awake, storage.rounds = {}, {}, {}
     for turn = 0, WORK_TICKS - 1 do storage.rounds[turn] = {} end
-    for id, record in pairs(storage.trains) do
-        for _, list in pairs(record.pulses) do
-            for _, unit in ipairs(list) do record.always = record.always or wagon_types[unit.name].effect.always end
-        end
-        add(id, record)
-    end
 end
 
 -- A train starts, stops or is driven by hand
 function trains.on_changed_state(event)
     local record = storage.trains[event.train.id]
-    if record and storage.awake then
+    if record then
         record.woken, record.changed = event.tick, nil
         storage.awake[event.train.id] = record
     end
@@ -133,7 +127,6 @@ end
 
 -- adopted = units from before the update, by the unit number of their wagon
 function trains.register(train, old_id_1, old_id_2, adopted)
-    if not storage.awake then trains.prepare() end
     if old_id_1 then forget(old_id_1) end
     if old_id_2 then forget(old_id_2) end
 
@@ -487,7 +480,6 @@ local function may_sleep(record, tick)
 end
 
 function trains.on_tick(event)
-    if not storage.awake then trains.prepare() end
     local tick, turn = event.tick, event.tick % WORK_TICKS
     for id, record in pairs(storage.awake) do
         local train = record.train

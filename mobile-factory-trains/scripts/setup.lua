@@ -15,7 +15,8 @@ function setup.rebuild()
         end
     end
     for key in pairs(storage) do storage[key] = nil end
-    storage.units, storage.owners, storage.trains, storage.served = {}, {}, {}, {}
+    storage.units, storage.owners, storage.served = {}, {}, {}
+    trains.prepare()
     rendering.clear(script.mod_name)
 
     for _, train in pairs(game.train_manager.get_trains({})) do trains.register(train, nil, nil, adopted) end
