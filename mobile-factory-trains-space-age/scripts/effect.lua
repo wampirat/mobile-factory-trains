@@ -9,6 +9,7 @@ local effect = {}
 function effect.burns(unit)
     local fuel, last = unit.machine.burner.remaining_burning_fuel, unit.fx.fuel
     unit.fx.fuel = fuel
+    if unit.heating then return true end -- its heat warms the train, see freezing.lua of the main mod
     return last ~= nil and fuel ~= last and unit.machine.status == defines.entity_status.working
 end
 
@@ -16,6 +17,7 @@ end
 --   draw     list of the parts in the order in which they are drawn: {name, speed = pictures per tick at a crafting speed of 1,
 --            shift = pictures that the part at the rear end is ahead of the front one, rest = the part stops only at this picture or below}
 --            with = the light lies on moving parts, so it moves exactly as they do
+--            cold = tint while the wagon is frozen, for parts with molten metal in their own pictures
 --            Parts that the graphics call a glow are light, which fades. Others are always there
 --   running  function(unit) that says whether the parts move, or nil for machines that craft
 --   bright   function(unit) that gives the strength of the light, from 0 to 1, or nil for the power
@@ -36,7 +38,7 @@ function effect.new(shared, wagon_name, options)
             -- Sheets with a full turn show the front end, the other one is the same half a turn on
             for i, side in ipairs(sheet.turn and {-1, 1} or {0}) do
                 local list = sheet.glow and fx.lights or fx.moving
-                list[#list + 1] = {number = number, object = parts.draw(unit.wagon, wagon_name .. "-" .. part[1], {
+                list[#list + 1] = {number = number, hot = sheet.hot, object = parts.draw(unit.wagon, wagon_name .. "-" .. part[1], {
                     orientation = side == 1 and 0.5 or 0, oriented_offset = {0, side * sheet.distance / 64},
                     animation_offset = i == 2 and part.shift or 0, visible = not sheet.glow
                 })}
@@ -47,7 +49,10 @@ function effect.new(shared, wagon_name, options)
     -- All that can be seen now, in the order of drawing
     local function show(unit)
         local shown = {}
-        for _, part in ipairs(unit.fx.moving) do shown[#shown + 1] = part.object end
+        for _, part in ipairs(unit.fx.moving) do
+            -- Molten metal has gone out when the wagon is frozen
+            if part.hot and unit.fx.cold then part.object.visible = false else shown[#shown + 1] = part.object end
+        end
         for _, part in ipairs(unit.fx.lights) do
             if unit.fx.light > 0 then shown[#shown + 1] = part.object else part.object.visible = false end
         end
@@ -78,6 +83,12 @@ function effect.new(shared, wagon_name, options)
         show(unit)
     end
 
+    function result.moving(unit)
+        local objects = {}
+        for i, part in ipairs(unit.fx.moving) do objects[i] = part.object end
+        return objects
+    end
+
     function result.pulse(unit)
         local fx = unit.fx
         if not fx.moving then return end
@@ -105,6 +116,15 @@ function effect.new(shared, wagon_name, options)
                 fx.puff = 0
                 parts.puff(unit, smoke.name, smoke.chimney)
             end
+        end
+        local cold = unit.frozen and fx.power == 0 or nil
+        if cold ~= fx.cold then
+            fx.cold = cold
+            for _, part in ipairs(fx.moving) do
+                local tint = options.draw[part.number].cold
+                if tint then part.object.color = cold and tint or {1, 1, 1} end
+            end
+            show(unit)
         end
         if options.pulse then options.pulse(unit) end
         parts.follow(unit)

@@ -1,11 +1,13 @@
 -- Builds the state from what is on the map: in a new game, and after an update of any mod.
 local logistics = require("scripts.logistics")
+local freezing = require("scripts.freezing")
 local trains = require("scripts.trains")
 local units = require("scripts.units")
 
 local setup = {}
 
 function setup.rebuild()
+    freezing.stop()
     local adopted = storage.units or {} -- keeps the hidden entities, with their recipes and contents
     -- Logistic robots go back into their wagon first, what they do is not taken over
     for _, unit in pairs(adopted) do
@@ -17,9 +19,11 @@ function setup.rebuild()
     for key in pairs(storage) do storage[key] = nil end
     storage.units, storage.owners, storage.served = {}, {}, {}
     trains.prepare()
+    freezing.prepare()
     rendering.clear(script.mod_name)
 
     for _, train in pairs(game.train_manager.get_trains({})) do trains.register(train, nil, nil, adopted) end
+    freezing.start()
 
     -- Hidden entities that no wagon has any more
     local used = {}

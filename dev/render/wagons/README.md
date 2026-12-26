@@ -32,3 +32,13 @@ For ramps there are the modes `ramp-<mode>`, for all modes of the table that dra
 The usage of each packer is in its first lines. The mod folder they ask for is `mobile-factory-trains-graphics`. Checked on 2026-12-23: sample frames of every folder match the final frames. The level body of the defense wagon was rendered before a camera fix and moved while packing, so a new render differs slightly.
 
 The pumpjack's `motion` uses 2 samples per axis.
+
+## Frost
+
+Frost is one layer over the whole wagon with the vanilla one under it, for a wagon that is frozen. All sheets are in the mod `mobile-factory-trains-frost-graphics`, only those of the recycler wagon are in `mobile-factory-trains-recycler-graphics`.
+
+- **Render:** modes `frost` and `ramp-frost`, shared code in `../frost.h`. Each direction gives two frames: `.frost` on the machine and `.under` on the vanilla wagon. `vanilla-wagons` does the locomotive and the cargo, fluid and artillery wagons, only `.under`.
+- **Pack:** `python pack_frost.py <wagon> <vehicle under it> <frames dir> <graphics mod> <quant.exe>`. It needs the game's own pictures, because the frost on the vanilla wagon follows them. 32 colours: nobody sees the difference, and with 256 all wagons would be about 300 MB, more than the mod portal takes.
+- **Files:** `graphics/entity/<wagon>/<wagon>-frost-N.png`, `<wagon>-frost-slope-N.png` and `frost.lua`, which returns `body` and `slope` with the fields of `sprite.lua` and `directions`. Wagons have 128 pictures for half a turn and 80 slopes. The locomotive and the artillery wagon have 256 for a full turn and 160 slopes (north, east, south, west).
+- **Load:** `dev/mobile-factory-trains-frost-look` does it as layers of the wagon, for screenshots: `dev/shoot.ps1 -SpaceAge -Extra mobile-factory-trains-frost-graphics,dev/mobile-factory-trains-frost-look`. To show it only while a wagon is frozen, draw it by script like other parts (`sprites.part`, `parts.draw`). `shift` is the same for all pictures of a sheet, also on ramps.
+- **A frozen wagon** has its parts stopped at their first picture and its lights, fire, melt and smoke hidden, because the frost was made for the wagon at rest. The frost goes above the parts, but under the ore of the mining wagon and the fuel of the tender, whose bins are frosted empty. The artillery wagon is frosted with its cannon parked: pointing forward, barrel pulled in, as the game shows it when it does not fire. The game draws the cannon above `higher-object-under` and `elevated-higher-object`, so that frost needs `wires` and `wires-above`; `control.lua` of `frost-look` shows how. The turret of the defense wagon and the crane of the agricultural wagon are drawn by the game and have no frost.

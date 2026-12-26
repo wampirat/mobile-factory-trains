@@ -32,4 +32,6 @@ function power_plant.pulse(unit)
     if running then parts.puff(unit, "power-plant-wagon-smoke", CHIMNEY) end
 end
 
+function power_plant.moving(unit) return {unit.fx.wheels} end
+
 return power_plant

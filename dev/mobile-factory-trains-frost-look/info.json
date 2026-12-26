@@ -1,0 +1,8 @@
+{
+  "name": "mobile-factory-trains-frost-look",
+  "version": "0.0.1",
+  "title": "Frost on every wagon, for screenshots",
+  "author": "wampir",
+  "factorio_version": "2.1",
+  "dependencies": ["base", "mobile-factory-trains", "mobile-factory-trains-frost-graphics", "(?) elevated-rails", "(?) mobile-factory-trains-recycler", "(?) mobile-factory-trains-space-age"]
+}

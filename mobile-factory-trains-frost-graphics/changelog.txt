@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-12-26
+  Graphics:
+    - Frost for all wagons of the suite, the locomotive, and the cargo, fluid and artillery wagons

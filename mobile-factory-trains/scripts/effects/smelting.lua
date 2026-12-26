@@ -86,4 +86,6 @@ function smelting.pulse(unit)
     if unit.name == "burner-wagon" and fx.running then parts.puff(unit, "burner-wagon-smoke", CHIMNEY) end
 end
 
+function smelting.moving(unit) return {unit.fx.layers[3]} end -- the fans of the furnace wagon
+
 return smelting

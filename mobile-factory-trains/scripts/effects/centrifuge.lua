@@ -64,4 +64,6 @@ function centrifuge.pulse(unit)
     parts.follow(unit)
 end
 
+function centrifuge.moving(unit) return unit.fx.drums end
+
 return centrifuge

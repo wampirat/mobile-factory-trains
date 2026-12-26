@@ -36,4 +36,9 @@ function pumpjack.update(unit)
     parts.follow(unit)
 end
 
+function pumpjack.moving(unit)
+    unit.fx.frame = 0
+    return unit.fx.jacks
+end
+
 return pumpjack

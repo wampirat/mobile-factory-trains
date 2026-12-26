@@ -81,12 +81,12 @@ end
 -- Switches the drill on or off. Returns whether that changed anything
 function drill.switch(unit)
     local machine, may_work = unit.machine, drill.may_work(unit.wagon)
-    if may_work then look_at_ground(unit) else unit.looked = nil end
-    local label = not may_work and "mobile-factory-trains.drill-stopped" or unit.nothing and "entity-status.no-minable-resources" or nil
+    if may_work and not unit.frozen then look_at_ground(unit) else unit.looked = nil end
+    local label = unit.frozen and "entity-status.frozen" or not may_work and "mobile-factory-trains.drill-stopped" or unit.nothing and "entity-status.no-minable-resources" or nil
     if machine.disabled_by_script == (label ~= nil) and unit.stopped == label then return false end
     machine.disabled_by_script = label ~= nil
     unit.stopped = label
-    machine.custom_status = label and {diode = defines.entity_status_diode.yellow, label = {label}} or nil
+    machine.custom_status = label and {diode = defines.entity_status_diode[unit.frozen and "red" or "yellow"], label = {label}} or nil
     return true
 end
 

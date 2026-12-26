@@ -15,7 +15,8 @@ if (-not $cli) { throw 'Factorio Modding Tool Kit extension for VS Code not foun
 $infos = @{}
 $pairs = @('mobile-factory-trains-graphics', 'mobile-factory-trains'), @('mobile-factory-trains-recycler-graphics', 'mobile-factory-trains-recycler'),
     @('mobile-factory-trains-space-age-graphics', 'mobile-factory-trains-space-age')
-foreach ($name in $pairs | ForEach-Object { $_ }) {
+$frost = 'mobile-factory-trains-frost-graphics' # for the main mod, which can do without, and the Space Age add-on, which needs it
+foreach ($name in @($pairs | ForEach-Object { $_ }) + $frost) {
     $infos[$name] = Get-Content "$root\$name\info.json" -Raw | ConvertFrom-Json
     if ($infos[$name].name -ne $name) { throw "$name\info.json has the name $($infos[$name].name)." }
 }
@@ -28,12 +29,13 @@ function Assert-Accepts($mod, $needed) {
     if ([version]$needed.version -lt [version]$least) { throw "$($mod.name) needs $($needed.name) $least or newer, this is $($needed.version)." }
 }
 foreach ($addon in 'mobile-factory-trains-recycler', 'mobile-factory-trains-space-age') { Assert-Accepts $infos[$addon] $infos['mobile-factory-trains'] }
+Assert-Accepts $infos['mobile-factory-trains-space-age'] $infos[$frost]
 
 # Published graphics must not change without a new version
-foreach ($pair in $pairs) {
-    $graphics = $infos[$pair[0]]
-    Assert-Accepts $infos[$pair[1]] $graphics
-    $tag = "$($pair[0] -replace '^mobile-factory-trains-', '')-v$($graphics.version)"
+foreach ($pair in $pairs) { Assert-Accepts $infos[$pair[1]] $infos[$pair[0]] }
+foreach ($name in @($pairs | ForEach-Object { $_[0] }) + $frost) {
+    $graphics = $infos[$name]
+    $tag = "$($name -replace '^mobile-factory-trains-', '')-v$($graphics.version)"
     if (git -C $root tag --list $tag) {
         $changed = @(git -C $root diff --name-only $tag -- $graphics.name) + @(git -C $root ls-files --others --exclude-standard -- $graphics.name)
         if ($changed.Count) { throw "The graphics changed since the released $tag. Raise their version. First changed file: $($changed[0])" }
@@ -80,6 +82,7 @@ function Install-Mod($info, [bool]$onlyChanged) {
     }
 }
 
+Install-Mod $infos[$frost] $true
 foreach ($pair in $pairs) {
     Install-Mod $infos[$pair[0]] $true
     Install-Mod $infos[$pair[1]] $false

@@ -12,6 +12,7 @@
 --   temperature    of a reactor, see reactor.lua
 --   crane          of a tower that is not at work, see tower.lua
 --   overlay        icons and light in place of those of its parked machine, see overlay.lua
+--   frozen, heating  see freezing.lua
 --   fx             state of the effect module
 -- Only trains with a wagon of this mod have units.
 local hidden = require("scripts.hidden")
@@ -118,6 +119,7 @@ function units.get_or_create(wagon, adopted)
         if present and present.valid and present.quality == wagon.quality then
             unit.machine, unit.crane = present, adopted.crane
             present.direction = hidden.direction_of(wagon)
+            hidden.set_frozen(present, false)
         else
             unit.machine = hidden.create_machine(wagon.name .. "-slave", wagon)
             if unit.machine.type == "radar" then set_apart(unit.machine) end
