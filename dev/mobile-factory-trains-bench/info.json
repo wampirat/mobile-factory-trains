@@ -1,0 +1,9 @@
+{
+  "name": "mobile-factory-trains-bench",
+  "version": "0.0.1",
+  "title": "Mobile Factory Trains timing scene",
+  "author": "wampir",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1.28", "mobile-factory-trains"],
+  "description": "Development only. Many trains for measuring the script time of the mod with dev/bench.ps1. Not part of the released mod."
+}
