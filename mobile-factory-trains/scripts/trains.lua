@@ -26,6 +26,7 @@ local fluids = require("scripts.fluids")
 local fuel = require("scripts.fuel")
 local hidden = require("scripts.hidden")
 local items = require("scripts.items")
+local overlay = require("scripts.overlay")
 local parking = require("scripts.parking")
 local parts = require("scripts.effects.parts")
 local reactor = require("scripts.reactor")
@@ -117,6 +118,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     for _, unit in ipairs(record.units) do
         local position = hidden.position_of(unit.wagon)
         unit.at, unit.exact = nil, nil
+        overlay.hide(unit)
         unit.pole.teleport(position)
         unit.combinator.teleport(position)
         if unit.machine then place_machine(unit, position) end
@@ -204,6 +206,7 @@ local function draw(unit, record, surface, away)
         parts.align(unit, record.moving)
         parts.follow(unit)
     end
+    if record.slot and not unit.exact and not type.by_chunk and not type.by_tiles then overlay.show(unit) end
 end
 
 -- How many ticks a machine can do without new items and fluids. It has the ingredients of at least 4 crafts, or 2 of some fluids

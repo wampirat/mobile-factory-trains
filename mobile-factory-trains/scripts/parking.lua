@@ -6,6 +6,7 @@
 -- The pollution that the machines make there is brought to the wagons.
 local beacon = require("scripts.beacon")
 local hidden = require("scripts.hidden")
+local overlay = require("scripts.overlay")
 local tower = require("scripts.tower")
 local units = require("scripts.units")
 local wagon_types = require("scripts.wagon-types")
@@ -46,6 +47,7 @@ local function park(record, unit)
     unit.moved = true
     unit.fx.last = nil -- too old when it comes back
     beacon.move(unit)
+    if not unit.fx.unseen then overlay.show(unit) end
     if unit.crane then tower.follow(unit, true) end -- the crane belongs over its tower
 end
 
@@ -104,7 +106,10 @@ function parking.choose(record)
             end
             if stays then
                 exact[#exact + 1] = unit
-                if not unit.exact then record.travelled = math.huge end -- its pole comes along at once
+                if not unit.exact then
+                    record.travelled = math.huge -- its pole comes along at once
+                    overlay.hide(unit)
+                end
             elseif unit.exact and not (type.by_chunk or type.by_tiles) then
                 if not looked then
                     move_pins()
@@ -129,6 +134,7 @@ function parking.on_selected(event)
     unit.pole.teleport(position)
     unit.machine.teleport(position)
     beacon.move(unit)
+    overlay.hide(unit)
     unit.exact = true
     record.exact[#record.exact + 1] = unit
 end
@@ -199,7 +205,10 @@ end
 function parking.leave(record)
     parking.update(record)
     record.slot = nil
-    for _, unit in ipairs(record.units) do unit.at, unit.exact = nil, nil end
+    for _, unit in ipairs(record.units) do
+        unit.at, unit.exact = nil, nil
+        overlay.hide(unit)
+    end
 end
 
 return parking

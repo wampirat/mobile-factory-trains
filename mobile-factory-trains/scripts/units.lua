@@ -10,6 +10,7 @@
 --   gone           true: its wagon was destroyed or mined, so no new one takes its place
 --   temperature    of a reactor, see reactor.lua
 --   crane          of a tower that is not at work, see tower.lua
+--   overlay        icons and light in place of those of its parked machine, see overlay.lua
 --   fx             state of the effect module
 -- Only trains with a wagon of this mod have units.
 local hidden = require("scripts.hidden")
