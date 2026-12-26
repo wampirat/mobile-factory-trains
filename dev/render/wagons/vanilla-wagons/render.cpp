@@ -77,7 +77,10 @@ static float wagonBody(V p) {
     return min(max(max(t - 57, p.z - 112), (t + p.z - 157) * .707f), max(max(u - 200, fabsf(p.y) - 56), p.z - 72));
   }
   if (kind == LOCOMOTIVE) return hull(p, 118, 34, 64, 196);
-  if (kind == ARTILLERY) return min(min(hull(p, 84, 46, 64, 187), max(max(hypotf(p.x, p.y) - 62, p.z - 140), (hypotf(p.x, p.y) + p.z - 175) * .707f)), caps(p, {20, 0, 88}, {285, 0, 160}, 17));
+  if (kind == ARTILLERY) {  // the cannon stands at the rear and higher than the origin, see on_cannon in sketch.py. Here it is parked: pointing forward, with the barrel pulled in
+    V g = p - V{-132.5f, 0, 107};
+    return min(min(hull(p, 84, 46, 64, 187), max(max(hypotf(g.x, g.y) - 62, g.z - 75), max((hypotf(g.x, g.y) + g.z - 110) * .707f, -60 - g.z))), caps(g, {20, 0, 30}, {222, 0, 88}, 17));
+  }
   return hull(p, 109, 30, 64, 187);
 }
 // Sloped pictures for ramps, numbered like the vanilla ones: 0-39 north and 40-79 east, each from 25 degrees up to 25 degrees down

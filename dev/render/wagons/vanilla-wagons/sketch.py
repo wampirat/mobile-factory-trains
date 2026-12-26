@@ -1,5 +1,5 @@
 # Sketch of the frosted vanilla vehicles: python vcomp.py <out.png> <level frames> <ramp frames>
-import re, sys
+import math, re, sys
 from PIL import Image, ImageChops, ImageFilter, ImageMath
 DATA='D:/SteamLibrary/steamapps/common/Factorio/data/'
 def sprite(kind,layer,f,ramp):
@@ -9,10 +9,21 @@ def sprite(kind,layer,f,ramp):
     sx,sy=[float(v) for v in re.search(r'by_pixel\(\s*([-\d.]+),\s*([-\d.]+)',t).groups()]
     i=Image.open(f'{d}-{f//per+1}.png').convert('RGBA'); k=f%per
     i=i.crop((k%cols*w,k//cols*h,k%cols*w+w,k//cols*h+h)); r=Image.new('RGBA',(560,640)); r.paste(i,(int(280+sx*2-w/2),int(360+sy*2-h/2))); return r
-LAYERS={'locomotive':[''],'cargo-wagon':[''],'fluid-wagon':[''],'artillery-wagon':['-base','-cannon-base','-cannon-barrel']}
+LAYERS={'locomotive':[''],'cargo-wagon':[''],'fluid-wagon':[''],'artillery-wagon':['-base','-cannon-barrel','-cannon-base']}
+def on_cannon(f,ramp,barrel):
+    """Where the game puts the parked cannon: cannon_base_shift_when_horizontal and cannon_base_height, through View::screen of render.cpp.
+    Its barrel is pulled in as far as it goes in cannon_barrel_recoil_shiftings. Checked in the game."""
+    t=f//40*math.pi/2 if ramp else math.pi*f/128; k=f%40; a=math.radians(25-1.25*k if k<20 else -1.25*(k-19)) if ramp else 0
+    s,c,ps,pc=math.sin(t),math.cos(t),math.sin(a),math.cos(a); mu=-132.5*(1+.245*c*c); mz=104
+    if barrel: mu-=62.5; mz-=27.8
+    u=mu*pc-mz*ps; z=3+mu*ps+mz*pc
+    return round(u*s),round((-u*c-z)*.70710678)
 def vehicle(kind,f,ramp):
     r=Image.new('RGBA',(560,640))
-    for l in LAYERS[kind]: r=Image.alpha_composite(r,sprite(kind,l,f,ramp))
+    for l in LAYERS[kind]:
+        i=sprite(kind,l,f,ramp)
+        if 'cannon' in l: x,y=on_cannon(f,ramp,'barrel' in l); i=i.transform(i.size,Image.Transform.AFFINE,(1,0,-x,0,1,-y))
+        r=Image.alpha_composite(r,i)
     return r
 def frost(van,under):
     """Only what lies on the sprite. The relief of the sprite shows through: what is darker than its surroundings stays darker in the snow."""
