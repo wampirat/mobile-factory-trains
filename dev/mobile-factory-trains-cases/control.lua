@@ -151,9 +151,10 @@ local CASES = {
                 c.mined, c.pumped = ore(), hidden(pump).get_fluid_count()
                 c.stood = hidden(ground).status == defines.entity_status.working and hidden(pump).status == defines.entity_status.working
             end
+            -- The game does not say that a script moves a train in manual mode, so the mod may see it only 15 ticks later
             if tick > 300 and tick < 500 then
                 for _, wagon in pairs({ground, pump}) do
-                    if tick > 303 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, wagon.name, hidden(wagon).status} end
+                    if tick > 317 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, wagon.name, hidden(wagon).status} end
                     wagon.train.manual_mode = true
                     wagon.train.speed = tick % 20 < 10 and 0.05 or -0.05 -- back and forth over the deposit
                 end
@@ -194,7 +195,7 @@ local CASES = {
             if tick >= 300 and tick < 340 then
                 wagon.train.manual_mode = true
                 wagon.train.speed = -0.05
-                if tick > 303 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, hidden(wagon).status} end
+                if tick > 317 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, hidden(wagon).status} end
             elseif tick == 340 then
                 wagon.train.speed = 0
             elseif tick > 341 and hidden(wagon).status == defines.entity_status.no_minable_resources then

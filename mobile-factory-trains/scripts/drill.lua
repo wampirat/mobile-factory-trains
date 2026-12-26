@@ -60,6 +60,8 @@ local function look_for_resources(unit)
     end
 
     if not unit.moved then return end
+    -- Ore that was finished when the train left is still in the drill, and would be lost with it. So that drill first puts it into the wagon
+    if target and unit.wagon.type == "cargo-wagon" and machine.status == defines.entity_status.waiting_for_space_in_destination then return end
     unit.moved = nil
     if target then
         if in_range(unit, target.position) then return end

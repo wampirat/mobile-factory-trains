@@ -1,4 +1,6 @@
 -- Items between cargo wagons and hidden machines.
+local recipes = require("scripts.recipes")
+
 local items = {}
 
 local CARGO = defines.inventory.cargo_wagon
@@ -14,12 +16,11 @@ function items.for_recipe(machine)
     local recipe, quality = machine.get_recipe()
     if not recipe then return end
     local input, wanted = machine.get_inventory(defines.inventory.crafter_input), {}
-    local crafts = math.max(CRAFTS, math.ceil(machine.crafting_speed * CRAFT_TICKS / 60 / recipe.energy))
-    for _, ingredient in pairs(recipe.ingredients) do
-        if ingredient.type == "item" then
-            local count = ingredient.amount * crafts - input.get_item_count({name = ingredient.name, quality = quality})
-            if count > 0 then wanted[#wanted + 1] = {name = ingredient.name, quality = quality.name, count = count} end
-        end
+    local needs = recipes.get(recipe)
+    local crafts = math.max(CRAFTS, math.ceil(machine.crafting_speed * CRAFT_TICKS / 60 / needs.time))
+    for _, ingredient in ipairs(needs.items) do
+        local count = ingredient.amount * crafts - input.get_item_count({name = ingredient.name, quality = quality})
+        if count > 0 then wanted[#wanted + 1] = {name = ingredient.name, quality = quality.name, count = count} end
     end
     return input, wanted
 end

@@ -35,6 +35,7 @@ local overlay = require("scripts.overlay")
 local parking = require("scripts.parking")
 local parts = require("scripts.effects.parts")
 local reactor = require("scripts.reactor")
+local recipes = require("scripts.recipes")
 local roboport = require("scripts.roboport")
 local signals = require("scripts.signals")
 local tower = require("scripts.tower")
@@ -94,7 +95,12 @@ end
 function trains.prepare()
     storage.awake, storage.rounds = {}, {}
     for turn = 0, WORK_TICKS - 1 do storage.rounds[turn] = {} end
-    for id, record in pairs(storage.trains) do add(id, record) end
+    for id, record in pairs(storage.trains) do
+        for _, list in pairs(record.pulses) do
+            for _, unit in ipairs(list) do record.always = record.always or wagon_types[unit.name].effect.always end
+        end
+        add(id, record)
+    end
 end
 
 -- A train starts, stops or is driven by hand
@@ -248,7 +254,7 @@ local function pause_of(unit, type, moved, moving)
     if machine.type ~= "assembling-machine" and machine.type ~= "furnace" then return SLOW_TICKS end
     local recipe = machine.get_recipe()
     if not recipe or not machine.is_crafting() then return moved and 0 or PAUSE_TICKS end
-    local rounds = math.floor(crafts * recipe.energy / machine.crafting_speed * 60 / WORK_TICKS)
+    local rounds = math.floor(crafts * recipes.get(recipe).time / machine.crafting_speed * 60 / WORK_TICKS)
     return math.min(type.fuel_inputs and PAUSE_TICKS or SLOW_TICKS, rounds * WORK_TICKS)
 end
 

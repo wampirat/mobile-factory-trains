@@ -1,4 +1,6 @@
 -- Fluids between fluid wagons and hidden machines.
+local recipes = require("scripts.recipes")
+
 local fluids = {}
 
 -- Merged boxes give a list of prototypes, which all have the same type
@@ -68,24 +70,41 @@ local function supply_drill(machine, index, wagons)
     return fill(machine, index, {name = name}, wagons)
 end
 
+-- What to do with each fluid box: {output = true}, {ingredient = what the recipe says about it}, or false for nothing. It depends only on the machine and its recipe, so it need not be saved
+local plans = {}
+local function plan_for(machine, recipe)
+    local key = machine.name .. "/" .. (recipe and recipe.name or "")
+    local plan = plans[key]
+    if not plan then
+        plan = {}
+        for index = 1, machine.fluids_count do
+            local type = type_of(machine, index)
+            local filter = type == "input" and machine.get_fluid_filter(index)
+            local ingredient = filter and recipe and recipes.get(recipe).fluids[filter.name]
+            plan[index] = type == "output" and {output = true} or ingredient and {ingredient = ingredient} or false
+        end
+        plans[key] = plan
+    end
+    return plan
+end
+
 -- Fills the inputs of a machine for its recipe or its ore and empties its outputs. Returns whether anything was moved
 function fluids.exchange(machine, wagons)
     if #wagons == 0 or machine.fluids_count == 0 then return false end
-    local ingredients, any = {}, false
-    local recipe = machine.type == "assembling-machine" and machine.get_recipe()
-    for _, ingredient in pairs(recipe and recipe.ingredients or {}) do
-        if ingredient.type == "fluid" then ingredients[ingredient.name] = ingredient end
+    if machine.type == "mining-drill" then
+        local any = false
+        for index = 1, machine.fluids_count do
+            if type_of(machine, index) == "output" then any = drain(machine, index, wagons) or any
+            else any = supply_drill(machine, index, wagons) or any end -- the type of its input is "none"
+        end
+        return any
     end
-    for index = 1, machine.fluids_count do
-        local type = type_of(machine, index)
-        if type == "output" then
+    local any = false
+    for index, box in ipairs(plan_for(machine, machine.type == "assembling-machine" and machine.get_recipe() or nil)) do
+        if box and box.output then
             any = drain(machine, index, wagons) or any
-        elseif machine.type == "mining-drill" then -- the type of its input is "none"
-            any = supply_drill(machine, index, wagons) or any
-        elseif type == "input" then
-            local filter = machine.get_fluid_filter(index)
-            local ingredient = filter and ingredients[filter.name]
-            if ingredient then any = fill(machine, index, ingredient, wagons) or any end
+        elseif box then
+            any = fill(machine, index, box.ingredient, wagons) or any
         end
     end
     return any
