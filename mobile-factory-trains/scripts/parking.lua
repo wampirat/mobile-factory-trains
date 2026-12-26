@@ -1,7 +1,7 @@
 -- Where the hidden machines of a train stand during the ride: far away on the same surface, where nothing is around them.
 -- So they need not be moved with their wagons. Nobody gets there, and the game does not need chunks for it.
 -- With its wagon stays what draws itself while a player looks at it, a turret with an enemy near, and a machine that a player
--- points at or has a window of, because the game knows it only where it is. unit.exact = true for these. They are moved every tick.
+-- points at, has a window of or follows with the camera, because the game knows it only where it is. unit.exact = true for these. They are moved every tick.
 -- Each train has a place of its own, record.slot, so that its poles do not reach the machines of another one.
 -- The pollution that the machines make there is brought to the wagons.
 local beacon = require("scripts.beacon")
@@ -55,9 +55,10 @@ local function is_enemy_near(unit, speed)
     return wagon.surface.find_nearest_enemy{position = wagon.position, max_distance = distance, force = wagon.force} ~= nil
 end
 
--- What a player points at, and what is in their window
+-- What a player points at, what is in their window, and what the camera follows in remote view
 local function used_by(player)
-    return player.selected, player.opened_gui_type == defines.gui_type.entity and player.opened or nil
+    return player.selected, player.opened_gui_type == defines.gui_type.entity and player.opened or nil,
+        player.controller_type == defines.controllers.remote and player.centered_on or nil
 end
 
 -- Decides anew which machines stay with their wagons, and puts them there or on the parking. Runs in every round of work
