@@ -145,11 +145,16 @@ function gui.on_opened(event)
     else
         close_panels(player)
         add_panels(player, unit)
+        unit.watched, unit.next_exchange = true, nil
     end
 end
 
 function gui.on_closed(event)
-    if event.entity then close_panels(game.get_player(event.player_index)) end
+    local entity = event.entity
+    if not entity then return end
+    close_panels(game.get_player(event.player_index))
+    local unit = entity.valid and units.of(entity)
+    if unit then unit.watched, unit.next_exchange = nil, nil end
 end
 
 function gui.on_click(event)

@@ -39,6 +39,7 @@ script.on_event(events.on_object_destroyed, function(event)
 end)
 script.on_event(events.on_entity_cloned, units.on_cloned)
 script.on_event(events.on_train_changed_state, trains.on_changed_state)
+script.on_event(events.on_entity_settings_pasted, function(event) trains.on_settings(event.destination) end)
 script.on_event(events.on_marked_for_upgrade, trains.on_upgrade, wagons_only)
 script.on_event(events.on_cancelled_upgrade, trains.on_upgrade, wagons_only)
 

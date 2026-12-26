@@ -6,6 +6,7 @@
 --   combinator     sends the contents of the wagon as signals
 --   relays         of a machine in a train with beacon wagons, see beacon.lua
 --   at             where the wagon was at the last look, while its machine is parked, see parking.lua. seat = its number in the train
+--   watched        true while a player has the window of its machine open
 --   spared         true: its wagon is being replaced, so its machine is not emptied
 --   gone           true: its wagon was destroyed or mined, so no new one takes its place
 --   temperature    of a reactor, see reactor.lua

@@ -91,10 +91,15 @@ function items.trash_of(machine)
     return TRASH[machine.type] and machine.get_inventory(TRASH[machine.type])
 end
 
--- The inventory of a wagon for one round of work. When a machine looks for something in it, supply adds the list of its contents
--- for the other machines
+-- What is in a wagon, for one round of work: {inventory, contents = list from the game once somebody has asked, changed = true after the script moved something}
 function items.stock_of(wagon)
     return {inventory = wagon.get_inventory(CARGO)}
+end
+
+-- The contents as they are now
+function items.contents_of(stock)
+    if not stock.contents or stock.changed then stock.contents, stock.changed = stock.inventory.get_contents(), nil end
+    return stock.contents
 end
 
 -- Moves up to count items and returns how many it moved
@@ -117,25 +122,56 @@ local function move(from, to, name, quality, count)
 end
 items.move = move
 
--- Brings a machine what it wants. stocks = where from: its own wagon, then the others. Returns whether anything was moved
-function items.supply(input, wanted, stocks)
-    local any = false
-    for _, want in ipairs(wanted) do
-        local missing = want.count
-        for i, stock in ipairs(stocks) do
-            if want.own and i > 1 then break end
+-- Where each item is in the cargo wagons of a train: {{stock, item}, ...} by name, in the order of the wagons. All machines of the train share it for one round of work,
+-- so nobody has to search all wagons
+local function places_of(stocks)
+    if not stocks.places then
+        local places = {}
+        for _, stock in ipairs(stocks) do
             stock.contents = stock.contents or stock.inventory.get_contents()
             for _, item in ipairs(stock.contents) do
-                if missing > 0 and item.name == want.name and (not want.quality or item.quality == want.quality) then
-                    local moved = move(stock.inventory, input, item.name, item.quality, missing)
-                    missing = missing - moved
-                    any = any or moved > 0
+                local list = places[item.name]
+                if not list then
+                    list = {}
+                    places[item.name] = list
                 end
+                list[#list + 1] = {stock = stock, item = item}
             end
-            if missing <= 0 then break end
         end
+        stocks.places = places
     end
-    return any
+    return stocks.places
+end
+
+local function take(stock, item, input, want, missing)
+    if want.quality and item.quality ~= want.quality then return 0 end
+    local moved = move(stock.inventory, input, item.name, item.quality, missing)
+    if moved > 0 then stock.changed = true end
+    return moved
+end
+
+-- Brings a machine what it wants. own = the stock of its own wagon, which comes first, stocks = those of the cargo wagons of its train.
+-- Returns whether anything was moved, and whether the machine got everything
+function items.supply(input, wanted, stocks, own)
+    local any, complete = false, true
+    for _, want in ipairs(wanted) do
+        local missing = want.count
+        if own and own.inventory then
+            own.contents = own.contents or own.inventory.get_contents()
+            for _, item in ipairs(own.contents) do
+                if missing > 0 and item.name == want.name then missing = missing - take(own, item, input, want, missing) end
+            end
+        end
+        if missing > 0 and not want.own then
+            for _, place in ipairs(places_of(stocks)[want.name] or {}) do
+                missing = missing - take(place.stock, place.item, input, want, missing)
+                if missing <= 0 then break end
+            end
+        end
+        any = any or missing < want.count
+        complete = complete and missing <= 0
+    end
+    return any, complete
 end
 
 -- Moves everything that fits from an inventory to the first cargo wagons with space. Returns whether anything was moved
@@ -149,6 +185,7 @@ function items.unload(source, stocks)
             local inserted = stock.inventory.insert(stack)
             if inserted > 0 then
                 stack.count = stack.count - inserted -- 0 empties the stack
+                stock.changed = true
                 any = true
             end
         end

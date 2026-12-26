@@ -14,7 +14,7 @@ local function fits(ingredient, temperature)
     return temperature >= (ingredient.minimum_temperature or -math.huge) and temperature <= (ingredient.maximum_temperature or math.huge)
 end
 
--- These return whether anything was moved
+-- These return whether anything was moved, and fill also whether there is enough for the next craft
 local function fill(machine, index, ingredient, wagons)
     local any = false
     local present = machine.get_fluid(index)
@@ -32,7 +32,7 @@ local function fill(machine, index, ingredient, wagons)
             end
         end
     end
-    return any
+    return any, machine.get_fluid_capacity(index) - missing >= (ingredient.amount or 0)
 end
 
 local function drain(machine, index, wagons)
@@ -88,26 +88,27 @@ local function plan_for(machine, recipe)
     return plan
 end
 
--- Fills the inputs of a machine for its recipe or its ore and empties its outputs. Returns whether anything was moved
+-- Fills the inputs of a machine for its recipe or its ore and empties its outputs. Returns whether anything was moved, and whether there is enough for the next craft
 function fluids.exchange(machine, wagons)
-    if #wagons == 0 or machine.fluids_count == 0 then return false end
+    if #wagons == 0 or machine.fluids_count == 0 then return false, true end
     if machine.type == "mining-drill" then
         local any = false
         for index = 1, machine.fluids_count do
             if type_of(machine, index) == "output" then any = drain(machine, index, wagons) or any
             else any = supply_drill(machine, index, wagons) or any end -- the type of its input is "none"
         end
-        return any
+        return any, true
     end
-    local any = false
+    local any, enough = false, true
     for index, box in ipairs(plan_for(machine, machine.type == "assembling-machine" and machine.get_recipe() or nil)) do
         if box and box.output then
             any = drain(machine, index, wagons) or any
         elseif box then
-            any = fill(machine, index, box.ingredient, wagons) or any
+            local filled, has = fill(machine, index, box.ingredient, wagons)
+            any, enough = filled or any, enough and has
         end
     end
-    return any
+    return any, enough
 end
 
 return fluids

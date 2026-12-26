@@ -332,7 +332,7 @@ function logistics.work(unit, stocks, moving)
     end
     local list = {}
     for _, want in pairs(wanted) do list[#list + 1] = want end
-    if #list > 0 then items.supply(provider, list, {items.stock_of(unit.wagon), table.unpack(stocks)}) end
+    if #list > 0 then items.supply(provider, list, stocks, items.stock_of(unit.wagon)) end
 end
 
 -- Robots in the wagon and outside

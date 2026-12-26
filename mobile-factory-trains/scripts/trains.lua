@@ -47,6 +47,7 @@ local trains = {}
 
 local WORK_TICKS = 15   -- between two rounds of work for a train
 local SLOW_TICKS = 60   -- between two rounds of what can wait: fuel, what has spoiled, and the signals of a moving train
+local LONG_TICKS = 300  -- between two exchanges with a machine that needs that long for what it is making and has the ingredients for more
 local PAUSE_TICKS = 30  -- between two exchanges of items with a machine that does not work or that may need them soon
 local QUIET_ROUNDS = 4  -- after so many rounds without a change the signals of a wagon can wait, too, but not at a station
 local CARRIAGE = 7      -- tiles from one carriage to the next
@@ -112,6 +113,12 @@ function trains.on_changed_state(event)
     end
 end
 
+-- The player may have changed what the machine makes
+function trains.on_settings(entity)
+    local unit = entity and entity.valid and units.of(entity)
+    if unit then unit.next_exchange = nil end
+end
+
 -- adopted = units from before the update, by the unit number of their wagon
 function trains.register(train, old_id_1, old_id_2, adopted)
     if not storage.awake then trains.prepare() end
@@ -130,6 +137,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
+            unit.cargo_index = nil
             if unit.machine and wagon_types[unit.name].reactor then
                 local count = 0
                 for _, other in pairs({carriages[i - 1] or false, carriages[i + 1] or false}) do
@@ -141,7 +149,10 @@ function trains.register(train, old_id_1, old_id_2, adopted)
             if unit.machine and wagon_types[unit.name].beacon then table.insert(record.beacons, unit) end
             if unit.machine and unit.machine.burner then table.insert(record.burners, unit.machine) end
             if carriage.type == "fluid-wagon" then table.insert(record.tanks, carriage)
-            elseif not unit.machine then table.insert(record.cargo, carriage) end
+            elseif not unit.machine then
+                table.insert(record.cargo, carriage)
+                unit.cargo_index = #record.cargo
+            end
         elseif carriage.burner then
             table.insert(record.burners, carriage)
         end
@@ -247,14 +258,21 @@ local function draw(unit, record, surface, away)
 end
 
 -- How many ticks a machine can do without new items and fluids. It has the ingredients of at least 4 crafts, or 2 of some fluids.
--- moving = whether the train moves, and moved = whether it has just got or given something. If it stands still then, it is so fast that it waits for every round
-local function pause_of(unit, type, moved, moving)
+-- The game does not say when a machine has finished something, but how far it is. So one with enough for the next craft is left alone until then,
+-- unless a player has its window open and could pick another recipe.
+-- moving = whether the train moves, ready = whether it has all that it wants, and moved = whether it has just got or given something. If it stands still then, it is so fast that it waits for every round
+local function pause_of(unit, type, moved, moving, ready)
     local machine, crafts = unit.machine, type.fluids and 1 or 2
     if type.drill then return moving and PAUSE_TICKS or 0 end -- the oil of one round can fill it
     if machine.type ~= "assembling-machine" and machine.type ~= "furnace" then return SLOW_TICKS end
     local recipe = machine.get_recipe()
     if not recipe or not machine.is_crafting() then return moved and 0 or PAUSE_TICKS end
-    local rounds = math.floor(crafts * recipes.get(recipe).time / machine.crafting_speed * 60 / WORK_TICKS)
+    local ticks = recipes.get(recipe).time / machine.crafting_speed * 60
+    if ready and ticks > SLOW_TICKS and not type.fuel_inputs and not unit.watched then
+        local left = math.ceil((1 - machine.crafting_progress) * ticks) + 1
+        if left > SLOW_TICKS then return math.min(left, LONG_TICKS) end
+    end
+    local rounds = math.floor(crafts * ticks / WORK_TICKS)
     return math.min(type.fuel_inputs and PAUSE_TICKS or SLOW_TICKS, rounds * WORK_TICKS)
 end
 
@@ -270,44 +288,51 @@ local function work(record, early)
     -- At a station the signals can decide what is loaded and when the train leaves
     local at_station = not record.moving and record.train.state == defines.train_state.wait_station
     for _, unit in ipairs(record.units) do
-        local type = unit.machine and wagon_types[unit.name]
+        local type, stock = unit.machine and wagon_types[unit.name], unit.cargo_index and stocks[unit.cargo_index]
         if type then
             -- Not early: a drill that starts together with the stop finishes its ore more often just when the train leaves, and that ore is lost
             if type.drill and not record.moving and not early then drill.update(unit) end
             local due = game.tick >= (unit.next_exchange or 0)
-            local moved = false
+            local own = type.inputs and items.stock_of(unit.wagon) -- also for its signals
+            local moved, ready = false, true
             if type.drill and due then
                 items.unload(unit.wagon.get_inventory(defines.inventory.cargo_wagon), stocks)
             end
             if type.tower then tower.update(unit) end
-            if type.fluids and due then moved = fluids.exchange(unit.machine, record.tanks) end
+            if type.fluids and due then moved, ready = fluids.exchange(unit.machine, record.tanks) end
             for _, inputs in pairs(due and {type.inputs or false, type.fuel_inputs or false} or {}) do
                 local input, wanted
                 if inputs then input, wanted = inputs(unit.machine, unit.wagon) end
                 if input and #wanted > 0 then
-                    moved = items.supply(input, wanted, {items.stock_of(unit.wagon), table.unpack(stocks)}) or moved
+                    local any, complete = items.supply(input, wanted, stocks, own)
+                    moved, ready = any or moved, ready and complete
                 end
             end
             if type.products and due then moved = items.unload(unit.machine.get_output_inventory(), stocks) or moved end
-            if due then unit.next_exchange = game.tick + pause_of(unit, type, moved, record.moving) end
+            if due then unit.next_exchange = game.tick + pause_of(unit, type, moved, record.moving, ready) end
             -- To cargo wagons, and what does not fit there to its own cargo
             if slow then
-                local own = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
+                own = own or items.stock_of(unit.wagon)
                 local places = {table.unpack(stocks)}
-                if own then places[#places + 1] = {inventory = own} end
+                if own.inventory then places[#places + 1] = own end
                 items.unload(items.trash_of(unit.machine), places)
                 if type.spent_fuel then items.unload(unit.machine.burner.burnt_result_inventory, places) end
             end
-            if type.robots then roboport.work(unit, stocks, record.moving) end
+            if type.robots then
+                roboport.work(unit, stocks, record.moving)
+                own, stocks.places = nil, nil
+                for _, stock in ipairs(stocks) do stock.contents = nil end
+            end
             if type.fuel and slow then
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
                 table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))
             end
             if type.effect then draw(unit, record, surface, away) end
             if not unit.fx.unseen then far = false end
+            stock = own
         end
         if slow or at_station or not record.moving and (unit.quiet or 0) < QUIET_ROUNDS then
-            unit.quiet = signals.update(unit) and 0 or (unit.quiet or 0) + 1
+            unit.quiet = signals.update(unit, stock or nil) and 0 or (unit.quiet or 0) + 1
         end
     end
     beacon.update(record)
