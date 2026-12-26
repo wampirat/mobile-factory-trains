@@ -345,13 +345,14 @@ static void save(const string& dir, int f, const char* ext, const vector<unsigne
   char n[32]; snprintf(n, 32, "/%03d.%s", f, ext);
   FILE* o = fopen((dir + n).c_str(), "wb"); fwrite(b.data(), 1, b.size(), o); fclose(o);
 }
+#include "../../frost.h"
 int main(int c, char** v) {
   if (c < 7) return 1;
   string out = v[2]; int ss = atoi(v[3]), th = atoi(v[4]); string mode = v[6];
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < (mode == "motion" ? 256 : 128); i += mode == "motion" ? 2 : 1) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
+  sloped = mode == "slope" || mode == "ramp-frost";
   if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
@@ -364,6 +365,7 @@ int main(int c, char** v) {
   if (getenv("TURN")) turn0 = atof(getenv("TURN"));
   // body: canvas 480 x 512, wagon origin at (240, 366), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // motion: PHASES canvases of 256 x 256 stacked in one file, for the pumpjack at the front, 128 directions over a full turn
+  if (mode == "frost" || mode == "ramp-frost") return sloped ? frosted(out, fr, ss, th, 560, 640, 280, 430) : frosted(out, fr, ss, th, 480, 512, 240, 366);
   iconOnly = mode == "icon"; part = mode == "body" ? BODY : mode == "motion" ? MOTION : WHOLE;
   float zoom = iconOnly ? 2 : 1;
   int W = 480 * zoom, Hh = 512 * zoom, ox = 240, oy = 366, phases = 1;

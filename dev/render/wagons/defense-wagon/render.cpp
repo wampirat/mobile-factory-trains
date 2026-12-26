@@ -337,13 +337,15 @@ static void save(const string& dir, int f, const char* ext, const vector<unsigne
   char n[32]; snprintf(n, 32, "/%03d.%s", f, ext);
   FILE* o = fopen((dir + n).c_str(), "wb"); fwrite(b.data(), 1, b.size(), o); fclose(o);
 }
+#define FROST_POSE part = BODY  // without the turret, which the game draws
+#include "../../frost.h"
 int main(int c, char** v) {
   if (c < 7) return 1;
   string out = v[2]; int ss = atoi(v[3]), th = atoi(v[4]); string mode = v[6];
   vector<int> fr;
   if (!strcmp(v[5], "all")) for (int i = 0; i < (mode == "head" || mode == "lens" ? 64 : 128); i++) fr.push_back(i);
   else for (char* t = strtok(v[5], ","); t; t = strtok(0, ",")) fr.push_back(atoi(t));
-  sloped = mode == "slope";
+  sloped = mode == "slope" || mode == "ramp-frost";
   if (sloped && !strcmp(v[5], "all")) { fr.clear(); for (int i = 0; i < 80; i++) fr.push_back(i); }  // ramps need nearly all: 23.5 degrees, because heights are not shortened on the screen
   bool found = false;
   for (auto& w : SCENES) if (w.name == string(v[1])) { scene = w.f; found = true; }
@@ -354,6 +356,7 @@ int main(int c, char** v) {
   lensOnly = mode == "lens";
   const bool turning = mode == "head" || lensOnly; if (turning) scene = turret;
   // the turret of the defense wagon is an entity of its own, also on ramps
+  if (mode == "frost" || mode == "ramp-frost") return frosted(out, fr, ss, th);
   iconOnly = mode == "icon" || turning; part = mode == "body" || (sloped && scene == defense) ? BODY : mode == "motion" ? MOTION : WHOLE;
   float zoom = mode == "icon" ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;
