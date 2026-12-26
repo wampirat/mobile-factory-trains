@@ -101,7 +101,7 @@ function tower.follow(unit, leaving)
         crane = {pose = pose, from = pose, step = 0, folding = true}
         unit.crane = crane
         local new = replace(unit, unit.name .. "-slave-travelling")
-        new.custom_status = {diode = defines.entity_status_diode.yellow, label = {"mobile-factory-trains.drill-stopped"}}
+        hidden.set_frozen(new, unit.frozen)
         crane.rest = pose_of(new) -- where the crane of every new tower starts
     end
     if crane.folding ~= stopped then

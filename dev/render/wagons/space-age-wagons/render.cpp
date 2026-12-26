@@ -373,6 +373,11 @@ static void save(const string& dir, int f, const char* ext, const vector<unsigne
   char n[32]; snprintf(n, 32, "/%03d.%s", f, ext);
   FILE* o = fopen((dir + n).c_str(), "wb"); fwrite(b.data(), 1, b.size(), o); fclose(o);
 }
+#define FROST_SCENE(m) wagon->model(m)
+#define FROST_REST(m) wagon->resting(m)
+#define FROST_POSE part = WHOLE, phase = 0
+#define FROST_DEAD(k) ((k) == MOLTEN || (k) == FIRE)
+#include "../../frost.h"
 int main(int c, char** v) {
   if (c == 3 && !strcmp(v[2], "parts")) {
     for (auto& w : WAGONS) if (w.name == string(v[1])) for (auto& p : w.parts) printf("%s %d %d %d %g %g %d %d %d\n", p.name, p.w, p.h, p.n, p.at.x, p.at.z, p.full, p.lower, p.kind == SOLID ? 0 : p.kind == HOT ? 2 : 1);
@@ -447,6 +452,7 @@ int main(int c, char** v) {
     for (auto& t : ts) t.join();
     return 0;
   }
+  if (mode == "frost") return frosted(out, fr, ss, th);
   iconOnly = mode == "icon";
   float zoom = iconOnly ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;

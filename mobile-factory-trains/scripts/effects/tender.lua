@@ -108,4 +108,12 @@ function tender.update(unit)
     parts.set(unit, shown)
 end
 
+function tender.above_frost(unit)
+    local result = {}
+    for _, bin in pairs(unit.fx.bins or {}) do
+        for _, object in ipairs(bin.objects) do result[#result + 1] = object end
+    end
+    return result
+end
+
 return tender

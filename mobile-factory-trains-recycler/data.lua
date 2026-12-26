@@ -12,8 +12,9 @@ smoke.color = {r = 0.35, g = 0.36, b = 0.3, a = 0.35}
 smoke.start_scale, smoke.end_scale = 0.25, 0.9
 
 add_wagon({
-  name = WAGON, base = "cargo-wagon", color = {0.35, 0.5, 0.15}, craft_time = 15,
+  name = WAGON, base = "cargo-wagon", icon = "recycler", menu = {"production", "j"}, color = {0.35, 0.5, 0.15}, craft_time = 15,
   slots = 30, graphics = GRAPHICS,
+  preview = {cargo = {["advanced-circuit"] = 50}},
   ingredients = {
     {type = "item", name = "cargo-wagon", amount = 1},
     {type = "item", name = "recycler", amount = 1},
@@ -50,6 +51,6 @@ data:extend({
   -- Tells the script of the main mod about the wagon, see its scripts/wagon-types.lua
   {
     type = "mod-data", name = WAGON, data_type = "mobile-factory-trains-wagon",
-    data = {wagon = WAGON, module = "__mobile-factory-trains-recycler__.scripts.recycler-wagon"}
+    data = {wagon = WAGON, module = "__mobile-factory-trains-recycler__.scripts.recycler-wagon", frost = GRAPHICS}
   }
 })

@@ -8,6 +8,7 @@ touching your normal saves, mods or settings. Everything it writes goes to .fact
   .\dev\shoot.ps1 -Mod <folder> -Extra <folder> another copy of the mod, plus overlay mods
   .\dev\shoot.ps1 -SpaceAge -Wagon foundry-wagon   with Space Age and its wagons
   .\dev\shoot.ps1 -Working -Wagon lab-wagon      its machine works (-Night: in the dark)
+  .\dev\shoot.ps1 -Frozen -Wagon lab-wagon       frozen on Aquilo
   .\dev\shoot.ps1 -Scene <folder> -Ticks 800    own scene mod instead of the standard one
 #>
 param(
@@ -16,6 +17,7 @@ param(
     [switch]$SpaceAge,
     [switch]$Working,
     [switch]$Night,
+    [switch]$Frozen,
     [double]$Zoom = 1,
     [string]$Mod,
     [string[]]$Extra = @(),
@@ -28,6 +30,7 @@ $ErrorActionPreference = 'Stop'
 $Wagon = @($Wagon -split ',' | Where-Object { $_ }) # powershell -File passes a,b as one string
 $Extra = @($Extra -split ',' | Where-Object { $_ })
 $root = Split-Path $PSScriptRoot -Parent
+if ($Frozen) { $SpaceAge = $true; $Ticks = [Math]::Max($Ticks, 450) }
 if (-not $FactorioExe) { $FactorioExe = 'D:\SteamLibrary\steamapps\common\Factorio\bin\x64\factorio.exe' }
 if (-not (Test-Path $FactorioExe)) { throw "Factorio not found: $FactorioExe. Set FACTORIO_EXE or pass -FactorioExe." }
 $data = (Resolve-Path (Join-Path (Split-Path $FactorioExe) '..\..\data')).Path -replace '\\', '/'
@@ -39,7 +42,7 @@ function Find-Mod($name) { $near = "$($modDir.Parent.FullName)\$name"; if (Test-
 $graphics = Find-Mod 'mobile-factory-trains-graphics'
 $recycler = @('mobile-factory-trains-recycler', 'mobile-factory-trains-recycler-graphics' | ForEach-Object { Find-Mod $_ })
 
-if ($SpaceAge) { $recycler += 'mobile-factory-trains-space-age', 'mobile-factory-trains-space-age-graphics' | ForEach-Object { Find-Mod $_ } }
+if ($SpaceAge) { $recycler += 'mobile-factory-trains-space-age', 'mobile-factory-trains-space-age-graphics', 'mobile-factory-trains-frost-graphics' | ForEach-Object { Find-Mod $_ } }
 
 $d = Join-Path $root ".factorio-test\${prefix}shots-$(if ($Elevated) { 'elevated' } else { 'level' })$(if ($SpaceAge) { '-space-age' })"
 New-Item -ItemType Directory -Force "$d\mods" | Out-Null
@@ -55,7 +58,7 @@ Copy-Item $Scene $copy -Recurse
 Copy-Item "$PSScriptRoot\feed.lua" $copy
 $names = ($Wagon | ForEach-Object { "[`"$_`"] = true" }) -join ', '
 $zoomText = $Zoom.ToString([Globalization.CultureInfo]::InvariantCulture)
-[IO.File]::WriteAllText("$copy\options.lua", "return {zoom = $zoomText, elevated = $("$Elevated".ToLower()), working = $("$Working".ToLower()), night = $("$Night".ToLower()), wagons = $(if ($names) { "{$names}" } else { 'nil' })}`n")
+[IO.File]::WriteAllText("$copy\options.lua", "return {zoom = $zoomText, elevated = $("$Elevated".ToLower()), working = $("$Working".ToLower()), night = $("$Night".ToLower()), frozen = $("$Frozen".ToLower()), wagons = $(if ($names) { "{$names}" } else { 'nil' })}`n")
 
 $enabled = @('base')
 foreach ($src in @($modDir.FullName, $graphics) + $recycler + $Extra + $copy) {

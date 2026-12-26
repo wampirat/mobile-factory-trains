@@ -14,5 +14,5 @@ return function(shared)
         for _, want in ipairs(wanted) do want.own = true end
         return input, wanted
     end
-    return {inputs = inputs, effect = effect.new(shared, "heating-tower-wagon", EFFECT)}
+    return {inputs = inputs, heats = true, effect = effect.new(shared, "heating-tower-wagon", EFFECT)}
 end

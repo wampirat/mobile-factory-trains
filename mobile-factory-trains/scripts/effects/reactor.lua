@@ -74,6 +74,10 @@ local function set_temperature(unit, temperature, running)
         fx.heat.color = {red, red ^ 1.5, red ^ 2}
         if switched then show(unit) end
     end
+    if unit.frozen then
+        fx.labelled = nil
+        return
+    end
     -- Only while it works, or it would hide why it does not, for example that it has no fuel
     local text = running and math.floor(temperature / 10) * 10 or false
     if text ~= fx.text or machine ~= fx.labelled then
@@ -93,6 +97,7 @@ function reactor.pulse(unit)
     if not running then fx.load = 0
     elseif fuel < fx.fuel then fx.load = math.min(1, (fx.fuel - fuel) / fx.full_burn) end -- else a new fuel cell: the load is as before
     fx.fuel = fuel
+    if unit.heating then running, fx.load = true, math.min(1, fx.load + unit.heating) end
     local temperature = rules.heat(unit, fx.load)
     if fx.unseen then return end
     local power = running and math.min(1, fx.power + SPIN_UP) or math.max(0, fx.power - SPIN_DOWN)
@@ -102,5 +107,7 @@ function reactor.pulse(unit)
     fx.puff = ((fx.puff or 0) + 1) % 4
     if running and power == 1 and fx.puff == 0 then parts.puff(unit, "reactor-wagon-steam", points.fan) end
 end
+
+function reactor.moving(unit) return unit.fx.fans end
 
 return reactor

@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $mods = Join-Path $root '.factorio-dev\mods'
 $names = 'mobile-factory-trains', 'mobile-factory-trains-graphics', 'mobile-factory-trains-recycler', 'mobile-factory-trains-recycler-graphics',
-    'mobile-factory-trains-space-age', 'mobile-factory-trains-space-age-graphics'
+    'mobile-factory-trains-space-age', 'mobile-factory-trains-space-age-graphics', 'mobile-factory-trains-frost-graphics'
 New-Item -ItemType Directory -Force $mods | Out-Null
 Get-ChildItem $mods -Directory -Filter 'mobile-factory-trains*' | ForEach-Object { $_.Delete() } # links of the last run
 foreach ($name in $names) { New-Item -ItemType Junction -Path "$mods\$name" -Target "$root\$name" | Out-Null }

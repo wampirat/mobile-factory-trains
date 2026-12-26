@@ -1,3 +1,4 @@
+local freezing = require("scripts.freezing")
 local gui = require("scripts.gui")
 local parking = require("scripts.parking")
 local reactor = require("scripts.reactor")
@@ -13,7 +14,10 @@ script.on_init(setup.rebuild)
 script.on_configuration_changed(setup.rebuild)
 
 -- Raised for every new wagon, however it was built, and whenever wagons are coupled, uncoupled or removed
-script.on_event(events.on_train_created, function(event) trains.register(event.train, event.old_train_id_1, event.old_train_id_2) end)
+script.on_event(events.on_train_created, function(event)
+    trains.register(event.train, event.old_train_id_1, event.old_train_id_2)
+    freezing.register(event.train, event.old_train_id_1, event.old_train_id_2)
+end)
 
 -- The contents of the hidden machine go the way of the wagon's own cargo
 local function on_mined(event) units.empty_into(event.entity, event.buffer) end
@@ -35,7 +39,9 @@ script.on_event(events.script_raised_destroy, function(event)
     if event.entity.to_be_upgraded() then units.spare(event.entity) else units.spill(event.entity, false) end
 end, wagons_only)
 script.on_event(events.on_object_destroyed, function(event)
-    if event.type == defines.target_type.entity then units.remove(event.useful_id) end
+    if event.type ~= defines.target_type.entity then return end
+    freezing.remove(event.useful_id)
+    units.remove(event.useful_id)
 end)
 script.on_event(events.on_entity_cloned, units.on_cloned)
 script.on_event(events.on_train_changed_state, trains.on_changed_state)
@@ -50,7 +56,11 @@ script.on_event(events.on_gui_click, gui.on_click)
 script.on_event(events.on_gui_elem_changed, gui.on_elem_changed)
 
 script.on_event(events.on_selected_entity_changed, parking.on_selected)
-script.on_event(events.on_tick, trains.on_tick)
+script.on_event(events.on_tick, function(event)
+    trains.on_tick(event)
+    freezing.on_tick(event)
+end)
+script.on_event(events.on_runtime_mod_setting_changed, freezing.on_setting)
 
 local intervals = {}
 for _, type in pairs(wagon_types) do

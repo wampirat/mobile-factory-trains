@@ -22,15 +22,15 @@ In the main mod. An add-on has its own `prototypes/wagons.lua`, `prototypes/tech
 
 | File | What |
 |---|---|
-| `prototypes/wagons.lua` | Entry with base wagon, recipe, `hidden.machine(...)` and effects. Machine type not used before: also `strip` in `prototypes/hidden.lua`, or the machine is drawn under the wagon |
+| `prototypes/wagons.lua` | Entry with base wagon, `preview` (what it does in Factoriopedia, see `prototypes/factoriopedia.lua`), `icon` (item of the building whose icon it gets, with a small wagon in the corner), `menu` (row and place in the railway tab), recipe, `hidden.machine(...)` and effects. Machine type not used before: also `strip` in `prototypes/hidden.lua`, or the machine is drawn under the wagon |
 | `scripts/wagon-types.lua` | What the script does with it. The fields are described at its top |
 | `scripts/effects/<name>.lua` | Moving parts. Pattern: `centrifuge.lua` |
 | `prototypes/sprites.lua` | Its animations, and the wagon in `WITH_RAMPS` |
 | `scripts/gui.lua` | `WINDOWS`, for a machine type not used before |
 | `scripts/readers.lua` | `SETTINGS`, for a machine type not used before: which of its settings read circuit signals |
 | `prototypes/technologies.lua` | Technology |
-| `prototypes/quality-tooltips.lua` | What quality changes, for a machine type not used before |
-| `locale/en`, `locale/pl` | `entity-name`, `entity-description`, `item-name`, `technology-name`, `technology-description` |
+| `prototypes/machine-tooltips.lua` | What the machine does and what quality changes, for a machine type not used before |
+| `locale/en`, `locale/pl` | `entity-name`, `entity-description`, `factoriopedia-description` (goes after the description, so it does not repeat it), `item-name`, `technology-name`, `technology-description` |
 | `dev/mobile-factory-trains-smoke` | The wagon in `TRAIN` |
 | `dev/mobile-factory-trains-cases` | A case for each rule of its own, the wagon in `ON_RAMP`, and in a `curve_case` |
 | `dev/feed.lua` | What makes it work in the scenes for pictures |
@@ -49,5 +49,6 @@ In the main mod. An add-on has its own `prototypes/wagons.lua`, `prototypes/tech
 - A hidden roboport joins the logistic network where it stands, and a hidden pole reaches what stands beside the track. Check what the machine does to the player's things near the track.
 - Hidden entities must not stand in the middle of a mining wagon, or they catch the ore.
 - Players cannot connect wires to a train, by the user's decision.
+- On Aquilo wagons freeze. The effect names its moving parts in `moving(unit)`, and the wagon needs its own frost graphics: see Frost and Freezing in `dev/README.md`.
 - Hovering always selects the wagon. Fluid wagons have no window of their own.
 - No migration code for saves from older versions.

@@ -31,9 +31,13 @@ Both work while the train stands on level track on the ground.
 
 ![A train with accumulator, heating tower, lightning collector and fusion reactor wagons](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/e0fe2afc43f59aac375fe2ad1628943c87c1e442/dev/portal/space-age/images/power.jpg)
 
-* **Heating tower wagon:** up to 10 MW from any solid fuel, even spoilage.
+* **Heating tower wagon:** up to 10 MW from any solid fuel, even spoilage. It also heats its train on Aquilo.
 * **Fusion reactor wagon:** up to 50 MW from fusion power cells.
 * **Lightning collector wagon:** catches lightning, also on the move, and protects what stands near the track. Accumulator wagons of the main mod keep the energy for later.
+
+## Trains freeze on Aquilo
+
+Trains need heat there, by the same rules as buildings. The locomotives make it from their fuel, or heating tower and reactor wagons in their place. Frozen wagons do not work until they get heat, but can be pulled. Only the lightning collector and accumulator wagons go on. You can switch this off in the mod settings.
 
 ## Made to be watched
 
@@ -44,8 +48,9 @@ Ladles tip molten metal, pumps turn, arms circle a glowing coil, plasma runs rou
 ## Requirements and compatibility
 
 * Factorio **2.1.28** or newer with the **Space Age** expansion.
-* **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)** 1.8.0 or newer.
-* The mod **Mobile Factory Train Suite: Space Age Graphics**. The game downloads it together with this mod.
+* **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)** 1.9.0 or newer. The previews in Factoriopedia need 1.9.1.
+* The add-on **[Mobile Factory Train Suite: Recycler](https://mods.factorio.com/mod/mobile-factory-trains-recycler)** with the recycler wagon. The game downloads it together with this mod.
+* The mods **Mobile Factory Train Suite: Space Age Graphics** and **Mobile Factory Train Suite: Frost Graphics**. The game downloads them together with this mod.
 * Languages: English and Polish.
 
 ## Feedback
