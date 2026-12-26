@@ -33,7 +33,8 @@ foreach ($folder in Get-ChildItem "$Graphics\graphics\entity" -Directory) {
         }
     }
     foreach ($png in Get-ChildItem $folder.FullName -Filter *.png) { if (-not $used[$png.Name]) { $bad += "$($folder.Name)\$($png.Name): not in any description" } }
-    if (-not (Test-Path "$Graphics\graphics\icons\$($folder.Name)-machine.png")) { $bad += "$($folder.Name): no icon" }
+    # The frost mod has no icons at all
+    if ((Test-Path "$Graphics\graphics\icons") -and -not (Test-Path "$Graphics\graphics\icons\$($folder.Name)-machine.png")) { $bad += "$($folder.Name): no icon" }
 }
 $bad
 if ($bad.Count -or -not $count) { Write-Output "GRAPHICS: FAILED ($($bad.Count) problems, $count files checked)"; exit 1 }

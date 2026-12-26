@@ -29,7 +29,7 @@ function Find-Mod($name) { $near = "$($modDir.Parent.FullName)\$name"; if (Test-
 $graphics = Find-Mod 'mobile-factory-trains-graphics'
 $recycler = @('mobile-factory-trains-recycler', 'mobile-factory-trains-recycler-graphics' | ForEach-Object { Find-Mod $_ })
 $spaceAge = @('mobile-factory-trains-space-age', 'mobile-factory-trains-space-age-graphics' | ForEach-Object { Find-Mod $_ })
-foreach ($folder in $graphics, $recycler[1], $spaceAge[1]) {
+foreach ($folder in $graphics, $recycler[1], $spaceAge[1], (Find-Mod 'mobile-factory-trains-frost-graphics')) {
     & "$PSScriptRoot\check-graphics.ps1" -Graphics $folder
     if ($LASTEXITCODE) { Write-Output 'RESULT: FAILED (graphics files)'; exit 1 }
 }
