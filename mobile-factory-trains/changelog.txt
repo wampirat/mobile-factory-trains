@@ -6,6 +6,8 @@ Date: 2026-12-26
     - The locomotives heat their train and burn more fuel for it. Reactor and heating tower wagons do this in their place as long as they have fuel
     - A train that stands also takes heat from heat pipes, reactors and heating towers beside it
     - Frozen wagons do not work, but can be pulled. Only accumulator wagons go on, like accumulators on Aquilo. A train whose locomotives are all frozen slows down until it stands. Put fuel into it, and it thaws
+  Changes:
+    - New icons for all wagons: the building that each works as, with a small wagon in the corner, so they are easier to tell apart
 ---------------------------------------------------------------------------------------------------
 Version: 1.8.1
 Date: 2026-12-26

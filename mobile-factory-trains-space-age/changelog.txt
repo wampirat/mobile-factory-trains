@@ -4,6 +4,8 @@ Date: 2026-12-26
   Features:
     - The wagons freeze on Aquilo without heat, by the rules of version 1.9.0 of the main mod
     - The heating tower wagon heats its train on Aquilo
+  Changes:
+    - New icons for all wagons: the building that each works as, with a small wagon in the corner, so they are easier to tell apart
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.0
 Date: 2026-12-25

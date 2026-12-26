@@ -2,7 +2,7 @@
 local sprites = require("__mobile-factory-trains__.prototypes.sprites")
 
 return function(wagon)
-  local icons = sprites.icons(wagon.name, wagon.base, wagon.graphics)
+  local icons = sprites.icons(wagon.name, wagon.base, wagon.graphics, wagon.icon)
 
   local item = table.deepcopy(data.raw["item-with-entity-data"][wagon.base])
   item.name = wagon.name
