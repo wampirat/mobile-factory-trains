@@ -70,4 +70,6 @@ function fluid_machine.update(unit)
     parts.set(unit, shown)
 end
 
+function fluid_machine.moving(unit) return {unit.fx.layers[unit.name == "refinery-wagon" and 2 or 4]} end
+
 return fluid_machine

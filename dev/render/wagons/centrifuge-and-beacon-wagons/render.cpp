@@ -256,6 +256,7 @@ static void save(const string& dir, int f, const char* ext, const vector<unsigne
   char n[32]; snprintf(n, 32, "/%03d.%s", f, ext);
   FILE* o = fopen((dir + n).c_str(), "wb"); fwrite(b.data(), 1, b.size(), o); fclose(o);
 }
+#include "../../frost.h"
 int main(int c, char** v) {
   if (c < 7) return 1;
   string out = v[2]; int ss = atoi(v[3]), th = atoi(v[4]); string mode = v[6];
@@ -307,6 +308,7 @@ int main(int c, char** v) {
     for (auto& t : ts) t.join();
     return 0;
   }
+  if (mode == "frost") return frosted(out, fr, ss, th);
   iconOnly = mode == "icon";
   float zoom = iconOnly ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;

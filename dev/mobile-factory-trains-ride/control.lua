@@ -49,6 +49,7 @@ script.on_event(defines.events.on_tick, function(event)
     -- The lab wagon shines only near a player
     if tick == 10 then for _, player in pairs(game.connected_players) do
         player.set_controller{type = defines.controllers.god}
+        player.zoom = 0.2 -- parts are drawn only on the screen, so all tracks have to be on it
         if not player.teleport({0, 30}, storage.surface) then log("SHOT FAIL the player stays away") end
     end end
     for _, ride in pairs(storage.rides) do

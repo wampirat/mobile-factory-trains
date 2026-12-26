@@ -4,6 +4,7 @@
 --   products  true: finished items go to cargo wagons
 --   spent_fuel  true: what is left of its fuel goes to cargo wagons, or to its own cargo
 --   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
+--   heats     true: its fuel heats the train where buildings freeze, see freezing.lua. Its machine burns fuel
 --   fluids    true: fluids are exchanged with fluid wagons, for a recipe or for the ore of a drill
 --   drill     true: the machine looks for resources under the wagon, and works only while it stands on level ground, see drill.lua
 --   tower     true: an agricultural tower, which works only while the wagon stands on level ground, see tower.lua.
@@ -21,6 +22,8 @@
 --               move(unit, moving)   every tick while the train moves, and once when it has stopped. While the machine is parked,
 --                                    parts.ride does this work instead
 --               pulse(unit)          every PULSE_TICKS ticks
+--               moving(unit)         the parts that turn or slide, which stop at their first picture when the wagon freezes
+--               above_frost(unit)    the parts that lie on the frost of a frozen wagon
 --             While no player looks at the wagon only move is called, and only with places_machine, but pulse also with always = true in the module.
 --             It keeps its state in unit.fx, which is emptied when the mod is updated.
 --   places_machine  true: the effect puts the hidden machine where it has to be
@@ -44,7 +47,7 @@ local types = {
     ["centrifuge-wagon"] = {inputs = items.for_recipe, products = true, effect = require("scripts.effects.centrifuge")},
     ["beacon-wagon"] = {beacon = true, icons = {y = 0, up = 0.3}, effect = require("scripts.effects.beacon")},
     ["power-plant-wagon"] = {effect = require("scripts.effects.power-plant")},
-    ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, effect = require("scripts.effects.reactor")},
+    ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, heats = true, effect = require("scripts.effects.reactor")},
     ["accumulator-wagon"] = {effect = require("scripts.effects.accumulator")},
     ["roboport-wagon"] = {robots = true, own_window = true, effect = require("scripts.effects.roboport")},
     ["defense-wagon"] = {turret = true, effect = require("scripts.effects.turret"), places_machine = true},

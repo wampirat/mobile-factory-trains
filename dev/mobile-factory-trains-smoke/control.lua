@@ -76,6 +76,11 @@ local function setup()
             check("slave of " .. name, slave_of(wagon(name)) ~= nil)
         end
     end
+    for name, item in pairs(prototypes.item) do
+        if name == "rail" or prototypes.entity[name .. "-slave"] then
+            check(name .. " in the railway tab", item.group.name == "mobile-factory-trains-railway" and not item.order:find("^z"), item.group.name .. " " .. item.order)
+        end
+    end
 
     wagon("tender-wagon").insert{name = "coal", count = 1000}
     local cargo = wagon("cargo-wagon")

@@ -326,9 +326,22 @@ local function is_idle(record, tick)
     return true
 end
 
+-- Nothing flows out of a frozen fluid wagon or into it
+local function open_tanks(record)
+    local result
+    for i, wagon in ipairs(record.tanks) do
+        if storage.units[wagon.unit_number].frozen then
+            result = result or {table.unpack(record.tanks, 1, i - 1)}
+        elseif result then
+            result[#result + 1] = wagon
+        end
+    end
+    return result or record.tanks
+end
+
 -- Items, fluids, fuel and signals. early = this is not the train's turn, but it has just stopped
 local function work(record, early)
-    local stocks, slow = {}, game.tick % SLOW_TICKS < WORK_TICKS
+    local stocks, slow, tanks = {}, game.tick % SLOW_TICKS < WORK_TICKS, open_tanks(record)
     local changed = record.moving or early ~= nil or not record.changed
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
@@ -343,15 +356,16 @@ local function work(record, early)
         local type, stock = unit.machine and wagon_types[unit.name], unit.cargo_index and stocks[unit.cargo_index]
         if type then
             -- Not early: a drill that starts together with the stop finishes its ore more often just when the train leaves, and that ore is lost
-            if type.drill and not record.moving and not early then drill.update(unit) end
-            local due = game.tick >= (unit.next_exchange or 0)
+            if type.drill and not record.moving and not early and not unit.frozen then drill.update(unit) end
+            -- What heats the train gets its fuel, or it could never thaw
+            local due = game.tick >= (unit.next_exchange or 0) and (not unit.frozen or type.heats)
             local own = type.inputs and items.stock_of(unit.wagon) -- also for its signals
             local moved, ready = false, true
             if type.drill and due then
                 items.unload(unit.wagon.get_inventory(defines.inventory.cargo_wagon), stocks)
             end
-            if type.tower then tower.update(unit) end
-            if type.fluids and due then moved, ready = fluids.exchange(unit.machine, record.tanks) end
+            if type.tower and not unit.frozen then tower.update(unit) end
+            if type.fluids and due then moved, ready = fluids.exchange(unit.machine, tanks) end
             for _, inputs in pairs(due and {type.inputs or false, type.fuel_inputs or false} or {}) do
                 local input, wanted
                 if inputs then input, wanted = inputs(unit.machine, unit.wagon) end
@@ -368,14 +382,16 @@ local function work(record, early)
                 changed = changed or moved or crafting and unit.machine.status ~= defines.entity_status.full_output
             end
             -- To cargo wagons, and what does not fit there to its own cargo
-            if slow then
+            if slow and not unit.frozen then
                 own = own or items.stock_of(unit.wagon)
                 local places = {table.unpack(stocks)}
                 if own.inventory then places[#places + 1] = own end
                 items.unload(items.trash_of(unit.machine), places)
                 if type.spent_fuel then items.unload(unit.machine.burner.burnt_result_inventory, places) end
             end
-            if type.robots then
+            if type.robots and unit.frozen then
+                roboport.close(unit)
+            elseif type.robots then
                 roboport.work(unit, stocks, record.moving)
                 own, stocks.places = nil, nil
                 for _, stock in ipairs(stocks) do stock.contents = nil end

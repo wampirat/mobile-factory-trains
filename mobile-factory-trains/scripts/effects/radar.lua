@@ -31,4 +31,6 @@ function radar.move(unit, moving)
     parts.follow(unit, moving)
 end
 
+function radar.moving(unit) return {unit.fx.dish} end
+
 return radar

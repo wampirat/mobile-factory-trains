@@ -71,7 +71,7 @@ function hidden.copy(type, source, name)
   entity.minable = nil
   entity.surface_conditions = nil -- those of the wagon count
   entity.next_upgrade, entity.fast_replaceable_group = nil, nil
-  entity.heating_energy = nil -- a train has no heat pipes, so nothing in it freezes on Aquilo
+  entity.heated_like, entity.heating_energy = {type, source}, nil -- the script decides when a train freezes, see data-final-fixes.lua
   -- Out of reach for the wires of players, which would hang on to the train for good. The script connects from any distance.
   -- With 0 the window would have no conditions for the circuit network
   if entity.circuit_wire_max_distance then entity.circuit_wire_max_distance = 0.01 end

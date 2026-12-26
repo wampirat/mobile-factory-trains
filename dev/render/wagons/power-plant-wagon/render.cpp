@@ -340,6 +340,7 @@ static void save(const string& dir, int f, const char* ext, const vector<unsigne
   char n[32]; snprintf(n, 32, "/%03d.%s", f, ext);
   FILE* o = fopen((dir + n).c_str(), "wb"); fwrite(b.data(), 1, b.size(), o); fclose(o);
 }
+#include "../../frost.h"
 int main(int c, char** v) {
   if (c < 7) return 1;
   string out = v[2]; int ss = atoi(v[3]), th = atoi(v[4]); string mode = v[6];
@@ -357,6 +358,7 @@ int main(int c, char** v) {
   fluid = !strcmp(v[1], "pumpjack-wagon");
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // motion: PHASES canvases of 48 x 112 stacked in one file, origin at (24, 160)
+  if (mode == "frost") return frosted(out, fr, ss, th);
   iconOnly = mode == "icon"; part = mode == "body" ? BODY : mode == "motion" ? MOTION : WHOLE;
   float zoom = iconOnly ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;

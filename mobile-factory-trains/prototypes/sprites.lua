@@ -8,8 +8,20 @@ local function described(wagon, file, mod)
   return require((mod or MOD) .. ".graphics.entity." .. wagon .. "." .. (file or "sprite"))
 end
 
--- Icon layers: the vanilla wagon with the machine on top
-function sprites.icons(wagon, base, mod)
+-- Icon layers: the icon that the player knows from the building, with a small wagon in the corner. Together they fill 32 x 32.
+-- building = item with that icon. Published add-ons do not name one and get the vanilla wagon with the machine of the wagon on top.
+function sprites.icons(wagon, base, mod, building)
+  if building then
+    local item = data.raw.item[building]
+    local icons = item.icons and table.deepcopy(item.icons) or {{icon = item.icon, icon_size = item.icon_size}}
+    for _, layer in pairs(icons) do
+      local shift = layer.shift or {0, 0}
+      layer.scale = (layer.scale or 32 / (layer.icon_size or 64)) * 0.875
+      layer.shift = {(shift.x or shift[1]) * 0.875 + 2, (shift.y or shift[2]) * 0.875 - 2}
+    end
+    icons[#icons + 1] = {icon = "__base__/graphics/icons/" .. base .. ".png", icon_size = 64, scale = 0.28, shift = {-7, 7}, draw_background = true}
+    return icons
+  end
   return {
     {icon = "__base__/graphics/icons/" .. base .. ".png", icon_size = 64, scale = 0.5, shift = {0, 4}},
     {icon = (mod or MOD) .. "/graphics/icons/" .. wagon .. "-machine.png", icon_size = 64, scale = 0.36, shift = {0, -5}}
@@ -285,6 +297,17 @@ function sprites.reactor_effects()
     part(wagon, "heat", description.heat, 1, {draw_as_glow = true, blend_mode = "additive"}),
     part(wagon, "gauge", description.gauge, 10, {draw_as_glow = true, blend_mode = "additive"}),
     steam
+  }
+end
+
+-- What scripts/freezing.lua draws over a frozen carriage, on level track and on ramps. shift as in parts.use_frost
+function sprites.frost(name, sheets, shift, mod)
+  local slope = table.deepcopy(sheets.slope)
+  slope.shift[2] = slope.shift[2] - shift
+  local body = sheets.body.directions
+  return {
+    part(name, "frost", sheets.body, 1, nil, body ~= 128 and body or nil, mod),
+    part(name, "frost-ramp", slope, 1, {apply_projection = false}, slope.directions, mod)
   }
 end
 

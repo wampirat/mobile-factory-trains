@@ -54,7 +54,7 @@ function roboport.pulse(unit)
             end
             show(unit)
         end
-        local speed = unit.machine.energy > 0 and ANTENNA_SPEED or 0
+        local speed = unit.machine.energy > 0 and not unit.frozen and ANTENNA_SPEED or 0
         if speed ~= fx.speed then
             fx.speed = speed
             for _, antenna in ipairs(fx.antennas) do antenna.animation_speed = speed end
@@ -71,5 +71,7 @@ function roboport.pulse(unit)
     end
     parts.follow(unit)
 end
+
+function roboport.moving(unit) return unit.fx.antennas end
 
 return roboport

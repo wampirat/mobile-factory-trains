@@ -63,7 +63,8 @@ local function charge(unit)
     end
 end
 
-local function call_back(wagon, network)
+-- distance = nil for all of them
+local function call_back(wagon, network, distance)
     local here, cargo = wagon.position, wagon.get_inventory(defines.inventory.cargo_wagon)
     local function keep(stack)
         local inserted = cargo.insert(stack)
@@ -74,7 +75,7 @@ local function call_back(wagon, network)
     end
     for _, robot in pairs(network.construction_robots) do
         local x, y = robot.position.x - here.x, robot.position.y - here.y
-        if x * x + y * y > LEFT_BEHIND * LEFT_BEHIND then
+        if not distance or x * x + y * y > distance * distance then
             local carried = robot.get_inventory(defines.inventory.robot_cargo)
             for i = 1, carried and #carried or 0 do
                 if carried[i].valid_for_read then keep(carried[i]) end
@@ -159,12 +160,24 @@ local function fetch(wagon, stocks, network)
     items.supply(cargo, wanted, stocks)
 end
 
+-- When the wagon freezes all robots come back. Without the roboport in its grid they cannot leave
+function roboport.close(unit)
+    local wagon = unit.wagon
+    local port = wagon.grid.equipment[1]
+    if not port then return end
+    logistics.close(unit, {wagon.get_inventory(defines.inventory.cargo_wagon)})
+    local network = roboport.network(wagon)
+    if network then call_back(wagon, network) end
+    unit.machine.energy = unit.machine.energy + port.energy
+    wagon.grid.clear()
+end
+
 -- One round of work. stocks = the cargo wagons of the train
 function roboport.work(unit, stocks, moving)
     cancel_request(unit.wagon)
     roboport.equip(unit.wagon)
     local network = roboport.network(unit.wagon)
-    if network then call_back(unit.wagon, network) end
+    if network then call_back(unit.wagon, network, LEFT_BEHIND) end
     logistics.work(unit, stocks, moving)
     charge(unit)
     if not moving and #stocks > 0 and game.tick >= (unit.next_fetch or 0) then

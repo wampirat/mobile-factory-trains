@@ -23,7 +23,7 @@ local EVEN_TICKS = 5
 -- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
 parts.LOOK_TICKS = 90
 
-local ON_GROUND, ELEVATED = "higher-object-under", "elevated-higher-object"
+local LAYERS = {ground = "higher-object-under", elevated = "elevated-higher-object"} -- or fx.draw_layers
 local K = math.sqrt(0.5) -- the camera looks down at 45 degrees
 
 local SLOPES = 80           -- pictures for ramps: 40 for wagons on a track to the north, then 40 for the east
@@ -34,6 +34,15 @@ local ramp_offsets = {}     -- by the name of the animation: where each picture 
 -- Gives the animations "<wagon>-<key>" their pictures for ramps, "<wagon>-<key>-ramp". description = ramp.lua of the wagon
 function parts.use_ramps(wagon, description)
     for key, sheet in pairs(description) do ramp_offsets[wagon .. "-" .. key] = sheet.offsets end
+end
+
+-- The frost of a carriage, "<name>-frost" and "<name>-frost-ramp". sheet = {slopes, shift}: 160 slopes are those to the north, east, south
+-- and west, because the two ends are not alike. shift = tiles that its point is further down than its picture, for the order of drawing on ramps.
+-- Its pictures belong where the game draws the carriage, like those of the carriage itself, and not where the parts do
+function parts.use_frost(name, sheet)
+    local offsets = {full = sheet.slopes > SLOPES, body = true}
+    for i = 1, sheet.slopes do offsets[i] = {0, sheet.shift} end
+    ramp_offsets[name .. "-frost"] = offsets
 end
 
 -- The game puts the parts by wagon.position and wagon.orientation, but the wagon itself by draw_data, so what is between them has
@@ -55,7 +64,7 @@ local function apply(part, wagon, pose)
         part.object.target = {entity = wagon, offset = {pose.drawn_x + offset[1], pose.drawn_y + offset[2]}}
         return
     end
-    part.object.target = {entity = wagon, offset = {pose.x, pose.y}}
+    part.object.target = {entity = wagon, offset = part.body and {pose.drawn_x, pose.drawn_y} or {pose.x, pose.y}}
     part.object.orientation = (part.orientation + pose.turn) % 1
     local reach = part.reach
     if reach then
@@ -64,8 +73,10 @@ local function apply(part, wagon, pose)
     end
 end
 
-local function attach(wagon, part)
-    local fx, attached = storage.units[wagon.unit_number].fx, {}
+-- fx = nil for that of the wagon's unit
+local function attach(wagon, part, fx)
+    fx = fx or storage.units[wagon.unit_number].fx
+    local attached = {}
     for _, other in pairs(fx.attached or {}) do
         if other.object.valid then attached[#attached + 1] = other end
     end
@@ -123,15 +134,17 @@ function parts.align(unit, moving, drawn, position)
 end
 
 -- Draws an animation on the wagon, turned with it, standing still at first. properties = more fields of rendering.draw_animation.
-function parts.draw(wagon, animation, properties)
+-- fx = where to keep it, if not in the unit of the wagon
+function parts.draw(wagon, animation, properties, fx)
     local result = {
-        animation = animation, animation_speed = 0, render_layer = ON_GROUND, target = wagon, surface = wagon.surface,
+        animation = animation, animation_speed = 0, render_layer = LAYERS.ground, target = wagon, surface = wagon.surface,
         orientation_target = wagon, use_target_orientation = true
     }
     for key, value in pairs(properties or {}) do result[key] = value end
     return attach(wagon, {
-        object = rendering.draw_animation(result), animation = animation, orientation = result.orientation or 0, reach = result.oriented_offset
-    })
+        object = rendering.draw_animation(result), animation = animation, orientation = result.orientation or 0, reach = result.oriented_offset,
+        start = result.animation_offset, body = ramp_offsets[animation] and ramp_offsets[animation].body
+    }, fx)
 end
 
 -- The picture that the game takes for a wagon on a ramp, 0 to 79, and whether the wagon points south or west: then its rear end is
@@ -165,8 +178,11 @@ local function tilt(unit, part, picture, turned)
                 object.oriented_offset = {0, 0}
             end
         end
+        if offsets.full then
+            -- Up to the south is a picture of its own, not down to the north
+            if turned then picture = SLOPES + picture - picture % 40 + 39 - picture % 40 end
         -- Sheets of one end of the wagon have the other end after it
-        if #offsets > SLOPES and (part.orientation == 0.5) ~= turned then picture = picture + SLOPES end
+        elseif #offsets > SLOPES and (part.orientation == 0.5) ~= turned then picture = picture + SLOPES end
         object.orientation = picture / #offsets
         part.ramp = offsets[picture + 1]
     elseif part.ramp then
@@ -187,8 +203,15 @@ local function tilt(unit, part, picture, turned)
     return true
 end
 
-function parts.set_elevated(object, elevated)
-    object.render_layer = elevated and ELEVATED or ON_GROUND
+-- The parts of a frozen wagon stop in the picture in which they were made, because the frost was rendered on them like this
+function parts.rest(unit, objects)
+    local start = {}
+    for _, part in pairs(unit.fx.attached or {}) do
+        if part.object.valid then start[part.object.id] = part.start end
+    end
+    for _, object in ipairs(objects) do
+        if object.valid then object.animation_speed, object.animation_frame = 0, start[object.id] or 0 end
+    end
 end
 
 -- Whether a level wagon reaches over a ramp. fx.ramps = the last search: where and when it was, and the boxes of the ramps it found
@@ -297,7 +320,7 @@ function parts.follow(unit, moving, drawn, position)
     if level < 0 then slope, turned = slope_picture(drawn.orientation, drawn.slope < 0 and -ahead * ahead or ahead * ahead) end
     if level == fx.level and near == fx.near and slope == fx.slope then return end
     fx.level, fx.near, fx.slope = level, near, slope
-    local drawn_parts = {}
+    local drawn_parts, layers = {}, fx.draw_layers or LAYERS
     for _, part in pairs(fx.attached or {}) do
         if (part.animation or part.height) and part.object.valid then drawn_parts[part.object.id] = part end
     end
@@ -305,7 +328,7 @@ function parts.follow(unit, moving, drawn, position)
         if object.valid then
             local part = drawn_parts[object.id]
             if part then object.visible = tilt(unit, part, slope, turned) else object.visible = level >= 0 end
-            parts.set_elevated(object, level ~= 0 or near)
+            object.render_layer = (level ~= 0 or near) and layers.elevated or layers.ground
         end
     end
 end

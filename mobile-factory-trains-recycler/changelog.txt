@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-26
+  Features:
+    - The recycler wagon freezes on Aquilo like the other wagons, with version 1.9.0 of the main mod
+    - The entry of the wagon in Factoriopedia shows it at work and has a longer description, with version 1.9.1 of the main mod
+  Changes:
+    - New icons for the recycler wagon: the building that it works as, with a small wagon in the corner, so they are easier to tell apart
+---------------------------------------------------------------------------------------------------
 Version: 1.0.2
 Date: 2026-12-26
   Changes:
