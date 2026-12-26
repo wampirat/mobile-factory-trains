@@ -210,10 +210,10 @@ local function draw(unit, record, surface, away)
 end
 
 -- How many ticks a machine can do without new items and fluids. It has the ingredients of at least 4 crafts, or 2 of some fluids.
--- moved = whether it has just got or given something. If it stands still then, it is so fast that it waits for every round
-local function pause_of(unit, type, moved)
+-- moving = whether the train moves, and moved = whether it has just got or given something. If it stands still then, it is so fast that it waits for every round
+local function pause_of(unit, type, moved, moving)
     local machine, crafts = unit.machine, type.fluids and 1 or 2
-    if type.drill then return moved and 0 or PAUSE_TICKS end
+    if type.drill then return moving and PAUSE_TICKS or 0 end -- the oil of one round can fill it
     if machine.type ~= "assembling-machine" and machine.type ~= "furnace" then return SLOW_TICKS end
     local recipe = machine.get_recipe()
     if not recipe or not machine.is_crafting() then return moved and 0 or PAUSE_TICKS end
@@ -249,7 +249,7 @@ local function work(record)
                 end
             end
             if type.products and due then moved = items.unload(unit.machine.get_output_inventory(), stocks) or moved end
-            if due then unit.next_exchange = game.tick + pause_of(unit, type, moved) end
+            if due then unit.next_exchange = game.tick + pause_of(unit, type, moved, record.moving) end
             -- To cargo wagons, and what does not fit there to its own cargo
             if slow then
                 local own = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
