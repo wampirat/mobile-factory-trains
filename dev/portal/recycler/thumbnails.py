@@ -1,15 +1,15 @@
-# Thumbnails of the two recycler mods from a "thumb" picture of the scene next to this file. Usage: python thumbnails.py <picture> <repo> <preview.png>
+# Thumbnails of the two recycler mods from a "thumb" and a "thumb-diagonal" picture of the scene next to this file.
+# Usage: python thumbnails.py <thumb> <thumb-diagonal> <repo> <preview.png>
 import sys
 from PIL import Image, ImageDraw, ImageFont
-shot, repo, preview = sys.argv[1:]
+straight, diagonal, repo, preview = sys.argv[1:]
 FONT = "D:/SteamLibrary/steamapps/common/Factorio/data/core/fonts/TitilliumWeb-Bold.ttf"
 L, S = Image.Resampling.LANCZOS, 1152
-base = Image.open(shot).convert("RGB").resize((S, S), L)
 sheet = Image.new("RGB", (1280, 860), (49, 48, 49))
-for k, (mod, lines, colour) in enumerate([("mobile-factory-trains-recycler", ("MOBILE FACTORY", "RECYCLER"), (226, 142, 38)),
-                                          ("mobile-factory-trains-recycler-graphics", ("MOBILE FACTORY", "RECYCLER GRAPHICS"), (74, 142, 178))]):
-    im = base.copy(); d = ImageDraw.Draw(im)
-    for line, y in zip(lines, (215, 945)):
+for k, (mod, shot, heights, lines, colour) in enumerate([("mobile-factory-trains-recycler", straight, (215, 945), ("MOBILE FACTORY", "RECYCLER"), (226, 142, 38)),
+                                          ("mobile-factory-trains-recycler-graphics", diagonal, (138, 1014), ("MOBILE FACTORY", "RECYCLER GRAPHICS"), (74, 142, 178))]):
+    im = Image.open(shot).convert("RGB").resize((S, S), L); d = ImageDraw.Draw(im)
+    for line, y in zip(lines, heights):
         size = round(87 / .69)
         while ImageFont.truetype(FONT, size).getlength(line) > S - 180: size -= 1  # the long name has to fit between the frames
         font = ImageFont.truetype(FONT, size); b = d.textbbox((0, 0), line, font=font)
