@@ -243,6 +243,16 @@ local function is_seen(surface, position)
     return false
 end
 
+-- Whether no player can see any part of a train that has one of its ends here and is so many tiles long
+function parts.is_away(surface, position, length)
+    local all = views_now()
+    if #all == 0 then return #game.connected_players > 0 end
+    for _, view in ipairs(all) do
+        if view.surface == surface and math.abs(view.x - position.x) < view.width + length and math.abs(view.y - position.y) < view.height + length then return false end
+    end
+    return true
+end
+
 -- Sets fx.unseen, which is true while nobody looks at the wagon. Its parts are left as they are then.
 -- surface = the index of its surface. Returns whether it is seen, and whether it was not until now, so that its parts have to be brought up to date
 function parts.look(unit, surface, position)

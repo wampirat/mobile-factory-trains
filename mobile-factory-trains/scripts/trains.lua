@@ -9,6 +9,8 @@
 --   travelled how far since the poles were moved
 --   far       true while no player looks at any of its wagons
 --   upgrade   true while one of its wagons is to be upgraded
+--   length    in tiles, at most
+--   turrets   how many wagons have one
 --   slot      its place on the parking, while most hidden machines are there during the ride, see parking.lua
 --   exact     units whose machine stays with the wagon then and is moved every tick
 --   riders    units whose machine is moved then only now and then: radars and lightning collectors
@@ -40,6 +42,7 @@ local WORK_TICKS = 15   -- between two rounds of work for a train
 local SLOW_TICKS = 60   -- between two rounds of what can wait: fuel, what has spoiled, and the signals of a moving train
 local PAUSE_TICKS = 30  -- between two exchanges of items with a machine that does not work or that may need them soon
 local QUIET_ROUNDS = 4  -- after so many rounds without a change the signals of a wagon can wait, too
+local CARRIAGE = 7      -- tiles from one carriage to the next
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
@@ -59,6 +62,20 @@ local function place_machine(unit, position, moving, passing)
     if machine.direction ~= direction then machine.direction = direction end
 end
 
+-- The unit of an upgraded wagon is found by where its pole is, so that must not be on the parking then
+function trains.look_for_upgrades(record)
+    record.upgrade = nil
+    for _, unit in ipairs(record.units) do
+        if unit.wagon.to_be_upgraded() then record.upgrade = true end
+    end
+end
+
+-- A player or a script has ordered or cancelled the upgrade of a wagon
+function trains.on_upgrade(event)
+    local record = storage.trains[event.entity.train.id]
+    if record then trains.look_for_upgrades(record) end
+end
+
 -- adopted = units from before the update, by the unit number of their wagon
 function trains.register(train, old_id_1, old_id_2, adopted)
     if old_id_1 then storage.trains[old_id_1] = nil end
@@ -71,7 +88,8 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         return
     end
 
-    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, riders = {}, moving = false, travelled = 0}
+    local record = {train = train, units = {}, cargo = {}, tanks = {}, burners = {}, beacons = {}, pulses = {}, exact = {}, riders = {}, moving = false, travelled = 0,
+        length = CARRIAGE * #carriages, turrets = 0}
     for i, carriage in ipairs(carriages) do
         if HAS_UNIT[carriage.type] then
             local unit = units.get_or_create(carriage, adopted and adopted[carriage.unit_number])
@@ -94,6 +112,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     wires.connect_train(record.units)
     beacon.connect(record)
     storage.trains[train.id] = record
+    trains.look_for_upgrades(record)
 
     for _, unit in ipairs(record.units) do
         local position = hidden.position_of(unit.wagon)
@@ -103,6 +122,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
         if unit.machine then place_machine(unit, position) end
         if unit.machine and wagon_types[unit.name].drill then drill.switch(unit) end
         local type = unit.machine and wagon_types[unit.name]
+        if type and type.turret then record.turrets = record.turrets + 1 end
         if type and (type.by_chunk or type.by_tiles) then table.insert(record.riders, unit) end
         local effect = type and type.effect
         if effect then
@@ -170,8 +190,13 @@ local function start_calm(record, speed)
 end
 
 -- Draws the parts of a wagon as they are now, when it is seen again. Otherwise only what has changed since the last round of work
-local function draw(unit, record, surface)
+-- away = true when no wagon of the train can be seen
+local function draw(unit, record, surface, away)
     local type = wagon_types[unit.name]
+    if away and unit.fx.unseen then
+        if type.places_machine then type.effect.update(unit, record) end
+        return
+    end
     local seen, new = parts.look(unit, surface, unit.wagon.position)
     if not seen and not type.places_machine then return end
     type.effect.update(unit, record)
@@ -198,7 +223,9 @@ local function work(record)
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
     end_calm(record)
-    local fuel_sources, surface, far, upgrade = {}, record.units[1].wagon.surface_index, true, nil
+    local end_of_train, fuel_sources, far = record.train.front_stock, {}, true
+    local surface = end_of_train.surface_index
+    local away = parts.is_away(surface, end_of_train.position, record.length)
     for _, unit in ipairs(record.units) do
         local type = unit.machine and wagon_types[unit.name]
         if type then
@@ -231,9 +258,7 @@ local function work(record)
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
                 table.insert(fuel_sources, unit.machine.get_inventory(defines.inventory.chest))
             end
-            if type.effect then draw(unit, record, surface) end
-            -- The unit of an upgraded wagon is found by where its pole is, so that must not be far behind
-            if record.moving and unit.wagon.to_be_upgraded() then upgrade = true end
+            if type.effect then draw(unit, record, surface, away) end
             if not unit.fx.unseen then far = false end
         end
         if slow or not record.moving and (unit.quiet or 0) < QUIET_ROUNDS then
@@ -242,7 +267,7 @@ local function work(record)
     end
     beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
-    record.far, record.upgrade = far, upgrade
+    record.far = far
     if record.slot then
         parking.choose(record)
         if slow then parking.update(record) end

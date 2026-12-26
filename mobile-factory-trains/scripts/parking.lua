@@ -64,9 +64,12 @@ local function move_pins()
     end
 end
 
-local function is_enemy_near(unit, speed)
-    local wagon = unit.wagon
-    local distance = unit.machine.prototype.attack_parameters.range * RANGE + READY + math.abs(speed) * WORK_TICKS
+-- How far from a turret an enemy may be until the next look
+local function guarded(unit, speed)
+    return unit.machine.prototype.attack_parameters.range * RANGE + READY + math.abs(speed) * WORK_TICKS
+end
+
+local function is_enemy_near(wagon, distance)
     return wagon.surface.find_nearest_enemy{position = wagon.position, max_distance = distance, force = wagon.force} ~= nil
 end
 
@@ -78,7 +81,7 @@ end
 
 -- Decides anew which machines stay with their wagons, and puts them there or on the parking. Runs in every round of work
 function parking.choose(record)
-    local speed, used, exact, looked = record.train.speed, {}, {}, false
+    local speed, used, exact, looked, enemies = record.train.speed, {}, {}, false, nil
     for _, player in ipairs(game.connected_players) do
         for _, entity in pairs({used_by(player)}) do
             local unit = entity.valid and units.of(entity)
@@ -90,7 +93,15 @@ function parking.choose(record)
         if type then
             -- A radar or a lightning collector is not far behind, so on the screen the mouse could find it on another wagon
             local shown = not unit.fx.unseen and (type.turret or type.tower or type.by_chunk or type.by_tiles)
-            local stays = used[unit.id] or shown or type.turret and is_enemy_near(unit, speed)
+            local stays = used[unit.id] or shown
+            if type.turret and not stays then
+                local distance = guarded(unit, speed)
+                -- One look around the whole train, from its middle, saves those around each turret when there are no enemies
+                if enemies == nil then
+                    enemies = record.turrets < 2 or is_enemy_near(record.units[math.ceil(#record.units / 2)].wagon, distance + record.length)
+                end
+                stays = enemies and is_enemy_near(unit.wagon, distance)
+            end
             if stays then
                 exact[#exact + 1] = unit
                 if not unit.exact then record.travelled = math.huge end -- its pole comes along at once
