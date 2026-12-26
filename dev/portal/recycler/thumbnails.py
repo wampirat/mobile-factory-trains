@@ -7,10 +7,12 @@ L, S = Image.Resampling.LANCZOS, 1152
 base = Image.open(shot).convert("RGB").resize((S, S), L)
 sheet = Image.new("RGB", (1280, 860), (49, 48, 49))
 for k, (mod, lines, colour) in enumerate([("mobile-factory-trains-recycler", ("MOBILE FACTORY", "RECYCLER"), (226, 142, 38)),
-                                          ("mobile-factory-trains-recycler-graphics", ("RECYCLER", "GRAPHICS"), (74, 142, 178))]):
+                                          ("mobile-factory-trains-recycler-graphics", ("MOBILE FACTORY", "RECYCLER GRAPHICS"), (74, 142, 178))]):
     im = base.copy(); d = ImageDraw.Draw(im)
     for line, y in zip(lines, (215, 945)):
-        font = ImageFont.truetype(FONT, round(87 / .69)); b = d.textbbox((0, 0), line, font=font)
+        size = round(87 / .69)
+        while ImageFont.truetype(FONT, size).getlength(line) > S - 180: size -= 1  # the long name has to fit between the frames
+        font = ImageFont.truetype(FONT, size); b = d.textbbox((0, 0), line, font=font)
         d.text(((S - b[2] - b[0]) / 2, y - (b[1] + b[3]) / 2), line, font=font, fill=(244, 238, 224), stroke_width=10, stroke_fill=(28, 24, 20))
     d.rectangle((0, 0, S - 1, S - 1), outline=(28, 24, 20), width=44)
     d.rectangle((8, 8, S - 9, S - 9), outline=colour, width=28)
