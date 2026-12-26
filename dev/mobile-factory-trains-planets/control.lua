@@ -37,8 +37,14 @@ local function load_of(x, y, watts)
     return user
 end
 
+-- The machine of a wagon. While the train moves it is on the parking, so then it is the one that was found before
+local known = {}
 local function hidden(wagon, name)
-    return wagon.surface.find_entities_filtered{name = name or wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+    name = name or wagon.name .. "-slave"
+    local key = wagon.unit_number .. name
+    local found = wagon.surface.find_entities_filtered{name = name, position = wagon.position, radius = 3}[1]
+    if found then known[key] = found end
+    return found or known[key] and known[key].valid and known[key] or nil
 end
 local function cargo(wagon) return wagon.get_inventory(INV.cargo_wagon) end
 local function status_of(machine)

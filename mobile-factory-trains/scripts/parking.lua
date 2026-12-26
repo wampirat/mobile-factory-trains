@@ -73,14 +73,16 @@ function parking.choose(record)
     for _, unit in ipairs(record.units) do
         local type = unit.machine and wagon_types[unit.name]
         if type then
-            local stays = used[unit.id] or (type.turret or type.tower) and not unit.fx.unseen or type.turret and is_enemy_near(unit, speed)
+            -- A radar or a lightning collector is not far behind, so on the screen the mouse could find it on another wagon
+            local shown = not unit.fx.unseen and (type.turret or type.tower or type.by_chunk or type.by_tiles)
+            local stays = used[unit.id] or shown or type.turret and is_enemy_near(unit, speed)
             if stays then
                 exact[#exact + 1] = unit
                 if not unit.exact then record.travelled = math.huge end -- its pole comes along at once
             elseif unit.exact and not (type.by_chunk or type.by_tiles) then
                 park(record, unit)
             end
-            unit.exact = stays or nil
+            unit.exact = stays and true or nil
         end
     end
     record.exact = exact

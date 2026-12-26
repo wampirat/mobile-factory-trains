@@ -52,8 +52,14 @@ local function power(x, y)
     put("substation", x + 6, y)
 end
 
+-- The machine of a wagon. While the train moves it is on the parking, so then it is the one that was found before
+local known = {}
 local function hidden(wagon, name)
-    return wagon.surface.find_entities_filtered{name = name or wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+    name = name or wagon.name .. "-slave"
+    local key = wagon.unit_number .. name
+    local found = wagon.surface.find_entities_filtered{name = name, position = wagon.position, radius = 3}[1]
+    if found then known[key] = found end
+    return found or known[key] and known[key].valid and known[key] or nil
 end
 
 local function ground_count(x, item)
