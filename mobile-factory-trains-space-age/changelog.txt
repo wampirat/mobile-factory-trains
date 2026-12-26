@@ -7,6 +7,7 @@ Date: 2026-12-26
     - The entries of the wagons in Factoriopedia show them at work and have longer descriptions, with version 1.9.1 of the main mod
   Changes:
     - New icons for all wagons: the building that each works as, with a small wagon in the corner, so they are easier to tell apart
+    - Needs the mod Mobile Factory Train Suite: Recycler, so that all wagons for Space Age come together
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.0
 Date: 2026-12-25

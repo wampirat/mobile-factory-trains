@@ -30,6 +30,7 @@ function Assert-Accepts($mod, $needed) {
 }
 foreach ($addon in 'mobile-factory-trains-recycler', 'mobile-factory-trains-space-age') { Assert-Accepts $infos[$addon] $infos['mobile-factory-trains'] }
 Assert-Accepts $infos['mobile-factory-trains-space-age'] $infos[$frost]
+Assert-Accepts $infos['mobile-factory-trains-space-age'] $infos['mobile-factory-trains-recycler']
 
 # Published graphics must not change without a new version
 foreach ($pair in $pairs) { Assert-Accepts $infos[$pair[1]] $infos[$pair[0]] }
