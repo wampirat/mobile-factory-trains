@@ -14,6 +14,7 @@ smoke.start_scale, smoke.end_scale = 0.25, 0.9
 add_wagon({
   name = WAGON, base = "cargo-wagon", color = {0.35, 0.5, 0.15}, craft_time = 15,
   slots = 30, graphics = GRAPHICS,
+  preview = {cargo = {["advanced-circuit"] = 50}},
   ingredients = {
     {type = "item", name = "cargo-wagon", amount = 1},
     {type = "item", name = "recycler", amount = 1},

@@ -6,6 +6,7 @@
 --   effects    animations and smoke that the script draws
 --   fields     more fields of the wagon itself
 --   prototypes  whatever else it needs
+--   preview    what it does in Factoriopedia, see factoriopedia.lua
 --   graphics   mod with its pictures, as "__name__", if they are not in the graphics mod of this one
 local hidden = require("prototypes.hidden")
 local roboport = require("prototypes.roboport")
@@ -48,6 +49,7 @@ end
 return {
   {
     name = "tender-wagon", base = "cargo-wagon", color = {0.2, 0.2, 0.2}, craft_time = 5,
+    preview = {cargo = {coal = 700, ["solid-fuel"] = 500, ["rocket-fuel"] = 100}},
     slots = 40,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -60,6 +62,7 @@ return {
   },
   {
     name = "burner-wagon", base = "cargo-wagon", color = {0.5, 0.3, 0.2}, craft_time = 5,
+    preview = {recipe = "copper-plate", items = {coal = 20, ["copper-ore"] = 50}},
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -74,6 +77,7 @@ return {
   },
   {
     name = "furnace-wagon", base = "cargo-wagon", color = {0.8, 0.3, 0.1}, craft_time = 10,
+    preview = {recipe = "iron-plate", items = {["iron-ore"] = 50}},
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -88,6 +92,7 @@ return {
   },
   {
     name = "assembler-wagon-1", base = "cargo-wagon", color = {0.4, 0.38, 0.3}, craft_time = 6,
+    preview = {recipe = "iron-gear-wheel", items = {["iron-plate"] = 50}},
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -99,6 +104,7 @@ return {
   },
   {
     name = "assembler-wagon-2", base = "cargo-wagon", color = {0.1, 0.3, 0.6}, craft_time = 9,
+    preview = {recipe = "iron-gear-wheel", items = {["iron-plate"] = 50}},
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -111,6 +117,7 @@ return {
   -- Assembling machine 3. It was the only assembler wagon at first, so its name has no number
   {
     name = "assembler-wagon", base = "cargo-wagon", color = {0.3, 0.45, 0.1}, craft_time = 12,
+    preview = {recipe = "iron-gear-wheel", items = {["iron-plate"] = 100}},
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -123,6 +130,7 @@ return {
   },
   {
     name = "centrifuge-wagon", base = "cargo-wagon", color = {0.4, 0.45, 0.25}, craft_time = 15,
+    preview = {recipe = "uranium-processing", items = {["uranium-ore"] = 40}},
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -136,6 +144,7 @@ return {
   {
     -- The machine itself has the window, the modules and the power use. Its effect goes through the relays
     name = "beacon-wagon", base = "cargo-wagon", color = {0.6, 0.45, 0.35}, craft_time = 15,
+    preview = {items = {["speed-module-3"] = 1, ["efficiency-module-2"] = 1}},
     slots = 0,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -150,6 +159,7 @@ return {
   },
   {
     name = "power-plant-wagon", base = "cargo-wagon", color = {0.9, 0.8, 0.2}, craft_time = 10,
+    preview = {items = {coal = 20}, load = "800kW"},
     slots = 20,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -165,6 +175,7 @@ return {
   {
     -- The output of one heat exchanger with its two turbines. The water stays in the wagon
     name = "reactor-wagon", base = "cargo-wagon", color = {0.75, 0.7, 0.5}, craft_time = 20,
+    preview = {items = {["uranium-fuel-cell"] = 2}, load = "7MW"},
     slots = 20,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -178,6 +189,7 @@ return {
   {
     -- As much as the accumulators in its recipe
     name = "accumulator-wagon", base = "cargo-wagon", color = {0.3, 0.4, 0.8}, craft_time = 10,
+    preview = {swing = "6MW"},
     slots = 0,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -192,6 +204,7 @@ return {
   },
   {
     name = "roboport-wagon", base = "cargo-wagon", color = {0.8, 0.6, 0.1}, craft_time = 15,
+    preview = {zoom = 1.2, cargo = {["construction-robot"] = 10, ["iron-chest"] = 10}, build = "iron-chest"},
     slots = 30, fields = roboport.wagon,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -205,6 +218,7 @@ return {
   },
   {
     name = "defense-wagon", base = "cargo-wagon", color = {0.7, 0.1, 0.1}, craft_time = 10,
+    preview = {zoom = 0.9, enemy = "small-biter"},
     slots = 0,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -216,6 +230,7 @@ return {
   },
   {
     name = "lab-wagon", base = "cargo-wagon", color = {0.6, 0.2, 0.8}, craft_time = 12,
+    preview = {research = true},
     slots = 20,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -227,6 +242,7 @@ return {
   },
   {
     name = "refinery-wagon", base = "cargo-wagon", color = {0.3, 0.3, 0.3}, craft_time = 15,
+    preview = {recipe = "basic-oil-processing", fluids = {["crude-oil"] = 1000}},
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -239,6 +255,7 @@ return {
   },
   {
     name = "chemical-wagon", base = "cargo-wagon", color = {0.1, 0.7, 0.2}, craft_time = 15,
+    preview = {recipe = "plastic-bar", items = {coal = 20}, fluids = {["petroleum-gas"] = 1000}},
     slots = 30,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -263,6 +280,7 @@ return {
   },
   {
     name = "mining-wagon", base = "cargo-wagon", color = {0.4, 0.7, 0.3}, craft_time = 10,
+    preview = {zoom = 1.5, resource = "iron-ore", cargo = {["iron-ore"] = 100}},
     slots = 5, -- one for each ore of Nauvis, or a mixed deposit would stop the drill
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
@@ -278,6 +296,7 @@ return {
   },
   {
     name = "pumpjack-wagon", base = "fluid-wagon", color = {0.2, 0.6, 0.6}, craft_time = 10,
+    preview = {zoom = 1.5, resource = "crude-oil"},
     capacity = 0,
     ingredients = {
       {type = "item", name = "fluid-wagon", amount = 1},

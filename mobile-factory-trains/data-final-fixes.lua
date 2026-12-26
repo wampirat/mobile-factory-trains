@@ -1,4 +1,5 @@
-require("prototypes.quality-tooltips")
+local tooltips = require("prototypes.machine-tooltips")
+tooltips.add()
 
 -- Copies of what recipes and resources define, made last so that those of other mods are in them.
 
@@ -44,6 +45,12 @@ local BUILDINGS = {["fluid-wagon"] = {"storage-tank", "storage-tank"}, ["artille
 local LEAST = 50000 -- watts, also for machines that do not freeze as buildings
 -- The ore and the fuel in these lie on the frost
 local OPEN = {["mining-wagon"] = true, ["tender-wagon"] = true}
+-- What Factoriopedia says about freezing, by the name or the type. The usual text is for wagons with a machine
+local TEXTS = {
+  ["locomotive"] = "freezing-locomotive", ["cargo-wagon"] = "freezing-carriage", ["fluid-wagon"] = "freezing-fluid", ["artillery-wagon"] = "freezing",
+  ["tender-wagon"] = "freezing-carriage", ["accumulator-wagon"] = "freezing-goes-on", ["lightning-wagon"] = "freezing-goes-on",
+  ["reactor-wagon"] = "freezing-heater", ["heating-tower-wagon"] = "freezing-heater"
+}
 local SHIFT = 3 -- tiles, see parts.use_frost
 
 local function watts_of(building)
@@ -71,8 +78,9 @@ if mods[FROST] and cold then
   end
   local heating, frost = {}, {}
   for _, kind in ipairs(KINDS) do
-    for name in pairs(data.raw[kind]) do
+    for name, carriage in pairs(data.raw[kind]) do
       heating[name] = math.max(LEAST, watts_of(buildings[name .. "-slave"] or BUILDINGS[kind]))
+      tooltips.add_heating(carriage, heating[name], TEXTS[name] or buildings[name .. "-slave"] and "freezing" or TEXTS[kind])
       local mod = own[name] or "__" .. FROST .. "__"
       local found, sheets = pcall(require, mod .. ".graphics.entity." .. name .. ".frost")
       if found then

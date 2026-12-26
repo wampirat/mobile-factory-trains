@@ -14,6 +14,7 @@ function roboport.prototypes()
   equipment.name = NAME
   equipment.localised_name = {"entity-name.roboport-wagon"}
   equipment.take_result = nil
+  equipment.hidden_in_factoriopedia = true -- the wagon has an entry
   equipment.categories = {"roboport-wagon"}
   equipment.robot_limit = 50
   equipment.construction_radius = 25
