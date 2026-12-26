@@ -168,6 +168,40 @@ local CASES = {
                 check("no ore: " .. key, cargo(wagon).is_empty() and hidden(wagon).status == defines.entity_status.disabled_by_script, {wagon.draw_data.height, wagon.draw_data.slope})
             end
         end},
+    {name = "icon for missing resources", ticks = 700,
+        -- The game shows it over drills with the status no_minable_resources, and not over those that are switched off
+        build = function(x, c)
+            track(x)
+            power(x, 20) power(x, 0) power(x, -20)
+            put("iron-ore", x - 1.5, 0.5, {amount = 1})
+            put("uranium-ore", x - 1.5, 20.5, {amount = 100})
+            c.wagons = {used_up = put("mining-wagon", x, 0), nothing = put("mining-wagon", x, -10), oil = put("pumpjack-wagon", x, -20), fluid = put("mining-wagon", x, 20)}
+            c.no_power = put("mining-wagon", x, 35)
+        end,
+        each = function(c, tick)
+            local wagon = c.wagons.used_up
+            if tick == 300 then
+                c.status = {}
+                for key, other in pairs(c.wagons) do c.status[key] = hidden(other).status end
+                c.status.no_power = hidden(c.no_power).status
+            end
+            if tick >= 300 and tick < 340 then
+                wagon.train.manual_mode = true
+                wagon.train.speed = -0.05
+                if tick > 303 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, hidden(wagon).status} end
+            elseif tick == 340 then
+                wagon.train.speed = 0
+            elseif tick > 341 and hidden(wagon).status == defines.entity_status.no_minable_resources then
+                c.wrong = {tick, "after it moved"}
+            end
+        end,
+        check = function(c)
+            local S = defines.entity_status
+            check("shown where the ore ran out", c.status.used_up == S.no_minable_resources, c.status.used_up)
+            check("not shown where there was none", c.status.nothing == S.disabled_by_script and c.status.oil == S.disabled_by_script, c.status)
+            check("not shown while moving and after it", not c.wrong and hidden(c.wagons.used_up).status == S.disabled_by_script, c.wrong)
+            check("other warnings stay", c.status.fluid == S.missing_required_fluid and c.status.no_power == S.no_power, c.status)
+        end},
     {name = "wagon mined with a full machine", ticks = 60,
         build = function(x, c)
             track(x)
@@ -305,7 +339,7 @@ local CASES = {
     {name = "cargo space only where items are used or made", ticks = 1,
         build = function() end,
         check = function()
-            local without = {["accumulator-wagon"] = true, ["beacon-wagon"] = true, ["defense-wagon"] = true, ["radar-wagon"] = true}
+            local without = {["accumulator-wagon"] = true, ["lightning-wagon"] = true, ["beacon-wagon"] = true, ["defense-wagon"] = true, ["radar-wagon"] = true}
             for name, wagon in pairs(prototypes.get_entity_filtered{{filter = "type", type = "cargo-wagon"}}) do
                 if prototypes.entity[name .. "-slave"] then
                     local slots = wagon.get_inventory_size(INV.cargo_wagon) or 0
@@ -833,7 +867,7 @@ local CASES = {
             check("only the furnace has a relay", surface.count_entities_filtered{name = "beacon-wagon-relay", area = {{x - 9, -LENGTH}, {x + 9, LENGTH}}} == 1)
             check("robots build", surface.count_entities_filtered{name = "wooden-chest", area = {{x, -LENGTH}, {x + 9, LENGTH}}} == 4)
         end},
-    {name = "moving parts on a ramp", elevated = true, ticks = 300,
+    {name = "moving parts on a ramp", elevated = true, ticks = 400,
         build = function(x, c)
             put("rail-ramp", x, 0) -- up to the north
             for y = 9, 29, 2 do put("straight-rail", x, y) put("elevated-straight-rail", x, -y) end
@@ -843,7 +877,7 @@ local CASES = {
             c.tilted, c.wrong, c.pictures = 0, 0, {}
         end,
         each = function(c, tick)
-            if tick < 30 then return end
+            if tick < 120 then return end -- the ore shows after up to 90 ticks
             local wagon, on_ramp, level = c.wagon, 0, 0
             for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
                 if object.type == "animation" and object.target.entity == wagon and object.visible then
@@ -1041,8 +1075,15 @@ if script.active_mods["mobile-factory-trains-recycler"] then
     ON_RAMP["recycler-wagon"] = {3} -- its lights are on only while it works
     CASES[#CASES + 1] = curve_case({"recycler-wagon", "assembler-wagon", "lab-wagon"})
 end
+if script.active_mods["mobile-factory-trains-space-age"] then
+    for name, count in pairs({["foundry-wagon"] = 6, ["electromagnetic-wagon"] = 1, ["biochamber-wagon"] = 4, ["cryogenic-wagon"] = 2, ["biolab-wagon"] = 5,
+        ["big-mining-wagon"] = 3, ["agricultural-wagon"] = 2, ["heating-tower-wagon"] = 2, ["fusion-wagon"] = 3, ["lightning-wagon"] = 4}) do ON_RAMP[name] = {count} end
+    CASES[#CASES + 1] = curve_case({"foundry-wagon", "electromagnetic-wagon", "biolab-wagon"})
+    CASES[#CASES + 1] = curve_case({"fusion-wagon", "lightning-wagon", "cryogenic-wagon"})
+    CASES[#CASES + 1] = curve_case({"biochamber-wagon", "heating-tower-wagon", "big-mining-wagon"})
+end
 for name, wanted in pairs(ON_RAMP) do
-    CASES[#CASES + 1] = {name = name .. " on a ramp", elevated = true, ticks = 60,
+    CASES[#CASES + 1] = {name = name .. " on a ramp", elevated = true, ticks = 120, -- what they hold shows after up to 90 ticks
         build = function(x, c)
             put("rail-ramp", x, 0)
             c.wagon = put(name, x, 0)

@@ -7,6 +7,7 @@
 --   burners   locomotives and machines that burn fuel
 --   moving    whether it moved in the last tick
 --   travelled how far since the poles were moved
+--   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
 local beacon = require("scripts.beacon")
 local drill = require("scripts.drill")
@@ -18,6 +19,7 @@ local parts = require("scripts.effects.parts")
 local reactor = require("scripts.reactor")
 local roboport = require("scripts.roboport")
 local signals = require("scripts.signals")
+local tower = require("scripts.tower")
 local units = require("scripts.units")
 local wagon_types = require("scripts.wagon-types")
 local wires = require("scripts.wires")
@@ -31,8 +33,10 @@ local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 local function place_machine(unit, position)
     local wagon, machine = unit.wagon, unit.machine
     local before = machine.position
-    if math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 then unit.moved = true end
-    if not wagon_types[unit.name].places_machine then machine.teleport(position) end
+    if not wagon_types[unit.name].places_machine then
+        if math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 then unit.moved = true end
+        machine.teleport(position)
+    end
     beacon.move(unit)
     local direction = hidden.direction_of(wagon)
     if machine.direction ~= direction then machine.direction = direction end
@@ -82,6 +86,10 @@ function trains.register(train, old_id_1, old_id_2, adopted)
             effect.update(unit, record)
             parts.align(unit, false)
             if effect.move then effect.move(unit, false) end
+            if wagon_types[unit.name].tower then
+                record.cranes, record.towers = true, record.towers or {}
+                table.insert(record.towers, unit)
+            end
         end
     end
 end
@@ -99,20 +107,22 @@ local function work(record)
                 drill.update(unit)
                 items.unload(unit.wagon.get_inventory(defines.inventory.cargo_wagon), stocks)
             end
+            if type.tower then tower.update(unit) end
             if type.fluids then fluids.exchange(unit.machine, record.tanks) end
-            if type.inputs then
-                local input, wanted = type.inputs(unit.machine, unit.wagon)
+            for _, inputs in pairs({type.inputs or false, type.fuel_inputs or false}) do
+                local input, wanted
+                if inputs then input, wanted = inputs(unit.machine, unit.wagon) end
                 if input and #wanted > 0 then
                     items.supply(input, wanted, {items.stock_of(unit.wagon), table.unpack(stocks)})
                 end
             end
             if type.products then items.unload(unit.machine.get_output_inventory(), stocks) end
-            if type.spent_fuel then
-                -- To cargo wagons, and what does not fit there to its own cargo
-                local places = {table.unpack(stocks)}
-                places[#places + 1] = {inventory = unit.wagon.get_inventory(defines.inventory.cargo_wagon)}
-                items.unload(unit.machine.burner.burnt_result_inventory, places)
-            end
+            -- To cargo wagons, and what does not fit there to its own cargo
+            local own = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
+            local places = {table.unpack(stocks)}
+            if own then places[#places + 1] = {inventory = own} end
+            items.unload(items.trash_of(unit.machine), places)
+            if type.spent_fuel then items.unload(unit.machine.burner.burnt_result_inventory, places) end
             if type.robots then roboport.work(unit, stocks, record.moving) end
             if type.fuel then
                 table.insert(fuel_sources, unit.wagon.get_inventory(defines.inventory.cargo_wagon))
@@ -127,7 +137,7 @@ local function work(record)
 end
 
 -- The game moves only the wagons, so what is hidden in them is moved after them
-local function follow(record, speed)
+local function follow(record, speed, leaving)
     record.travelled = record.travelled + math.abs(speed)
     local move_poles = record.travelled > POLE_STEP or speed == 0
     if move_poles then record.travelled = 0 end
@@ -142,10 +152,19 @@ local function follow(record, speed)
             local type = wagon_types[unit.name]
             place_machine(unit, position)
             -- Drills stop at once when the train starts, and so do their moving parts
-            if type.drill and drill.switch(unit) then type.effect.update(unit, record) end
+            if type.drill and drill.switch(unit) and type.effect then type.effect.update(unit, record) end
             parts.align(unit, speed ~= 0)
             if type.effect and type.effect.move then type.effect.move(unit, speed ~= 0) end
+            if type.tower and tower.follow(unit, leaving) then record.cranes = true end
         end
+    end
+end
+
+-- Cranes that fold or unfold while the train stands
+local function follow_cranes(record, leaving)
+    record.cranes = nil
+    for _, unit in ipairs(record.units) do
+        if unit.machine and wagon_types[unit.name].tower and tower.follow(unit, leaving) then record.cranes = true end
     end
 end
 
@@ -154,9 +173,13 @@ function trains.on_tick(event)
     for id, record in pairs(storage.trains) do
         if record.train.valid then
             local speed = record.train.speed
+            local leaving, waits
+            if record.towers then leaving, waits = tower.hold(record, speed) end
             if speed ~= 0 or record.moving then
-                follow(record, speed)
-                record.moving = speed ~= 0
+                follow(record, speed, leaving)
+                record.moving = speed ~= 0 and not waits
+            elseif record.cranes or leaving then
+                follow_cranes(record, leaving)
             end
             if id % WORK_TICKS == turn then work(record) end
         else

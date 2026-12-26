@@ -15,6 +15,7 @@ local FILTERS_IN_ROW = 10
 local windows = defines.relative_gui_type
 local WINDOWS = {
     ["accumulator"] = {windows.accumulator_gui},
+    ["agricultural-tower"] = {windows.agriculture_tower_gui},
     ["assembling-machine"] = {windows.assembling_machine_gui, windows.assembling_machine_select_recipe_gui},
     ["beacon"] = {windows.beacon_gui},
     ["burner-generator"] = {windows.entity_with_energy_source_gui},

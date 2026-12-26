@@ -12,6 +12,8 @@ local REACH = 3.5
 local AHEAD = 8
 -- Ramps can be built later, so a search counts for this many ticks
 local SEARCH_TICKS = 120
+-- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
+parts.LOOK_TICKS = 90
 
 local ON_GROUND, ELEVATED = "higher-object-under", "elevated-higher-object"
 local K = math.sqrt(0.5) -- the camera looks down at 45 degrees
@@ -234,6 +236,14 @@ function parts.follow(unit)
     end
 end
 
+-- How far a ramp moves a point above the middle of the wagon, in x and y, for hidden entities that draw themselves on top of it.
+-- height as in parts.attach_upright. Needs parts.follow first
+function parts.lean(unit, height)
+    if not unit.fx.slope then return 0, 0 end
+    local offset = on_slope(unit.fx.slope, 0, height)
+    return offset[1], offset[2] + K * height / 64
+end
+
 -- One puff from one of the two chimneys, in turns. chimney = its distance from the middle of the wagon and its height in the 3D model, 64 units per tile
 function parts.puff(unit, smoke, chimney)
     local fx = unit.fx
@@ -252,6 +262,13 @@ function parts.puff(unit, smoke, chimney)
     unit.wagon.surface.create_trivial_smoke{name = smoke, position = {
         drawn.position.x + along * s / 64, drawn.position.y - K * (along * c + chimney.height) / 64
     }}
+end
+
+-- Whether it is time to look again at what the wagon holds
+function parts.is_look_due(unit)
+    if game.tick < (unit.fx.next_look or 0) then return false end
+    unit.fx.next_look = game.tick + parts.LOOK_TICKS
+    return true
 end
 
 function parts.is_running(machine)

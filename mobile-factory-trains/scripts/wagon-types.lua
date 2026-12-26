@@ -1,10 +1,13 @@
 -- What the script does for each wagon of this mod. Wagons that are not listed here belong to the game or to other mods.
 --   inputs    function(machine, wagon) that says which items the machine wants, see items.lua. They come from the wagon's own cargo, then from cargo wagons
+--   fuel_inputs  the same for the fuel of a machine that also has inputs
 --   products  true: finished items go to cargo wagons
 --   spent_fuel  true: what is left of its fuel goes to cargo wagons, or to its own cargo
 --   reactor   true: it gets hot, can explode and has a bonus for neighbours, see reactor.lua
 --   fluids    true: fluids are exchanged with fluid wagons, for a recipe or for the ore of a drill
 --   drill     true: the machine looks for resources under the wagon, and works only while it stands on level ground, see drill.lua
+--   tower     true: an agricultural tower, which works only while the wagon stands on level ground, see tower.lua.
+--             It needs a second machine, "<wagon>-slave-travelling"
 --   beacon    true: the modules in it affect all machines of the train, see beacon.lua
 --   fuel      true: its cargo fuels the whole train
 --   robots    true: it has a personal roboport, see roboport.lua

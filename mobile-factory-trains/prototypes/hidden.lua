@@ -46,6 +46,8 @@ local strip = {
     machine.radius_visualisation_picture = nil
   end,
   ["accumulator"] = function(machine) machine.chargable_graphics = nil end,
+  ["lightning-attractor"] = function(machine) machine.chargable_graphics = nil end,
+  ["agricultural-tower"] = function(machine) machine.graphics_set = nil end, -- keeps its crane
   ["electric-energy-interface"] = function(machine) machine.picture = util.empty_sprite() end,
   ["roboport"] = function(machine)
     for _, field in pairs({"base", "base_patch", "base_animation", "door_animation_up", "door_animation_down", "frozen_patch"}) do machine[field] = nil end
@@ -67,6 +69,7 @@ function hidden.copy(type, source, name)
   entity.selection_box = {{-1, -1}, {1, 1}}
   entity.rotatable = true
   entity.minable = nil
+  entity.surface_conditions = nil -- those of the wagon count
   entity.next_upgrade, entity.fast_replaceable_group = nil, nil
   entity.water_reflection = nil
   entity.integration_patch = nil
