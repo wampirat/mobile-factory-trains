@@ -42,7 +42,7 @@ local trains = {}
 local WORK_TICKS = 15   -- between two rounds of work for a train
 local SLOW_TICKS = 60   -- between two rounds of what can wait: fuel, what has spoiled, and the signals of a moving train
 local PAUSE_TICKS = 30  -- between two exchanges of items with a machine that does not work or that may need them soon
-local QUIET_ROUNDS = 4  -- after so many rounds without a change the signals of a wagon can wait, too
+local QUIET_ROUNDS = 4  -- after so many rounds without a change the signals of a wagon can wait, too, but not at a station
 local CARRIAGE = 7      -- tiles from one carriage to the next
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
@@ -230,6 +230,8 @@ local function work(record)
     local end_of_train, fuel_sources, far = record.train.front_stock, {}, true
     local surface = end_of_train.surface_index
     local away = parts.is_away(surface, end_of_train.position, record.length)
+    -- At a station the signals can decide what is loaded and when the train leaves
+    local at_station = not record.moving and record.train.state == defines.train_state.wait_station
     for _, unit in ipairs(record.units) do
         local type = unit.machine and wagon_types[unit.name]
         if type then
@@ -266,7 +268,7 @@ local function work(record)
             if type.effect then draw(unit, record, surface, away) end
             if not unit.fx.unseen then far = false end
         end
-        if slow or not record.moving and (unit.quiet or 0) < QUIET_ROUNDS then
+        if slow or at_station or not record.moving and (unit.quiet or 0) < QUIET_ROUNDS then
             unit.quiet = signals.update(unit) and 0 or (unit.quiet or 0) + 1
         end
     end
@@ -353,12 +355,20 @@ local function follow_cranes(record, leaving)
     end
 end
 
+-- At a stop or a signal nothing waits for its turn: machines exchange and signals follow at once.
+-- The speed tells it in the same tick as the event of the game would, and for trains driven by hand, too
+local function on_stopped(record)
+    for _, unit in ipairs(record.units) do unit.next_exchange, unit.quiet = nil, nil end
+    work(record)
+end
+
 function trains.on_tick(event)
     local turn = event.tick % WORK_TICKS
     for id, record in pairs(storage.trains) do
         if record.train.valid then
             local speed = record.train.speed
             local leaving, waits
+            local was_moving = record.moving
             if record.towers then leaving, waits = tower.hold(record, speed) end
             if speed ~= 0 or record.moving then
                 follow(record, speed, leaving)
@@ -366,7 +376,8 @@ function trains.on_tick(event)
             elseif record.cranes or leaving then
                 follow_cranes(record, leaving)
             end
-            if id % WORK_TICKS == turn then work(record) end
+            if was_moving and speed == 0 then on_stopped(record)
+            elseif id % WORK_TICKS == turn then work(record) end
         else
             storage.trains[id] = nil
         end
