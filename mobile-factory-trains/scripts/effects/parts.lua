@@ -13,8 +13,11 @@ local REACH = 3.5
 local AHEAD = 8
 -- Ramps can be built later, so a search counts for this many ticks
 local SEARCH_TICKS = 120
--- Wagons further than this from what every player looks at are not animated, in tiles
+-- Wagons further than this from what every player looks at are not animated, in tiles, even if a player could see them
 local VIEW = 150
+-- Tiles around the screen of a player that count as seen: the length of a wagon with its smoke, and the way of a fast train until the next look
+local MARGIN = 28
+local TILE = 32 -- pixels at zoom 1
 -- After so many even ticks a moving wagon is on straight, level track
 local EVEN_TICKS = 5
 -- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
@@ -206,14 +209,20 @@ function parts.is_near_ramp(unit, position)
     return false
 end
 
--- Where the players look, in the game or in remote view. Read once per tick, so it need not be saved
+-- What is on the screens of the players, in the game or in remote view: the middle, and how far it reaches to the sides, up and down.
+-- The map without buildings shows no wagons. Read once per tick, so it need not be saved
 local views, views_tick
 local function views_now()
     if views_tick == game.tick then return views end
     views, views_tick = {}, game.tick
-    for i, player in ipairs(game.connected_players) do
-        local position = player.position
-        views[i] = {surface = player.surface_index, x = position.x, y = position.y}
+    for _, player in ipairs(game.connected_players) do
+        if player.render_mode ~= defines.render_mode.chart then
+            local position, screen, pixels = player.position, player.display_resolution, 2 * TILE * player.zoom
+            views[#views + 1] = {
+                surface = player.surface_index, x = position.x, y = position.y,
+                width = math.min(VIEW, screen.width / pixels + MARGIN), height = math.min(VIEW, screen.height / pixels + MARGIN)
+            }
+        end
     end
     return views
 end
@@ -221,9 +230,9 @@ end
 -- Whether a player looks at this place. Without players everything counts as seen
 local function is_seen(surface, position)
     local all = views_now()
-    if #all == 0 then return true end
+    if #all == 0 then return #game.connected_players == 0 end
     for _, view in ipairs(all) do
-        if view.surface == surface and math.abs(view.x - position.x) < VIEW and math.abs(view.y - position.y) < VIEW then return true end
+        if view.surface == surface and math.abs(view.x - position.x) < view.width and math.abs(view.y - position.y) < view.height then return true end
     end
     return false
 end
