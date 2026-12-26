@@ -19,14 +19,14 @@ The best guide is the last wagon that was added: find its commit with `git log -
 
 | File | What |
 |---|---|
-| `prototypes/wagons.lua` | Entry with base wagon, recipe, `hidden.machine(...)` and effects. Machine type not used before: also `strip` in `prototypes/hidden.lua`, or the machine is drawn under the wagon |
+| `prototypes/wagons.lua` | Entry with base wagon, `preview` (what it does in Factoriopedia, see `prototypes/factoriopedia.lua`), `icon` (item of the building whose icon it gets, with a small wagon in the corner), `menu` (row and place in the railway tab), recipe, `hidden.machine(...)` and effects. Machine type not used before: also `strip` in `prototypes/hidden.lua`, or the machine is drawn under the wagon |
 | `scripts/wagon-types.lua` | What the script does with it. The fields are described at its top |
 | `scripts/effects/<name>.lua` | Moving parts. Pattern: `centrifuge.lua` |
 | `prototypes/sprites.lua` | Its animations, and the wagon in `WITH_RAMPS` |
 | `scripts/gui.lua` | `WINDOWS`, for a machine type not used before |
 | `prototypes/technologies.lua` | Technology |
-| `prototypes/quality-tooltips.lua` | What quality changes, for a machine type not used before |
-| `locale/en`, `locale/pl` | `entity-name`, `entity-description`, `item-name`, `technology-name`, `technology-description` |
+| `prototypes/machine-tooltips.lua` | What the machine does and what quality changes, for a machine type not used before |
+| `locale/en`, `locale/pl` | `entity-name`, `entity-description`, `factoriopedia-description` (goes after the description, so it does not repeat it), `item-name`, `technology-name`, `technology-description` |
 | `dev/mobile-factory-trains-smoke` | The wagon in `TRAIN` |
 | `dev/mobile-factory-trains-cases` | A case for each rule of its own, the wagon in `ON_RAMP`, and in a `curve_case` |
 | `dev/mobile-factory-trains-ride` | In `feed`, what makes it work |

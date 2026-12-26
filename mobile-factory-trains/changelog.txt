@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.9.1
+Date: 2026-12-26
+  Features:
+    - Factoriopedia shows every wagon at work, with the speed, power use, module slots and other data of its machine, and explains how it works with the rest of the train
+    - Factoriopedia also says what happens to trains, wagons and locomotives where they freeze, and how much heat each of them needs
+  Changes:
+    - Rails, stops, signals, locomotives and all wagons have their own tab in the crafting menu, with the wagons sorted by what they do
+    - New icons for all wagons: the building that each works as, with a small wagon in the corner, so they are easier to tell apart
+  Optimizations:
+    - The temperature of a train on Aquilo is looked at only as often as needed: the script calculates how long it stays above freezing without heat, and comes back up to 10 seconds later
+---------------------------------------------------------------------------------------------------
 Version: 1.9.0
 Date: 2026-12-26
   Features:
