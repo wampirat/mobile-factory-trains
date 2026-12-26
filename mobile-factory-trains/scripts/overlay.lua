@@ -1,7 +1,6 @@
 -- What the game itself draws at a machine and what would be missing on the wagon while the machine is parked: in Alt mode the icons of
--- the recipe and the modules, and the light of what burns fuel. State in unit.overlay = {key, icons, light, shown}.
-local parts = require("scripts.effects.parts")
-
+-- the recipe and the modules, and the light of what burns fuel. They follow the wagon by themselves, without the small steps aside of parts.align, which nobody
+-- would see here and which would cost time for each of them in every tick. State in unit.overlay = {key, icons, light, shown}.
 local overlay = {}
 
 local RECIPE = {y = -0.3, scale = 1} -- in tiles from the middle of the wagon
@@ -11,10 +10,10 @@ local LIGHT = {color = {1, 0.85, 0.6}, intensity = 0.6, scale = 1.5}
 local function draw_icon(unit, sprite, x, y, scale)
     local objects = unit.overlay.icons
     for _, layer in ipairs({{"utility/entity_info_dark_background", "entity-info-icon"}, {sprite, "entity-info-icon-above"}}) do
-        objects[#objects + 1] = parts.attach_upright(unit.wagon, rendering.draw_sprite{
+        objects[#objects + 1] = rendering.draw_sprite{
             sprite = layer[1], render_layer = layer[2], x_scale = scale, y_scale = scale, only_in_alt_mode = true,
-            target = unit.wagon, surface = unit.wagon.surface
-        }, {x, y})
+            target = {entity = unit.wagon, offset = {x, y}}, surface = unit.wagon.surface
+        }
     end
 end
 
@@ -49,10 +48,10 @@ function overlay.show(unit)
     if machine.type ~= "burner-generator" then return end
     local burns = unit.fx.running or (unit.fx.power or 0) > 0
     if burns and not state.light then
-        state.light = parts.attach_upright(unit.wagon, rendering.draw_light{
+        state.light = rendering.draw_light{
             sprite = "utility/light_medium", color = LIGHT.color, intensity = LIGHT.intensity, scale = LIGHT.scale,
             target = unit.wagon, surface = unit.wagon.surface
-        })
+        }
     end
     if state.light then state.light.visible = burns end
 end
