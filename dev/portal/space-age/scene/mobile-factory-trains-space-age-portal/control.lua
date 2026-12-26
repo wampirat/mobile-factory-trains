@@ -73,7 +73,11 @@ script.on_event(defines.events.on_tick, function(event)
         for _, view in pairs({"making", "science", "power"}) do shot(view, {1, TRAINS[view].at[2] - 1}, {38, 9}) end
         shot("night", {1, 80}, {38, 9}, 0.5)
         shot("mining", {1, 160}, {24, 15})
-        shot("thumb", {1, 120}, {9, 9})
+        for _, w in pairs(storage.wagons) do
+            -- The middle of the picture of a wagon that points southeast is 0.72 tiles above its position
+            local at = w.wagon.draw_data.position
+            if w.view == "thumb" and w.wagon.name == "fusion-wagon" then shot("thumb", {at.x, at.y - 0.72}, {9, 9}) end
+        end
         game.set_wait_for_screenshots_to_finish()
     elseif tick == 250 then
         for _, w in pairs(storage.wagons) do
