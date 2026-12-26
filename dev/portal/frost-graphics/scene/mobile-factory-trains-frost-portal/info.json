@@ -1,0 +1,8 @@
+{
+  "name": "mobile-factory-trains-frost-portal",
+  "version": "1.0.0",
+  "title": "Mobile Factory Train Suite: Frost Graphics, portal pictures",
+  "author": "wampir",
+  "factorio_version": "2.1",
+  "dependencies": ["mobile-factory-trains-space-age", "mobile-factory-trains-frost-look"]
+}
