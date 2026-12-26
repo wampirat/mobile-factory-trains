@@ -5,7 +5,7 @@ Date: 2026-12-26
     - While a train moves, its machines take no power from electric poles beside the track and give none to buildings there
     - New radar wagons no longer share the signals of their train with all other radars on the planet. Pick a channel in the window of the wagon to link it with other radars on this channel
   Bugfixes:
-    - No wagon can freeze on Aquilo
+    - The recycler wagon no longer freezes on Aquilo
   Optimizations:
     - The mining and pumpjack wagons look for resources once when they are placed and once at each stop
     - The roboport wagon needs less time for many requester chests
