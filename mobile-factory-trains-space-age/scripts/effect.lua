@@ -17,6 +17,7 @@ end
 --   draw     list of the parts in the order in which they are drawn: {name, speed = pictures per tick at a crafting speed of 1,
 --            shift = pictures that the part at the rear end is ahead of the front one, rest = the part stops only at this picture or below}
 --            with = the light lies on moving parts, so it moves exactly as they do
+--            cold = tint while the wagon is frozen, for parts with molten metal in their own pictures
 --            Parts that the graphics call a glow are light, which fades. Others are always there
 --   running  function(unit) that says whether the parts move, or nil for machines that craft
 --   bright   function(unit) that gives the strength of the light, from 0 to 1, or nil for the power
@@ -119,6 +120,10 @@ function effect.new(shared, wagon_name, options)
         local cold = unit.frozen and fx.power == 0 or nil
         if cold ~= fx.cold then
             fx.cold = cold
+            for _, part in ipairs(fx.moving) do
+                local tint = options.draw[part.number].cold
+                if tint then part.object.color = cold and tint or {1, 1, 1} end
+            end
             show(unit)
         end
         if options.pulse then options.pulse(unit) end

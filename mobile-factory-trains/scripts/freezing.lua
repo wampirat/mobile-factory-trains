@@ -8,7 +8,8 @@
 -- A frozen wagon does nothing, but can be pulled. Only accumulators and lightning collectors go on under the frost, as on Aquilo itself. When all locomotives of a train are frozen, it slows down until it stands.
 --
 -- storage.cold[id]       trains: train, carriages, heaters = units, locomotives = entities, stood = it stood in the last round,
---                        brake = true while all its locomotives are frozen, frosted = carriages with frost, or nil, moving
+--                        brake = true while all its locomotives are frozen, frosted = carriages with frost, or nil, moving,
+--                        fading = true while frost comes or goes
 -- storage.cold_rounds[turn][id]  the same, by the tick of their rounds
 -- storage.cold_busy[id]  those that need every tick, because of brake or frosted
 -- storage.carriages[unit number]:
@@ -104,6 +105,7 @@ local function rest(carriage)
 end
 
 local function fade(record)
+    record.fading = nil
     for i = #record.frosted, 1, -1 do
         local carriage = record.frosted[i]
         local frost = carriage.frost
@@ -112,6 +114,7 @@ local function fade(record)
             frost.alpha = goal == 1 and math.min(1, frost.alpha + FADE) or math.max(0, frost.alpha - FADE)
             if frost.object then frost.object.color = {frost.alpha, frost.alpha, frost.alpha, frost.alpha} end
             if frost.alpha == 0 then clear_frost(carriage) end
+            record.fading = true
         end
         if not carriage.frost then table.remove(record.frosted, i) end
     end
@@ -119,8 +122,8 @@ local function fade(record)
 end
 
 -- Keeps the frost on its wagons, in the same way as trains.lua does it with the parts
-local function follow(record, speed, tick)
-    local moving, look = speed ~= 0, tick % LOOK_TICKS == 0
+local function follow(record, speed, look)
+    local moving = speed ~= 0
     for _, carriage in ipairs(record.frosted) do
         local frost, new = carriage.frost, false
         if frost.object and frost.wagon.valid then
@@ -186,6 +189,7 @@ local function look_at_all(id, record)
         end
         if carriage.frost then
             record.frosted = record.frosted or {}
+            if carriage.frost.alpha ~= (carriage.frozen and 1 or 0) then record.fading = true end
             table.insert(record.frosted, carriage)
         end
     end
@@ -405,8 +409,10 @@ function freezing.on_tick(event)
                 train.speed = speed
             end
             if record.frosted then
-                follow(record, speed, tick)
-                if tick % FADE_TICKS == 0 then fade(record) end
+                -- A train that stands needs only a look now and then
+                local look = (tick + id) % LOOK_TICKS == 0
+                if look or speed ~= 0 or record.moving then follow(record, speed, look) end
+                if record.fading and tick % FADE_TICKS == 0 then fade(record) end
             end
         end
     end
