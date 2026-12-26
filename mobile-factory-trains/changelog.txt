@@ -4,6 +4,7 @@ Date: 2026-12-26
   Changes:
     - While a train moves, its machines take no power from electric poles beside the track and give none to buildings there
     - New radar wagons no longer share the signals of their train with all other radars on the planet. Pick a channel in the window of the wagon to link it with other radars on this channel
+    - Players can no longer connect circuit wires to a train. Such a wire stayed when the train left
   Bugfixes:
     - The recycler wagon no longer freezes on Aquilo
     - The mining and pumpjack wagons get the whole bonus of mining productivity at short stops, too
