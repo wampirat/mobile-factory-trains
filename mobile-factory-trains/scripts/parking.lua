@@ -47,7 +47,7 @@ local function park(record, unit)
     unit.moved = true
     unit.fx.last = nil -- too old when it comes back
     beacon.move(unit)
-    if not unit.fx.unseen then overlay.show(unit) end
+    if not unit.fx.unseen then overlay.show(unit, true) end
     if unit.crane then tower.follow(unit, true) end -- the crane belongs over its tower
 end
 

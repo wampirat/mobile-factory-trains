@@ -7,5 +7,5 @@ local EFFECT = {draw = {
 }}
 
 return function(shared)
-    return {inputs = shared.items.for_research, effect = effect.new(shared, "biolab-wagon", EFFECT)}
+    return {inputs = shared.items.for_research, icons = {y = 1.6, packs = {y = 0.4, columns = 6}}, effect = effect.new(shared, "biolab-wagon", EFFECT)}
 end

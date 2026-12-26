@@ -134,5 +134,5 @@ return function(shared)
     end
 
     local picker = {caption = {"mobile-factory-trains-recycler.filters"}, text = {"mobile-factory-trains-recycler.filters-text"}, items = items}
-    return {inputs = inputs, products = true, effect = effect, picker = picker}
+    return {inputs = inputs, products = true, icons = {y = 0.2}, effect = effect, picker = picker}
 end

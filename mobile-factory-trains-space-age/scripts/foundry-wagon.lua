@@ -7,5 +7,5 @@ local EFFECT = {draw = {
 }, smoke = {name = "foundry-wagon-smoke", chimney = {distance = 121, height = 186}, every = 2}}
 
 return function(shared)
-    return {inputs = shared.items.for_recipe, products = true, fluids = true, effect = effect.new(shared, "foundry-wagon", EFFECT)}
+    return {inputs = shared.items.for_recipe, products = true, fluids = true, icons = {y = 1.25}, effect = effect.new(shared, "foundry-wagon", EFFECT)}
 end
