@@ -14,6 +14,7 @@
 --   riders    units whose machine is moved then only now and then: radars and lightning collectors
 --   lag       how far since they were looked at, while the machines are parked
 --   reach     how far the train can go until the next look
+--   calm      while it goes straight on level track: what its first carriage was like, and how far it has gone since, see is_calm
 --   pulses    units whose effect has a pulse, by its interval
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
@@ -37,6 +38,8 @@ local trains = {}
 
 local WORK_TICKS = 15   -- between two rounds of work for a train
 local SLOW_TICKS = 60   -- between two rounds of what can wait: fuel, what has spoiled, and the signals of a moving train
+local PAUSE_TICKS = 30  -- between two exchanges of items with a machine that does not work or that may need them soon
+local QUIET_ROUNDS = 4  -- after so many rounds without a change the signals of a wagon can wait, too
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
@@ -120,6 +123,52 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     end
 end
 
+-- What tells by the first carriage whether the train still goes straight on level track
+local function look_ahead(record, speed)
+    local train = record.train
+    local first = speed > 0 and train.front_stock or train.back_stock
+    local drawn, position = first.draw_data, first.position
+    return drawn.orientation, drawn.height, drawn.position.x - position.x, drawn.position.y - position.y, drawn.slope
+end
+
+-- All parts are at rest on their wagons, see parts.ride. The first carriage comes to every curve and ramp before the others,
+-- so it is enough to look at that one. Ends with the next round of work at the latest
+local function is_calm(record, speed, step)
+    local calm = record.calm
+    if not calm then return false end
+    calm.gone = calm.gone + step
+    if calm.gone < calm.left and game.tick < calm.tick and (speed > 0) == calm.forward then
+        local orientation, height, x, y, slope = look_ahead(record, speed)
+        if slope == 0 and orientation == calm.orientation and height == calm.height and math.abs(x - calm.x) < 0.01 and math.abs(y - calm.y) < 0.01 then return true end
+    end
+    calm.gone = calm.gone - step -- parts.ride counts this one
+    return false
+end
+
+local function end_calm(record)
+    local calm = record.calm
+    if not calm then return end
+    record.calm = nil
+    for _, unit in ipairs(record.units) do
+        if unit.fx.calm then unit.fx.calm.left = unit.fx.calm.left - calm.gone end
+    end
+end
+
+-- After all wagons were looked at in this tick
+local function start_calm(record, speed)
+    local left, tick = math.huge, math.huge
+    for _, unit in ipairs(record.units) do
+        if not unit.exact and not unit.fx.unseen and unit.machine and unit.fx.attached then
+            local own = unit.fx.calm
+            if not own then return end
+            left, tick = math.min(left, own.left), math.min(tick, own.tick)
+        end
+    end
+    local orientation, height, x, y, slope = look_ahead(record, speed)
+    if slope ~= 0 then return end
+    record.calm = {gone = 0, left = left, tick = tick, forward = speed > 0, orientation = orientation, height = height, x = x, y = y}
+end
+
 -- Draws the parts of a wagon as they are now, when it is seen again. Otherwise only what has changed since the last round of work
 local function draw(unit, record, surface)
     local type = wagon_types[unit.name]
@@ -132,29 +181,43 @@ local function draw(unit, record, surface)
     end
 end
 
+-- How many ticks a machine can do without new items and fluids. It has the ingredients of at least 4 crafts, or 2 of some fluids
+local function pause_of(unit, type)
+    local machine, crafts = unit.machine, type.fluids and 1 or 2
+    if type.fuel_inputs or type.drill then return PAUSE_TICKS end
+    if machine.type ~= "assembling-machine" and machine.type ~= "furnace" then return SLOW_TICKS end
+    local recipe = machine.get_recipe()
+    if not recipe or not machine.is_crafting() then return PAUSE_TICKS end
+    local rounds = math.floor(crafts * recipe.energy / machine.crafting_speed * 60 / WORK_TICKS)
+    return math.min(SLOW_TICKS, rounds * WORK_TICKS)
+end
+
 -- Items, fluids, fuel and signals
 local function work(record)
     local stocks, slow = {}, game.tick % SLOW_TICKS < WORK_TICKS
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
+    end_calm(record)
     local fuel_sources, surface, far, upgrade = {}, record.units[1].wagon.surface_index, true, nil
     for _, unit in ipairs(record.units) do
         local type = unit.machine and wagon_types[unit.name]
         if type then
-            if type.drill then
-                if not record.moving then drill.update(unit) end
+            if type.drill and not record.moving then drill.update(unit) end
+            local due = game.tick >= (unit.next_exchange or 0)
+            if due then unit.next_exchange = game.tick + pause_of(unit, type) end
+            if type.drill and due then
                 items.unload(unit.wagon.get_inventory(defines.inventory.cargo_wagon), stocks)
             end
             if type.tower then tower.update(unit) end
-            if type.fluids then fluids.exchange(unit.machine, record.tanks) end
-            for _, inputs in pairs({type.inputs or false, type.fuel_inputs or false}) do
+            if type.fluids and due then fluids.exchange(unit.machine, record.tanks) end
+            for _, inputs in pairs(due and {type.inputs or false, type.fuel_inputs or false} or {}) do
                 local input, wanted
                 if inputs then input, wanted = inputs(unit.machine, unit.wagon) end
                 if input and #wanted > 0 then
                     items.supply(input, wanted, {items.stock_of(unit.wagon), table.unpack(stocks)})
                 end
             end
-            if type.products then items.unload(unit.machine.get_output_inventory(), stocks) end
+            if type.products and due then items.unload(unit.machine.get_output_inventory(), stocks) end
             -- To cargo wagons, and what does not fit there to its own cargo
             if slow then
                 local own = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
@@ -170,10 +233,12 @@ local function work(record)
             end
             if type.effect then draw(unit, record, surface) end
             -- The unit of an upgraded wagon is found by where its pole is, so that must not be far behind
-            if unit.wagon.to_be_upgraded() then upgrade = true end
+            if record.moving and unit.wagon.to_be_upgraded() then upgrade = true end
             if not unit.fx.unseen then far = false end
         end
-        if slow or not record.moving then signals.update(unit) end
+        if slow or not record.moving and (unit.quiet or 0) < QUIET_ROUNDS then
+            unit.quiet = signals.update(unit) and 0 or (unit.quiet or 0) + 1
+        end
     end
     beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
@@ -225,11 +290,14 @@ local function follow(record, speed, leaving)
         if not record.slot then parking.enter(record) end
         record.lag = record.lag + step
         if #record.riders > 0 and record.lag > record.reach then parking.move_riders(record) end
-        if record.far then
+        if record.far or is_calm(record, speed, step) then
             list = record.exact
             if #list == 0 then return end
+        else
+            end_calm(record)
         end
     elseif record.slot then
+        end_calm(record)
         parking.leave(record)
         back = true
     end
@@ -244,6 +312,7 @@ local function follow(record, speed, leaving)
             record.cranes = true
         end
     end
+    if parked and not record.far and not record.calm then start_calm(record, speed) end
 end
 
 -- Cranes that fold or unfold while the train stands

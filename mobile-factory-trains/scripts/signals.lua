@@ -1,6 +1,7 @@
 -- The contents of each wagon as circuit signals, sent by its hidden combinator.
 local signals = {}
 
+-- Returns whether they have changed
 function signals.update(unit)
     local wagon, filters, key = unit.wagon, {}, {}
     local function add(type, name, quality, count)
@@ -16,11 +17,12 @@ function signals.update(unit)
 
     -- Writing the filters is slow, and most wagons have not changed since the last time
     key = table.concat(key, ",")
-    if key == unit.signals then return end
+    if key == unit.signals then return false end
     unit.signals = key
     local behavior = unit.combinator.get_or_create_control_behavior()
     local section = behavior.get_section(1) or behavior.add_section()
     section.filters = filters
+    return true
 end
 
 return signals
