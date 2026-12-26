@@ -6,7 +6,7 @@ FONT = "D:/SteamLibrary/steamapps/common/Factorio/data/core/fonts/TitilliumWeb-B
 L, S = Image.Resampling.LANCZOS, 1152
 base = Image.open(shot).convert("RGB").resize((S, S), L)
 sheet = Image.new("RGB", (640, 860), (49, 48, 49))
-for k, (mod, lines, colour) in enumerate([("mobile-factory-trains-frost-graphics", ("FROST", "GRAPHICS"), (120, 190, 230))]):
+for k, (mod, lines, colour) in enumerate([("mobile-factory-trains-frost-graphics", ("MOBILE FACTORY", "FROST GRAPHICS"), (120, 190, 230))]):
     im = base.copy(); d = ImageDraw.Draw(im)
     for line, y in zip(lines, (215, 945)):
         font = ImageFont.truetype(FONT, round(87 / .69)); b = d.textbbox((0, 0), line, font=font)
