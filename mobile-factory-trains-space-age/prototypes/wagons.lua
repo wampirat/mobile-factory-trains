@@ -138,7 +138,7 @@ return {
   },
   {
     name = "lightning-wagon", base = "cargo-wagon", icon = "lightning-collector", menu = {"power", "g"}, color = {0.3, 0.35, 0.7}, craft_time = 15,
-    preview = {zoom = 1.2, lightning = true},
+    preview = {planet = "fulgora", zoom = 1.2, lightning = true},
     slots = 0,
     ingredients = {item("cargo-wagon", 1), item("lightning-collector", 1), item("copper-cable", 20), item("steel-plate", 10)},
     machines = {machine("lightning-attractor", "lightning-collector", "lightning-wagon")}

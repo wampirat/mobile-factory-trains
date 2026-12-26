@@ -1,7 +1,7 @@
 -- Development-only scene. Run it through dev/shoot.ps1, see dev/README.md.
 -- Opens the entry of every wagon in Factoriopedia and takes two pictures of each, to see that it moves.
 local options = require("options")
-local WAIT = 20 -- ticks for each wagon. The previews have run for two seconds by then. The game stops the scene at about tick 750
+local WAIT = options.wagons and 120 or 20 -- ticks for each wagon, more when only a few were asked for. The previews have run for two seconds by then. The game stops the scene at about tick 750
 local names = {}
 local function list()
     if #names > 0 then return end

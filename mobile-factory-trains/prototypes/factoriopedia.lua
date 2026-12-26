@@ -2,6 +2,7 @@
 --
 -- The simulation runs the script of this mod, so the parts of the wagon move as on a map. preview in the entry of the wagon says what it needs for that,
 -- all fields are optional and counts are kept at that level:
+--   planet    where it stands, Nauvis without it
 --   zoom      of the picture, less than the usual 2 to show more of what is around the wagon
 --   recipe    of its machine
 --   items     in its machine, by name, also fuel and modules
@@ -37,19 +38,23 @@ local SCENE = [[
       for y = oil and 1 or -2, oil and 1 or 3 do put(preview.resource, x, y, {amount = 1000000, force = "neutral"}) end
     end
   end
-  for _, place in pairs(preview.plant and {{-3, -3}, {1, -4}, {5, -3}, {-2, 5}, {3, 5}} or {}) do
-    local plant = put(preview.plant, place[1], place[2], {force = "neutral"})
-    if plant then plant.tick_grown = game.tick + 60 end
+  local function grow()
+    for _, place in pairs({{-3, -3}, {1, -4}, {5, -3}, {-2, 5}, {3, 5}}) do
+      if not surface.find_entities_filtered{name = preview.plant, position = place, radius = 1, limit = 1}[1] then
+        local plant = put(preview.plant, place[1], place[2], {force = "neutral"})
+        if plant then plant.tick_grown = game.tick + 60 end
+      end
+    end
   end
+  if preview.plant then grow() end
   local wagon = put(name, 1, 1, {direction = defines.direction.east, raise_built = true})
 
   -- Beside the picture
   put("substation", 1, 10)
   local power = put("electric-energy-interface", 1, 13)
-  local watts = (preview.load or preview.swing or 0) / 60
   power.electric_buffer_size = 1e8
   power.power_production, power.power_usage = 1e7, 0
-  if preview.load then power.power_production, power.power_usage, power.energy = 0, watts, 0 end
+  if preview.load then power.power_production, power.power_usage, power.energy = 0, preview.load / 60, 0 end
 
   local function keep(entity, items)
     for item, count in pairs(items or {}) do
@@ -97,13 +102,12 @@ local SCENE = [[
   local round = 0
   script.on_nth_tick(240, function()
     round = round + 1
-    if preview.swing then
-      local charging = round %% 2 == 1
-      power.power_production, power.power_usage, power.energy = charging and watts or 0, charging and 0 or watts, 0
-    end
     if preview.enemy then
-      surface.create_entity{name = preview.enemy, position = {round %% 2 == 0 and 14 or -12, round %% 3 * 3 - 4}, force = "enemy"}
+      for _, corpse in pairs(surface.find_entities_filtered{type = "corpse"}) do corpse.destroy() end
+      local enemy = surface.create_entity{name = preview.enemy, position = {round %% 2 == 0 and 14 or -12, round %% 3 * 3 - 4}, force = "enemy"}
+      enemy.commandable.set_command{type = defines.command.attack, target = wagon}
     end
+    if preview.plant and round %% 4 == 0 then grow() end
     if preview.lightning then surface.execute_lightning{name = "lightning", position = {1, 0}} end
     if preview.build then
       for _, old in pairs(surface.find_entities_filtered{name = preview.build}) do old.destroy() end
@@ -112,7 +116,10 @@ local SCENE = [[
   end)
   if preview.swing then
     local machine = surface.find_entities_filtered{name = name .. "-slave", limit = 1}[1]
-    if machine then machine.energy = 6e7 end
+    machine.energy = machine.electric_buffer_size / 2
+    script.on_event(defines.events.on_tick, function(event)
+      if machine.valid then machine.energy = machine.energy + (event.tick %% 480 < 240 and 1 or -1) * preview.swing / 60 end
+    end)
   end
 ]]
 
@@ -129,6 +136,7 @@ function factoriopedia.fill(entity, preview)
   preview = table.deepcopy(preview or {})
   preview.load, preview.swing = in_watts(preview.load), in_watts(preview.swing)
   entity.factoriopedia_simulation = {
+    planet = preview.planet,
     mods = {"mobile-factory-trains"},
     init = SCENE:format(serpent.line(preview, {comment = false}), entity.name),
     init_update_count = 120 -- so that it is at work when the player sees it

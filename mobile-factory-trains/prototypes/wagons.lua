@@ -220,7 +220,7 @@ return {
   },
   {
     name = "defense-wagon", base = "cargo-wagon", icon = "laser-turret", menu = {"support", "f"}, color = {0.7, 0.1, 0.1}, craft_time = 10,
-    preview = {zoom = 0.9, enemy = "small-biter"},
+    preview = {zoom = 0.9, enemy = "medium-biter"},
     slots = 0,
     ingredients = {
       {type = "item", name = "cargo-wagon", amount = 1},
