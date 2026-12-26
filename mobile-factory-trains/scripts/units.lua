@@ -38,6 +38,12 @@ local function each_stack(unit, action)
     end
 end
 
+-- The game links the signals of all radars on a surface, which would mix those of all trains with a radar. Without a channel a radar is linked
+-- to nothing, and the player can pick a channel in its window
+local function set_apart(radar)
+    radar.get_or_create_control_behavior().mode = defines.control_behavior.radar.mode.universe
+end
+
 -- Gives a new machine the settings and contents of the old one. What does not fit stays in the old one
 local function carry_over(old, new)
     if old.type ~= new.type then return end
@@ -112,6 +118,7 @@ function units.get_or_create(wagon, adopted)
             present.direction = hidden.direction_of(wagon)
         else
             unit.machine = hidden.create_machine(wagon.name .. "-slave", wagon)
+            if unit.machine.type == "radar" then set_apart(unit.machine) end
             if present and present.valid then carry_over(present, unit.machine) end
         end
         storage.owners[unit.machine.unit_number] = id
