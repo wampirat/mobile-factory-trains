@@ -39,7 +39,11 @@ function Invoke-Factorio($run, $arguments) {
     if (-not $p.WaitForExit($TimeoutSec * 1000)) { $p.Kill(); $p.WaitForExit(); $why = 'timeout' } elseif ($p.ExitCode) { $why = "exit code $($p.ExitCode)" }
     $lines = @(Get-Content "$($run.Dir)\out.log")
     if ($lines -match 'BENCH FAIL') { $why = 'BENCH FAIL' }
-    if ($why) { $lines | Select-Object -Last 15; Write-Output "RESULT: FAILED ($($run.Name): $why)"; exit 1 }
+    if ($why) { # Write-Host, because the caller keeps the output of this function
+        $lines + @(Get-Content "$($run.Dir)\err.log") | Select-Object -Last 15 | Write-Host
+        Write-Host "RESULT: FAILED ($($run.Name): $why)"
+        exit 1
+    }
     $lines
 }
 
