@@ -7,7 +7,7 @@ description: Prepare a release of Mobile Factory Trains for the mod portal - che
 
 Only the user publishes, on mods.factorio.com. Claude prepares everything and gives a short list of clicks.
 
-The recycler add-on is two more mods, `mobile-factory-trains-recycler` and `mobile-factory-trains-recycler-graphics`, with the same steps and their own versions; the deploy script builds all zips. They go out after the main mod, graphics first, and their tag is `recycler-graphics-v<version>`. The same goes for `mobile-factory-trains-space-age` and `mobile-factory-trains-space-age-graphics`, with the tag `space-age-graphics-v<version>`.
+The recycler add-on is two more mods, `mobile-factory-trains-recycler` and `mobile-factory-trains-recycler-graphics`, with the same steps and their own versions; the deploy script builds all zips. They go out after the main mod, graphics first, and their tag is `recycler-graphics-v<version>`. The same goes for `mobile-factory-trains-space-age` and `mobile-factory-trains-space-age-graphics`, with the tag `space-age-graphics-v<version>`; it needs the recycler add-on, so it goes out after that one.
 
 1. **What is live.** The versions on the portal, without a login:
 
