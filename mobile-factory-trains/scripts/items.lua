@@ -116,8 +116,9 @@ local function move(from, to, name, quality, count)
 end
 items.move = move
 
--- Brings a machine what it wants. stocks = where from: its own wagon, then the others
+-- Brings a machine what it wants. stocks = where from: its own wagon, then the others. Returns whether anything was moved
 function items.supply(input, wanted, stocks)
+    local any = false
     for _, want in ipairs(wanted) do
         local missing = want.count
         for i, stock in ipairs(stocks) do
@@ -125,25 +126,33 @@ function items.supply(input, wanted, stocks)
             stock.contents = stock.contents or stock.inventory.get_contents()
             for _, item in ipairs(stock.contents) do
                 if missing > 0 and item.name == want.name and (not want.quality or item.quality == want.quality) then
-                    missing = missing - move(stock.inventory, input, item.name, item.quality, missing)
+                    local moved = move(stock.inventory, input, item.name, item.quality, missing)
+                    missing = missing - moved
+                    any = any or moved > 0
                 end
             end
             if missing <= 0 then break end
         end
     end
+    return any
 end
 
--- Moves everything that fits from an inventory to the first cargo wagons with space
+-- Moves everything that fits from an inventory to the first cargo wagons with space. Returns whether anything was moved
 function items.unload(source, stocks)
-    if not source or source.is_empty() then return end
+    if not source or source.is_empty() then return false end
+    local any = false
     for i = 1, #source do
         local stack = source[i]
         for _, stock in ipairs(stocks) do
             if not stack.valid_for_read then break end
             local inserted = stock.inventory.insert(stack)
-            if inserted > 0 then stack.count = stack.count - inserted end -- 0 empties the stack
+            if inserted > 0 then
+                stack.count = stack.count - inserted -- 0 empties the stack
+                any = true
+            end
         end
     end
+    return any
 end
 
 return items

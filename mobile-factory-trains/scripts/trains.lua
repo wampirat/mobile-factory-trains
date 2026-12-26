@@ -209,15 +209,16 @@ local function draw(unit, record, surface, away)
     if seen and record.slot and not unit.exact and not type.by_chunk and not type.by_tiles then overlay.show(unit) end
 end
 
--- How many ticks a machine can do without new items and fluids. It has the ingredients of at least 4 crafts, or 2 of some fluids
-local function pause_of(unit, type)
+-- How many ticks a machine can do without new items and fluids. It has the ingredients of at least 4 crafts, or 2 of some fluids.
+-- moved = whether it has just got or given something. If it stands still then, it is so fast that it waits for every round
+local function pause_of(unit, type, moved)
     local machine, crafts = unit.machine, type.fluids and 1 or 2
-    if type.fuel_inputs or type.drill then return PAUSE_TICKS end
+    if type.drill then return moved and 0 or PAUSE_TICKS end
     if machine.type ~= "assembling-machine" and machine.type ~= "furnace" then return SLOW_TICKS end
     local recipe = machine.get_recipe()
-    if not recipe or not machine.is_crafting() then return PAUSE_TICKS end
+    if not recipe or not machine.is_crafting() then return moved and 0 or PAUSE_TICKS end
     local rounds = math.floor(crafts * recipe.energy / machine.crafting_speed * 60 / WORK_TICKS)
-    return math.min(SLOW_TICKS, rounds * WORK_TICKS)
+    return math.min(type.fuel_inputs and PAUSE_TICKS or SLOW_TICKS, rounds * WORK_TICKS)
 end
 
 -- Items, fluids, fuel and signals
@@ -234,20 +235,21 @@ local function work(record)
         if type then
             if type.drill and not record.moving then drill.update(unit) end
             local due = game.tick >= (unit.next_exchange or 0)
-            if due then unit.next_exchange = game.tick + pause_of(unit, type) end
+            local moved = false
             if type.drill and due then
                 items.unload(unit.wagon.get_inventory(defines.inventory.cargo_wagon), stocks)
             end
             if type.tower then tower.update(unit) end
-            if type.fluids and due then fluids.exchange(unit.machine, record.tanks) end
+            if type.fluids and due then moved = fluids.exchange(unit.machine, record.tanks) end
             for _, inputs in pairs(due and {type.inputs or false, type.fuel_inputs or false} or {}) do
                 local input, wanted
                 if inputs then input, wanted = inputs(unit.machine, unit.wagon) end
                 if input and #wanted > 0 then
-                    items.supply(input, wanted, {items.stock_of(unit.wagon), table.unpack(stocks)})
+                    moved = items.supply(input, wanted, {items.stock_of(unit.wagon), table.unpack(stocks)}) or moved
                 end
             end
-            if type.products and due then items.unload(unit.machine.get_output_inventory(), stocks) end
+            if type.products and due then moved = items.unload(unit.machine.get_output_inventory(), stocks) or moved end
+            if due then unit.next_exchange = game.tick + pause_of(unit, type, moved) end
             -- To cargo wagons, and what does not fit there to its own cargo
             if slow then
                 local own = unit.wagon.get_inventory(defines.inventory.cargo_wagon)
