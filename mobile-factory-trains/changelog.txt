@@ -6,6 +6,7 @@ Date: 2026-12-26
     - New radar wagons no longer share the signals of their train with all other radars on the planet. Pick a channel in the window of the wagon to link it with other radars on this channel
   Bugfixes:
     - The recycler wagon no longer freezes on Aquilo
+    - The mining and pumpjack wagons get the whole bonus of mining productivity at short stops, too
   Optimizations:
     - The mining and pumpjack wagons look for resources once when they are placed and once at each stop
     - The roboport wagon needs less time for many requester chests

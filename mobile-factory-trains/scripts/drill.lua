@@ -55,14 +55,15 @@ local function look_for_resources(unit)
     -- A new drill finds its target a few ticks later and starts from zero then, so it gets the progress of the old one here
     if unit.mining_progress and target then
         machine.mining_progress = machine.mining_progress + unit.mining_progress
-        unit.mining_progress = nil
+        machine.bonus_mining_progress = machine.bonus_mining_progress + (unit.bonus_progress or 0)
+        unit.mining_progress, unit.bonus_progress = nil, nil
     end
 
     if not unit.moved then return end
     unit.moved = nil
     if target then
         if in_range(unit, target.position) then return end
-        unit.mining_progress = machine.mining_progress
+        unit.mining_progress, unit.bonus_progress = machine.mining_progress, machine.bonus_mining_progress -- the bonus is that of mining productivity
     elseif not unit.mined then
         return
     end
