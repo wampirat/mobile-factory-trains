@@ -19,7 +19,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File dev/bench.ps1 -Version origi
 - Compare only versions from the same run. A difference inside the ranges in brackets is noise; more `-Rounds` narrow it.
 - The two versions must report the same number of products in the same mode; with much fewer `-Ticks` than the default it can differ a little by the moment of the count. Less time with fewer products is not faster.
 - "Whole game" includes the scene and the engine. Watch it when a change moves work from the script to the engine, such as more teleports or entities. `--benchmark-verbose all` splits the engine's time.
-- No player is there: parts, lights and icons on the screen are not measured, and neither are windows. `dev/shoot.ps1` starts the game with `--benchmark-graphics`, which has a connected player. The Space Age and recycler wagons are not in the scene; add wagons to a copy of it for a question about them.
+- `-View` says where the player looks, because the mod does much less for trains that nobody sees. `away` is the default and what most trains of a large factory are; `screen` has a screen with some of the trains, `all` takes all as seen. A benchmark without any connected player is like `all`: do not measure savings for trains off the screen in one. The player is an imitation in `timer.lua` with only the fields that the mod reads, so add new ones there.
+- Windows and drawing are not measured. `dev/shoot.ps1` starts the game with `--benchmark-graphics`, which has a real connected player. The Space Age and recycler wagons are not in the scene; add wagons to a copy of it for a question about them.
 
 ## Work on it
 

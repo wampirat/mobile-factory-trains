@@ -3,7 +3,7 @@
 --   busy   standing, four machines of each work
 --   idle   standing, with nothing to do
 --   ride   like busy, but every third train moves
--- No player is there, so what the mod does only for a player who looks on is not in the result.
+-- Whether a player looks at them is up to timer.lua.
 local options = require("options")
 local START, STOP = options.warm, options.warm + options.ticks
 local GAP, SPEED = 6, 0.3

@@ -5,10 +5,12 @@ Everything it writes goes to .factorio-test\. The numbers are only good while no
   .\dev\bench.ps1                                   the files of this folder, 200 working trains
   .\dev\bench.ps1 -Version origin/main,.            a commit against the files of this folder (.)
   .\dev\bench.ps1 -Mode busy,idle,ride -Rounds 5    what the trains do, see dev\mobile-factory-trains-bench
+  .\dev\bench.ps1 -View screen                      where the player looks: away from all trains, at a screen with some of them, or at all
 #>
 param(
     [string[]]$Version = @('.'),
     [string[]]$Mode = @('busy'),
+    [ValidateSet('away', 'screen', 'all')][string]$View = 'away',
     [int]$Trains = 200,
     [int]$Rounds = 3,
     [int]$Ticks = 1200,
@@ -57,6 +59,7 @@ $runs = @(foreach ($v in $Version) {
     }
     # The timer goes into the copy
     Copy-Item "$PSScriptRoot\mobile-factory-trains-bench\timer.lua" "$mods\mobile-factory-trains\bench-timer.lua"
+    [IO.File]::WriteAllText("$mods\mobile-factory-trains\bench-view.lua", "return `"$View`"`n")
     $control = "$mods\mobile-factory-trains\control.lua"
     [IO.File]::WriteAllText($control, "require(`"bench-timer`")`n" + [IO.File]::ReadAllText($control), $utf8)
     New-Item -ItemType Junction -Path "$mods\mobile-factory-trains-graphics" -Target "$root\mobile-factory-trains-graphics" | Out-Null
@@ -92,7 +95,7 @@ for ($round = 1; $round -le $Rounds; $round++) {
 function Get-Median($values) { $s = @($values | Sort-Object); $s[[math]::Floor(($s.Count - 1) / 2)] }
 foreach ($run in $runs) {
     if ($run.Script.Count -ne $Rounds) { Write-Output "RESULT: FAILED ($($run.Name): no time in the log)"; exit 1 }
-    Write-Output ('{0}: script {1:0.000} ms per tick ({2:0.000} to {3:0.000}), whole game with the scene {4:0.00} ms; {5}' -f $run.Name, (Get-Median $run.Script),
+    Write-Output ('{0}: script {1:0.000} ms per tick ({2:0.000} to {3:0.000}), whole game with the scene {4:0.00} ms; {5}' -f "$($run.Name), view $View", (Get-Median $run.Script),
         ($run.Script | Measure-Object -Minimum).Minimum, ($run.Script | Measure-Object -Maximum).Maximum, (Get-Median $run.Game), $run.Info)
 }
 Write-Output 'RESULT: OK'
