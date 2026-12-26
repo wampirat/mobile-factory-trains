@@ -1,6 +1,7 @@
 -- Parts that the script draws on top of a wagon, in a higher layer on elevated rails. The parts follow the wagon's height by themselves.
 -- On ramps they take pictures of their own (parts.use_ramps). Parts without them are hidden there, and the picture of the wagon has them in it, at rest.
--- State in unit.fx: parts, level, near, seen, root, still, unseen, ramps, attached, pose, applied, slope (number of the picture on a ramp).
+-- State in unit.fx: parts, level, near, seen, root, still, unseen, ramps, attached, pose, applied, slope (number of the picture on a ramp),
+-- even (ticks in a row in which nothing about the wagon changed) and calm, see parts.ride.
 local hidden = require("scripts.hidden")
 local parts = {}
 
@@ -14,6 +15,8 @@ local AHEAD = 8
 local SEARCH_TICKS = 120
 -- Wagons further than this from what every player looks at are not animated, in tiles
 local VIEW = 150
+-- After so many even ticks a moving wagon is on straight, level track
+local EVEN_TICKS = 5
 -- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
 parts.LOOK_TICKS = 90
 
@@ -33,9 +36,9 @@ end
 -- The game puts the parts by wagon.position and wagon.orientation, but the wagon itself by draw_data, so what is between them has
 -- to be added: x and y for the parts that turn with the wagon, which leave out the usual shift of the picture by themselves,
 -- drawn_x and drawn_y for the upright ones, which do not, and turn, up to 4 degrees in a curve.
-local function pose_of(wagon)
-    local drawn, position = wagon.draw_data, wagon.position
-    local x, y = hidden.slip_of(wagon)
+local function pose_of(wagon, drawn, position)
+    drawn, position = drawn or wagon.draw_data, position or wagon.position
+    local x, y = hidden.slip_of(wagon, drawn, position)
     return {
         x = x, y = y, drawn_x = drawn.position.x - position.x,
         drawn_y = drawn.position.y + drawn.height - position.y + RISE * drawn.slope * math.cos(drawn.orientation * 2 * math.pi),
@@ -96,11 +99,13 @@ local function is_same(a, b)
 end
 
 -- Puts all objects of the wagon where it is drawn. Runs every tick while the wagon moves, and once when it has stopped.
--- Trains move after the scripts, so for a moving one it goes by the last step.
-function parts.align(unit, moving)
+-- Trains move after the scripts, so for a moving one it goes by the last step. drawn, position = of the wagon, when they are known
+function parts.align(unit, moving, drawn, position)
     local fx, wagon = unit.fx, unit.wagon
+    fx.calm = nil
     if not fx.attached then return end
-    local pose, last = pose_of(wagon), fx.pose
+    local pose, last = pose_of(wagon, drawn, position), fx.pose
+    fx.even = moving and last and is_same(pose, last) and (fx.even or 0) + 1 or 0
     fx.pose = moving and pose or nil
     if moving and last then
         local next_pose = {}
@@ -184,8 +189,8 @@ function parts.set_elevated(object, elevated)
 end
 
 -- Whether a level wagon reaches over a ramp. fx.ramps = the last search: where and when it was, and the boxes of the ramps it found
-function parts.is_near_ramp(unit)
-    local p, ramps = unit.wagon.position, unit.fx.ramps
+function parts.is_near_ramp(unit, position)
+    local p, ramps = position or unit.wagon.position, unit.fx.ramps
     if not (ramps and math.abs(p.x - ramps.x) < AHEAD and math.abs(p.y - ramps.y) < AHEAD and game.tick < ramps.tick + SEARCH_TICKS) then
         ramps = {x = p.x, y = p.y, tick = game.tick, boxes = {}}
         unit.fx.ramps = ramps
@@ -233,27 +238,27 @@ function parts.look(unit, surface, position)
         return true, new
     end
     -- What was known of its last step is of no use when it is seen again
-    fx.unseen, fx.pose, fx.still = true, nil, nil
+    fx.unseen, fx.pose, fx.still, fx.calm = true, nil, nil, nil
     return false
 end
 
 -- Takes the drawn objects of this wagon in place of the ones it had. Only those that are switched on, because all of them become visible
 function parts.set(unit, objects)
     local fx = unit.fx
-    fx.parts, fx.level, fx.seen, fx.slope = objects, nil, nil, nil
+    fx.parts, fx.level, fx.seen, fx.slope, fx.calm = objects, nil, nil, nil, nil
     parts.follow(unit)
 end
 
 -- Sets fx.level: 0 on the ground, 1 on elevated rails, -1 on a ramp.
 -- Has to run every tick while the wagon moves, or the parts are missing, doubled or tilted differently than the wagon.
--- moving = true when the wagon is known to move, which saves reading its speed
-function parts.follow(unit, moving)
+-- moving = true when the wagon is known to move, which saves reading its speed. drawn, position = of the wagon, when they are known
+function parts.follow(unit, moving, drawn, position)
     local fx = unit.fx
     if not fx.parts or fx.seen == game.tick then return end
     -- A wagon that stands stays on the ground, the elevated rails or the ramp where it is. fx.still = the tick of the last look at that
     local stands = not moving and unit.wagon.speed == 0
     if stands and fx.level and fx.still and game.tick < fx.still + SEARCH_TICKS then return end
-    local drawn = unit.wagon.draw_data
+    drawn = drawn or unit.wagon.draw_data
     -- Scripts run before the trains move, so the picture shows the next slope. Its square root changes evenly at the ends of a ramp
     local root = math.sqrt(math.abs(drawn.slope))
     local before = fx.seen == game.tick - 1 and fx.root or root
@@ -262,7 +267,7 @@ function parts.follow(unit, moving)
     local ahead = math.max(0, 2 * root - before)
     local level = ahead * ahead < FLAT and (drawn.height > 0.5 and 1 or 0) or -1
     -- The game draws the part of a level wagon that reaches over the foot of a ramp once more, above the normal layers
-    local near = level == 0 and parts.is_near_ramp(unit)
+    local near = level == 0 and parts.is_near_ramp(unit, position)
     local slope, turned
     if level < 0 then slope, turned = slope_picture(drawn.orientation, drawn.slope < 0 and -ahead * ahead or ahead * ahead) end
     if level == fx.level and near == fx.near and slope == fx.slope then return end
@@ -278,6 +283,32 @@ function parts.follow(unit, moving)
             parts.set_elevated(object, level ~= 0 or near)
         end
     end
+end
+
+-- parts.align and parts.follow for a wagon that moves by so many tiles per tick, with less work on straight, level track: there
+-- nothing has to be moved, because the parts follow their wagon by themselves. fx.calm = {orientation, height, left, tick} while it is there.
+-- left = tiles that it can go until it may be near a ramp, and tick = until when nobody can have built one there
+function parts.ride(unit, step, with_ramps)
+    local fx, wagon = unit.fx, unit.wagon
+    if not fx.attached and not fx.parts then return end
+    local drawn, calm, tick = wagon.draw_data, fx.calm, game.tick
+    if calm then
+        calm.left = calm.left - step
+        if calm.left > 0 and tick < calm.tick and drawn.slope == 0 and drawn.orientation == calm.orientation and drawn.height == calm.height then return end
+        fx.seen, fx.root = tick - 1, 0
+    end
+    local position = wagon.position
+    parts.align(unit, true, drawn, position)
+    if with_ramps then parts.follow(unit, true, drawn, position) end
+    local ramps = fx.ramps
+    if (fx.even or 0) < EVEN_TICKS or drawn.slope ~= 0 or with_ramps and fx.parts and fx.level < 0 then return end
+    local left, until_tick = AHEAD, tick + SEARCH_TICKS
+    if with_ramps and fx.parts and fx.level == 0 then
+        if not ramps or #ramps.boxes > 0 then return end
+        left = AHEAD - math.max(math.abs(position.x - ramps.x), math.abs(position.y - ramps.y))
+        until_tick = ramps.tick + SEARCH_TICKS
+    end
+    fx.calm = {orientation = drawn.orientation, height = drawn.height, left = left, tick = until_tick}
 end
 
 -- How far a ramp moves a point above the middle of the wagon, in x and y, for hidden entities that draw themselves on top of it.

@@ -185,11 +185,9 @@ local function work(record)
 end
 
 -- What is drawn on a moving wagon whose machine is parked
-local function follow_parts(unit)
+local function follow_parts(unit, step)
     local effect = not unit.fx.unseen and unit.machine and wagon_types[unit.name].effect
-    if not effect then return end
-    parts.align(unit, true)
-    if effect.move then parts.follow(unit, true) end
+    if effect then parts.ride(unit, step, effect.move) end
 end
 
 -- Moves what is hidden in a wagon after it. passing = as in place_machine. Returns whether its crane is still on the way
@@ -241,7 +239,7 @@ local function follow(record, speed, leaving)
 
     for _, unit in ipairs(list) do
         if parked and not unit.exact then
-            follow_parts(unit)
+            follow_parts(unit, step)
         elseif follow_machine(unit, record, speed, leaving, parked and unit.fx.unseen, move_poles) then
             record.cranes = true
         end
