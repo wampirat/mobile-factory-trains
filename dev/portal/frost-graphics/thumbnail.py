@@ -8,7 +8,7 @@ base = Image.open(shot).convert("RGB").resize((S, S), L)
 sheet = Image.new("RGB", (640, 860), (49, 48, 49))
 for k, (mod, lines, colour) in enumerate([("mobile-factory-trains-frost-graphics", ("MOBILE FACTORY", "FROST GRAPHICS"), (120, 190, 230))]):
     im = base.copy(); d = ImageDraw.Draw(im)
-    for line, y in zip(lines, (215, 945)):
+    for line, y in zip(lines, (138, 1014)):
         font = ImageFont.truetype(FONT, round(87 / .69)); b = d.textbbox((0, 0), line, font=font)
         d.text(((S - b[2] - b[0]) / 2, y - (b[1] + b[3]) / 2), line, font=font, fill=(244, 238, 224), stroke_width=10, stroke_fill=(28, 24, 20))
     d.rectangle((0, 0, S - 1, S - 1), outline=(28, 24, 20), width=44)
