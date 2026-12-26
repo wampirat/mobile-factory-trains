@@ -49,6 +49,16 @@ function hidden.create_machine(name, wagon, direction, position)
     return hidden.create(name, wagon, direction or hidden.direction_of(wagon), wagon.quality, position)
 end
 
+-- A frozen machine does nothing. The second tower of an agricultural wagon has nothing to do anyway, and its crane has to be moved
+function hidden.set_frozen(machine, frozen)
+    local travelling = machine.name:find("-travelling", 1, true) ~= nil
+    machine.disabled_by_script = frozen and not travelling or false
+    local diode, status = defines.entity_status_diode, nil
+    if frozen then status = {diode = diode.red, label = {"entity-status.frozen"}}
+    elseif travelling then status = {diode = diode.yellow, label = {"mobile-factory-trains.drill-stopped"}} end
+    machine.custom_status = status
+end
+
 -- Puts another machine in place of the present one, for changes that the game allows only to a new entity
 function hidden.replace_machine(unit, name)
     local old = unit.machine
@@ -76,6 +86,7 @@ function hidden.replace_machine(unit, name)
     storage.owners[old.unit_number] = nil
     storage.owners[new.unit_number] = unit.id
     wires.connect_unit(unit)
+    if unit.frozen then hidden.set_frozen(new, true) end
     return old, new -- the caller destroys the old one
 end
 

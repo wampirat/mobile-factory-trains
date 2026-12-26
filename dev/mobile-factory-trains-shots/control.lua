@@ -47,8 +47,8 @@ end
 
 script.on_init(function()
     local names = {}
-    for name in pairs(prototypes.get_entity_filtered{{filter = "type", type = {"cargo-wagon", "fluid-wagon"}}}) do
-        if options.wagons and options.wagons[name] or not options.wagons and prototypes.entity[name .. "-slave"] then names[#names + 1] = name end
+    for name in pairs(prototypes.get_entity_filtered{{filter = "type", type = {"cargo-wagon", "fluid-wagon", "locomotive", "artillery-wagon"}}}) do
+        if options.wagons and options.wagons[name] or not options.wagons and (options.frozen or prototypes.entity[name .. "-slave"]) then names[#names + 1] = name end
     end
     table.sort(names)
     for name in pairs(options.wagons or {}) do
@@ -58,14 +58,14 @@ script.on_init(function()
     local tracks = options.elevated and ELEVATED or LEVEL
     local width, block = COLUMNS * CELL_X, 2 * CELL_Y
     local height = #names * block
-    local surface = game.create_surface("shots", {width = width + 64, height = height + 64, default_enable_all_autoplace_controls = false,
+    local surface = options.frozen and game.planets.aquilo.create_surface() or game.create_surface("shots", {width = width + 64, height = height + 64, default_enable_all_autoplace_controls = false,
         autoplace_settings = {entity = {treat_missing_as_default = false}, decorative = {treat_missing_as_default = false}}})
     surface.request_to_generate_chunks({0, 0}, math.ceil((math.max(width, height) / 2 + 32) / 32))
     surface.force_generate_chunk_requests()
     surface.always_day = true
     local tiles = {}
     for x = -width / 2 - 20, width / 2 + 20 do
-        for y = -height / 2 - 20, height / 2 + 20 do tiles[#tiles + 1] = {name = "dirt-4", position = {x, y}} end
+        for y = -height / 2 - 20, height / 2 + 20 do tiles[#tiles + 1] = {name = options.frozen and "refined-concrete" or "dirt-4", position = {x, y}} end
     end
     surface.set_tiles(tiles)
     for _, e in pairs(surface.find_entities()) do e.destroy() end
@@ -92,13 +92,14 @@ script.on_event(defines.events.on_tick, function(event)
             if machine and event.tick == 10 then feed(wagon, machine) elseif machine then feed.keep(wagon, machine, 5e4) end
         end
     end
-    if event.tick == 120 then -- time for scripts and animations to start
+    local at = options.frozen and 360 or 120 -- time for scripts and animations to start, or for the frost to come
+    if event.tick == at then
         for name, position in pairs(storage.views) do
             game.take_screenshot{surface = storage.surface, position = position, zoom = options.zoom, path = name .. ".png",
                 resolution = {COLUMNS * CELL_X * 32 * options.zoom, 2 * CELL_Y * 32 * options.zoom}, show_entity_info = false, force_render = true, daytime = options.night and 0.5 or 0}
         end
         game.set_wait_for_screenshots_to_finish()
-    elseif event.tick == 180 then
+    elseif event.tick == at + 60 then
         log("SHOT DONE")
     end
 end)

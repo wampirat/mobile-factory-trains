@@ -165,4 +165,8 @@ function mining.pulse(unit)
     end
 end
 
+function mining.moving(unit) return {unit.fx.objects.drill} end
+
+function mining.above_frost(unit) local o = unit.fx.objects return {o.ore1, o.ore2, o.second1, o.second2, o.belt1, o.belt2, o.beltmix1, o.beltmix2} end
+
 return mining

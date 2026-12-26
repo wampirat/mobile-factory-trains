@@ -33,6 +33,7 @@ foreach ($folder in $graphics, $recycler[1], $spaceAge[1], (Find-Mod 'mobile-fac
     & "$PSScriptRoot\check-graphics.ps1" -Graphics $folder
     if ($LASTEXITCODE) { Write-Output 'RESULT: FAILED (graphics files)'; exit 1 }
 }
+$frost = Find-Mod 'mobile-factory-trains-frost-graphics'
 $variants = if ($Variant -eq 'all') { 'base', 'recycler', 'space-age' } else { , $Variant }
 $ticks = @{ smoke = 2310; cases = 4410; planets = 3020 }
 $tests = if ($Test -eq 'all') { 'smoke', 'cases', 'planets' } else { , $Test }
@@ -55,7 +56,7 @@ $runs = foreach ($v in $variants) { foreach ($t in $tests) {
     $dir = Join-Path $root ".factorio-test\$prefix$v-$t"
     New-Item -ItemType Directory -Force "$dir\mods" | Out-Null
     Get-ChildItem "$dir\mods" -Directory | ForEach-Object { $_.Delete() } # links of the last run
-    $own = @($modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-$t") + @(if ($v -ne 'base') { $recycler }) + @(if ($v -eq 'space-age') { $spaceAge })
+    $own = @($modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-$t") + @(if ($v -ne 'base') { $recycler }) + @(if ($v -eq 'space-age') { $spaceAge + $frost })
     foreach ($src in $own) {
         New-Item -ItemType Junction -Path "$dir\mods\$(Split-Path $src -Leaf)" -Target $src | Out-Null
     }

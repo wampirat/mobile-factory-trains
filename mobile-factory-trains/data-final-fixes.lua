@@ -35,3 +35,52 @@ add_falling("stone-particle") -- for ores that have none
 for _, resource in pairs(data.raw.resource) do
   if resource.minable and resource.minable.mining_particle then add_falling(resource.minable.mining_particle) end
 end
+
+-- For trains on planets where buildings freeze, see scripts/freezing.lua
+local FROST = "mobile-factory-trains-frost-graphics"
+local KINDS = {"locomotive", "cargo-wagon", "fluid-wagon", "artillery-wagon"}
+-- What stands for a carriage, as {type, name}. The game heats neither trains nor chests, so locomotives and cargo wagons get LEAST
+local BUILDINGS = {["fluid-wagon"] = {"storage-tank", "storage-tank"}, ["artillery-wagon"] = {"artillery-turret", "artillery-turret"}}
+local LEAST = 50000 -- watts, also for machines that do not freeze as buildings
+-- The ore and the fuel in these lie on the frost
+local OPEN = {["mining-wagon"] = true, ["tender-wagon"] = true}
+local SHIFT = 3 -- tiles, see parts.use_frost
+
+local function watts_of(building)
+  local source = building and data.raw[building[1]] and data.raw[building[1]][building[2]]
+  return source and source.heating_energy and util.parse_energy(source.heating_energy) * 60 or 0
+end
+
+local buildings = {} -- by the name of the wagon, from prototypes/hidden.lua
+for _, group in pairs(data.raw) do
+  for name, prototype in pairs(group) do
+    if prototype.heated_like then
+      buildings[name] = prototype.heated_like
+      prototype.heated_like = nil
+    end
+  end
+end
+
+local cold = false
+for _, planet in pairs(data.raw.planet) do cold = cold or planet.entities_require_heating end
+if mods[FROST] and cold then
+  local sprites = require("prototypes.sprites")
+  local own = {} -- wagons of add-ons that have their frost in another mod
+  for _, prototype in pairs(data.raw["mod-data"]) do
+    if prototype.data_type == "mobile-factory-trains-wagon" then own[prototype.data.wagon] = prototype.data.frost end
+  end
+  local heating, frost = {}, {}
+  for _, kind in ipairs(KINDS) do
+    for name in pairs(data.raw[kind]) do
+      heating[name] = math.max(LEAST, watts_of(buildings[name .. "-slave"] or BUILDINGS[kind]))
+      local mod = own[name] or "__" .. FROST .. "__"
+      local found, sheets = pcall(require, mod .. ".graphics.entity." .. name .. ".frost")
+      if found then
+        local shift = OPEN[name] and -SHIFT or SHIFT
+        data:extend(sprites.frost(name, sheets, shift, mod))
+        frost[name] = {slopes = sheets.slope.directions, shift = shift}
+      end
+    end
+  end
+  data:extend({{type = "mod-data", name = "mobile-factory-trains-freezing", data = {heating = heating, frost = frost}}})
+end

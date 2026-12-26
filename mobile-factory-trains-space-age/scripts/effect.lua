@@ -9,6 +9,7 @@ local effect = {}
 function effect.burns(unit)
     local fuel, last = unit.machine.burner.remaining_burning_fuel, unit.fx.fuel
     unit.fx.fuel = fuel
+    if unit.heating then return true end -- its heat warms the train, see freezing.lua of the main mod
     return last ~= nil and fuel ~= last and unit.machine.status == defines.entity_status.working
 end
 
@@ -76,6 +77,12 @@ function effect.new(shared, wagon_name, options)
         if unit.fx.moving then return end
         create(unit)
         show(unit)
+    end
+
+    function result.moving(unit)
+        local objects = {}
+        for i, part in ipairs(unit.fx.moving) do objects[i] = part.object end
+        return objects
     end
 
     function result.pulse(unit)

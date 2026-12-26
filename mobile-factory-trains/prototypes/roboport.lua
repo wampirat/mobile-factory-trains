@@ -59,6 +59,7 @@ end
 function roboport.machine()
   return hidden.machine("electric-energy-interface", "electric-energy-interface", "roboport-wagon", {
     selectable_in_game = false,
+    heated_like = {"roboport", "roboport"},
     gui_mode = "none",
     energy_source = {type = "electric", usage_priority = "secondary-input", buffer_capacity = "3MJ", input_flow_limit = "5MW"},
     energy_usage = "0W", energy_production = "0W"

@@ -6,9 +6,13 @@ local WAGONS = {
     "heating-tower-wagon", "fusion-wagon", "lightning-wagon"
 }
 
--- Some of the main mod, whose machines freeze as buildings
-local MAIN_WAGONS = {
-    "assembler-wagon", "furnace-wagon", "chemical-wagon", "refinery-wagon", "centrifuge-wagon", "beacon-wagon", "radar-wagon", "defense-wagon", "mining-wagon", "pumpjack-wagon"
+-- All that can freeze
+local FREEZING = {
+    "locomotive", "cargo-wagon", "fluid-wagon", "artillery-wagon", "tender-wagon", "burner-wagon", "furnace-wagon", "assembler-wagon-1",
+    "assembler-wagon-2", "assembler-wagon", "centrifuge-wagon", "beacon-wagon", "power-plant-wagon", "reactor-wagon", "accumulator-wagon",
+    "roboport-wagon", "defense-wagon", "lab-wagon", "refinery-wagon", "chemical-wagon", "radar-wagon", "mining-wagon", "pumpjack-wagon",
+    "recycler-wagon", "foundry-wagon", "electromagnetic-wagon", "biochamber-wagon", "cryogenic-wagon", "big-mining-wagon",
+    "heating-tower-wagon", "fusion-wagon", "lightning-wagon"
 }
 
 local surface
@@ -59,6 +63,21 @@ local function plants(x) return surface.find_entities_filtered{name = "yumako-tr
 local function drive(wagon, speed)
     wagon.train.manual_mode = true
     wagon.train.speed = speed
+end
+
+-- Whether these are frozen: their machines are switched off and there is frost on them
+local function check_frozen(wagons, wanted)
+    local frost = {}
+    for _, object in pairs(rendering.get_all_objects("mobile-factory-trains")) do
+        local target = object.target and object.target.entity
+        if target and object.type == "animation" and object.animation == target.name .. "-frost" then frost[target.unit_number] = true end
+    end
+    for _, wagon in ipairs(wagons) do
+        local machine = hidden(wagon)
+        local off = machine and machine.disabled_by_script
+        local ok = (frost[wagon.unit_number] or false) == wanted and (not machine or machine.type == "container" or off == wanted)
+        check(wagon.name .. (wanted and " is frozen" or " is not frozen"), ok, {frost = frost[wagon.unit_number] or false, off = off, status = machine and status_of(machine)})
+    end
 end
 
 local CASES = {
@@ -313,31 +332,152 @@ local CASES = {
             check("lightning charges the accumulator wagon", c.stored > 1e6, c.stored)
             check("also while moving", c.moving > 0, c.moving)
         end},
-    {name = "cold of Aquilo", ticks = 300, planet = "aquilo",
+    {name = "Aquilo: everything freezes without heat", ticks = 420, planet = "aquilo",
         build = function(x, c)
             track(x) power(x, 0)
             c.wagons = {}
-            for i, name in ipairs(WAGONS) do
-                if name ~= "biolab-wagon" and name ~= "agricultural-wagon" then c.wagons[#c.wagons + 1] = put(name, x, -38 + i * 7) end
+            local y = -38
+            for _, name in ipairs(FREEZING) do
+                if y > 34 then break end
+                c.wagons[#c.wagons + 1] = put(name, x, y)
+                y = y + 7
             end
             c.building = put("foundry", x - 8, 0)
         end,
         check = function(c)
             check("a building freezes", c.building.frozen)
-            for _, wagon in ipairs(c.wagons) do check(wagon.name .. " does not", not hidden(wagon).frozen) end
+            check_frozen(c.wagons, true)
         end},
-    {name = "cold of Aquilo, other wagons", ticks = 300, planet = "aquilo",
+    {name = "Aquilo: the other wagons freeze", ticks = 420, planet = "aquilo",
         build = function(x, c)
             track(x) power(x, 0)
             c.wagons = {}
-            for i, name in ipairs(MAIN_WAGONS) do
-                c.wagons[i] = put(name, x, -38 + i * 7)
+            for i = 12, #FREEZING do c.wagons[#c.wagons + 1] = i <= 22 and put(FREEZING[i], x, -38 + (i - 12) * 7) or nil end
+        end,
+        check = function(c) check_frozen(c.wagons, true) end},
+    {name = "Aquilo: the rest of the wagons freeze", ticks = 420, planet = "aquilo",
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagons = {}
+            for i = 23, #FREEZING do c.wagons[#c.wagons + 1] = put(FREEZING[i], x, -38 + (i - 23) * 7) end
+        end,
+        check = function(c) check_frozen(c.wagons, true) end},
+    {name = "Aquilo: a frozen machine does nothing", ticks = 600, planet = "aquilo",
+        build = function(x, c)
+            track(x)
+            c.wagons = {}
+            for i, name in ipairs({"power-plant-wagon", "assembler-wagon", "accumulator-wagon", "beacon-wagon", "roboport-wagon", "defense-wagon", "lab-wagon"}) do
+                c.wagons[name] = put(name, x, -38 + i * 7)
             end
-            c.building = put("foundry", x - 8, 0)
+            c.load = load_of(x, -31, 1e6)
+            put("medium-electric-pole", x + 2, -29)
+            hidden(c.wagons["power-plant-wagon"]).insert{name = "coal", count = 5}
+            hidden(c.wagons["assembler-wagon"]).set_recipe("iron-gear-wheel")
+            hidden(c.wagons["assembler-wagon"]).insert{name = "iron-plate", count = 50}
+            cargo(c.wagons["roboport-wagon"]).insert{name = "construction-robot", count = 10}
         end,
         check = function(c)
-            check("a building freezes", c.building.frozen)
-            for _, wagon in ipairs(c.wagons) do check(wagon.name .. " does not", not hidden(wagon).frozen) end
+            local plant = hidden(c.wagons["power-plant-wagon"])
+            check("the generator burns nothing", plant.get_item_count("coal") == 5, plant.get_item_count("coal"))
+            check("and gives no power", c.load.energy == 0, c.load.energy)
+            check("the assembler makes nothing", hidden(c.wagons["assembler-wagon"]).products_finished == 0)
+            check("the roboport is closed", c.wagons["roboport-wagon"].logistic_cell == nil)
+            check("the robots are in the wagon", cargo(c.wagons["roboport-wagon"]).get_item_count("construction-robot") == 10)
+            for name, wagon in pairs(c.wagons) do log("SMOKE INFO status of " .. name .. ": " .. tostring(status_of(hidden(wagon)))) end
+        end},
+    {name = "Aquilo: a locomotive heats its train", ticks = 3000, planet = "aquilo",
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.locomotive, c.wagon, c.guns = put("locomotive", x, -20), put("assembler-wagon", x, -13), put("artillery-wagon", x, -6)
+            c.roboport = put("roboport-wagon", x, 1)
+            c.train = {c.locomotive, c.wagon, c.guns, c.roboport}
+        end,
+        each = function(c, tick)
+            if tick == 300 then
+                check_frozen(c.train, true)
+                check("artillery does not aim", not c.guns.artillery_auto_targeting)
+                c.locomotive.burner.inventory.insert{name = "coal", count = 5} -- 20 MJ: 4 carriages to about 60 degrees
+            end
+            if tick == 900 then
+                check_frozen(c.train, false)
+                check("artillery aims again", c.guns.artillery_auto_targeting)
+                check("the roboport is open", c.roboport.logistic_cell ~= nil)
+                check("the coal is burnt", c.locomotive.burner.inventory.is_empty())
+            end
+        end,
+        check = function(c)
+            check_frozen({c.wagon, c.guns, c.roboport}, true)
+        end},
+    {name = "Aquilo: a train of the game", ticks = 900, planet = "aquilo",
+        build = function(x, c)
+            track(x)
+            c.locomotive, c.wagon = put("locomotive", x, -10), put("cargo-wagon", x, -3)
+            c.locomotive.burner.inventory.insert{name = "coal", count = 50}
+        end,
+        check = function(c)
+            local left = c.locomotive.burner.inventory.get_item_count("coal")
+            -- 2 carriages: 17 MJ to 100 degrees, then 100 kW for the rest of 15 seconds
+            check("burns fuel for heat while it stands", left >= 43 and left <= 46, left)
+            check_frozen({c.locomotive, c.wagon}, false)
+        end},
+    {name = "Aquilo: a frozen train stops, frozen wagons roll", ticks = 700, planet = "aquilo",
+        build = function(x, c)
+            track(x)
+            c.locomotive, c.wagon = put("locomotive", x, -30), put("cargo-wagon", x, -23)
+        end,
+        each = function(c, tick)
+            if tick == 300 then
+                c.from = c.wagon.position.y
+                drive(c.wagon, c.wagon.train.front_stock == c.locomotive and -0.25 or 0.25)
+            end
+            if tick == 330 then c.speed = math.abs(c.wagon.train.speed) end
+        end,
+        check = function(c)
+            local way = math.abs(c.wagon.position.y - c.from)
+            check("slows down", c.speed and c.speed < 0.22 and c.speed > 0.1, c.speed)
+            check("and stands", c.wagon.train.speed == 0 and way > 5 and way < 25, way)
+        end},
+    {name = "Aquilo: heat pipes beside a train", ticks = 900, planet = "aquilo",
+        build = function(x, c)
+            track(x)
+            c.near, c.far = put("assembler-wagon", x, -20), put("assembler-wagon", x, 20)
+            c.pipes = {}
+            for y = -22, -18 do
+                c.pipes[#c.pipes + 1] = put("heat-pipe", x + 1.5, y + 0.5)
+                c.pipes[#c.pipes].temperature = 500
+            end
+        end,
+        each = function(c, tick)
+            if tick == 899 then c.temperature = c.pipes[3].temperature end
+        end,
+        check = function(c)
+            check_frozen({c.near}, false)
+            check_frozen({c.far}, true)
+            check("the pipes give their heat", c.temperature < 499 and c.temperature > 400, c.temperature)
+        end},
+    {name = "Aquilo: wagons that heat", ticks = 900, planet = "aquilo",
+        build = function(x, c)
+            track(x)
+            c.trains = {}
+            for i, entry in ipairs({{"reactor-wagon", "uranium-fuel-cell"}, {"heating-tower-wagon", "coal"}}) do
+                local y = -35 + (i - 1) * 40
+                local locomotive, heater = put("locomotive", x, y), put(entry[1], x, y + 7)
+                locomotive.burner.inventory.insert{name = "coal", count = 50}
+                cargo(heater).insert{name = entry[2], count = 10} -- on its way through the frozen wagon
+                c.trains[i] = {locomotive = locomotive, heater = heater, fuel = entry[2], all = {locomotive, heater, put("foundry-wagon", x, y + 14)}}
+            end
+        end,
+        each = function(c, tick)
+            if tick == 300 then
+                for _, train in ipairs(c.trains) do train.coal = train.locomotive.burner.inventory.get_item_count("coal") end
+            end
+        end,
+        check = function(c)
+            for _, train in ipairs(c.trains) do
+                check_frozen(train.all, false)
+                local coal = train.locomotive.burner.inventory.get_item_count("coal")
+                check(train.heater.name .. " heats in place of the locomotive", coal == train.coal, {train.coal, coal})
+            end
         end},
     {name = "where wagons can be built", ticks = 1,
         build = function(_, c)

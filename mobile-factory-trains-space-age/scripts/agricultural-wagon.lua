@@ -2,7 +2,7 @@
 local effect = require("__mobile-factory-trains-space-age__.scripts.effect")
 
 -- The lamps of the greenhouses are on whenever the tower could work
-local function powered(unit) return not unit.crane and unit.machine.energy > 0 end
+local function powered(unit) return not unit.crane and not unit.frozen and unit.machine.energy > 0 end
 local EFFECT = {draw = {
     {"fan", speed = 0.6}, {"glow"}
 }, running = powered}

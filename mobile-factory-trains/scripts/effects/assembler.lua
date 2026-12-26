@@ -45,7 +45,7 @@ function assembler.pulse(unit)
     local fx, machine = unit.fx, unit.machine
     if not fx.gauge then return end
     local lamps, recipe = 0, machine.get_recipe()
-    if recipe then
+    if recipe and not unit.frozen then
         local progress = machine.crafting_progress
         if fx.speed > 0 and recipe.energy < machine.crafting_speed then progress = 1 end
         lamps = math.floor(progress * LEVELS + 0.5)
@@ -60,5 +60,7 @@ function assembler.pulse(unit)
     if lamps > 0 then shown[#shown + 1] = fx.gauge end
     parts.set(unit, shown)
 end
+
+function assembler.moving(unit) return unit.fx.moving end
 
 return assembler

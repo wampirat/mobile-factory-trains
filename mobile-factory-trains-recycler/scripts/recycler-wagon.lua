@@ -129,6 +129,8 @@ return function(shared)
         parts.set(unit, shown)
     end
 
+    function effect.moving(unit) return {unit.fx.works, unit.fx.jaws[1], unit.fx.jaws[2]} end
+
     function effect.pulse(unit)
         if unit.fx.running then parts.puff(unit, "recycler-wagon-smoke", points.chimney) end
     end

@@ -288,4 +288,15 @@ function sprites.reactor_effects()
   }
 end
 
+-- What scripts/freezing.lua draws over a frozen carriage, on level track and on ramps. shift as in parts.use_frost
+function sprites.frost(name, sheets, shift, mod)
+  local slope = table.deepcopy(sheets.slope)
+  slope.shift[2] = slope.shift[2] - shift
+  local body = sheets.body.directions
+  return {
+    part(name, "frost", sheets.body, 1, nil, body ~= 128 and body or nil, mod),
+    part(name, "frost-ramp", slope, 1, {apply_projection = false}, slope.directions, mod)
+  }
+end
+
 return sprites

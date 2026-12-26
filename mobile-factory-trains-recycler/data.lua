@@ -50,6 +50,6 @@ data:extend({
   -- Tells the script of the main mod about the wagon, see its scripts/wagon-types.lua
   {
     type = "mod-data", name = WAGON, data_type = "mobile-factory-trains-wagon",
-    data = {wagon = WAGON, module = "__mobile-factory-trains-recycler__.scripts.recycler-wagon"}
+    data = {wagon = WAGON, module = "__mobile-factory-trains-recycler__.scripts.recycler-wagon", frost = GRAPHICS}
   }
 })
