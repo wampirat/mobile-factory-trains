@@ -19,8 +19,10 @@ function items.for_recipe(machine)
     local needs = recipes.get(recipe)
     local crafts = math.max(CRAFTS, math.ceil(machine.crafting_speed * CRAFT_TICKS / 60 / needs.time))
     for _, ingredient in ipairs(needs.items) do
-        local count = ingredient.amount * crafts - input.get_item_count({name = ingredient.name, quality = quality})
-        if count > 0 then wanted[#wanted + 1] = {name = ingredient.name, quality = quality.name, count = count} end
+        local full = ingredient.amount * crafts
+        local count = full - input.get_item_count({name = ingredient.name, quality = quality})
+        -- Each delivery costs time, whatever its size. So there is none while the machine has half of it
+        if count > full / 2 then wanted[#wanted + 1] = {name = ingredient.name, quality = quality.name, count = count} end
     end
     return input, wanted
 end

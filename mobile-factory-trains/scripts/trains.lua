@@ -21,6 +21,8 @@
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 --   always    true if one of its effects also needs its pulse while nobody sees it
 --   stopped   the tick of its last stop
+--   changed   the tick of the last round of work in which something changed, or nil if the next round has to be a full one
+--   counts    how much is in each wagon, once nothing has changed for long, see is_idle
 --   woken     the tick in which the game last said that it starts or stops
 -- storage.awake[id] has the records that are looked at in every tick. A train that stands is not among them: the game says when it goes on.
 -- storage.rounds[turn][id] has all records, by the tick of their rounds of work.
@@ -48,6 +50,7 @@ local trains = {}
 local WORK_TICKS = 15   -- between two rounds of work for a train
 local SLOW_TICKS = 60   -- between two rounds of what can wait: fuel, what has spoiled, and the signals of a moving train
 local LONG_TICKS = 300  -- between two exchanges with a machine that needs that long for what it is making and has the ingredients for more
+local IDLE_TICKS = 600  -- after so long without a change a train only counts what is in its wagons, until that changes
 local PAUSE_TICKS = 30  -- between two exchanges of items with a machine that does not work or that may need them soon
 local QUIET_ROUNDS = 4  -- after so many rounds without a change the signals of a wagon can wait, too, but not at a station
 local CARRIAGE = 7      -- tiles from one carriage to the next
@@ -108,7 +111,7 @@ end
 function trains.on_changed_state(event)
     local record = storage.trains[event.train.id]
     if record and storage.awake then
-        record.woken = event.tick
+        record.woken, record.changed = event.tick, nil
         storage.awake[event.train.id] = record
     end
 end
@@ -116,7 +119,16 @@ end
 -- The player may have changed what the machine makes
 function trains.on_settings(entity)
     local unit = entity and entity.valid and units.of(entity)
-    if unit then unit.next_exchange = nil end
+    if unit then
+        unit.next_exchange = nil
+        trains.end_idle(unit)
+    end
+end
+
+-- The next round of its train is a full one
+function trains.end_idle(unit)
+    local record = unit.wagon.valid and storage.trains[unit.wagon.train.id]
+    if record then record.changed = nil end
 end
 
 -- adopted = units from before the update, by the unit number of their wagon
@@ -257,7 +269,7 @@ local function draw(unit, record, surface, away)
     if seen and record.slot and not unit.exact and not type.by_chunk and not type.by_tiles then overlay.show(unit, new) end
 end
 
--- How many ticks a machine can do without new items and fluids. It has the ingredients of at least 4 crafts, or 2 of some fluids.
+-- How many ticks a machine can do without new items and fluids, and whether it is making something. It has the ingredients of at least 2 crafts.
 -- The game does not say when a machine has finished something, but how far it is. So one with enough for the next craft is left alone until then,
 -- unless a player has its window open and could pick another recipe.
 -- moving = whether the train moves, ready = whether it has all that it wants, and moved = whether it has just got or given something. If it stands still then, it is so fast that it waits for every round
@@ -270,15 +282,44 @@ local function pause_of(unit, type, moved, moving, ready)
     local ticks = recipes.get(recipe).time / machine.crafting_speed * 60
     if ready and ticks > SLOW_TICKS and not type.fuel_inputs and not unit.watched then
         local left = math.ceil((1 - machine.crafting_progress) * ticks) + 1
-        if left > SLOW_TICKS then return math.min(left, LONG_TICKS) end
+        if left > SLOW_TICKS then return math.min(left, LONG_TICKS), true end
     end
     local rounds = math.floor(crafts * ticks / WORK_TICKS)
-    return math.min(type.fuel_inputs and PAUSE_TICKS or SLOW_TICKS, rounds * WORK_TICKS)
+    return math.min(type.fuel_inputs and PAUSE_TICKS or SLOW_TICKS, rounds * WORK_TICKS), true
+end
+
+-- How much is in each wagon. Nothing for trains with wagons that take what they need from outside
+local function counts_of(record)
+    local counts = {}
+    for i, unit in ipairs(record.units) do
+        local type, wagon = unit.machine and wagon_types[unit.name], unit.wagon
+        if type and (type.tower or type.robots or type.drill) or unit.watched then return end
+        counts[i] = wagon.type == "fluid-wagon" and wagon.get_fluid_count() or wagon.get_item_count()
+    end
+    return counts
+end
+
+-- Whether nothing has changed for long and the train is on nobody's screen, so that this round of work can be left out.
+-- Counting is much cheaper than a full round. One item in place of another is seen in the next slow round
+local function is_idle(record, tick)
+    if not (record.counts and record.changed and record.far) or tick - record.changed < IDLE_TICKS then return false end
+    local front = record.train.front_stock
+    if not parts.is_away(front.surface_index, front.position, record.length) then return false end
+    local counts = counts_of(record)
+    if not counts then return false end
+    for i, count in ipairs(counts) do
+        if count ~= record.counts[i] then
+            record.changed = nil
+            return false
+        end
+    end
+    return true
 end
 
 -- Items, fluids, fuel and signals. early = this is not the train's turn, but it has just stopped
 local function work(record, early)
     local stocks, slow = {}, game.tick % SLOW_TICKS < WORK_TICKS
+    local changed = record.moving or early ~= nil or not record.changed
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
     end_calm(record)
@@ -309,7 +350,12 @@ local function work(record, early)
                 end
             end
             if type.products and due then moved = items.unload(unit.machine.get_output_inventory(), stocks) or moved end
-            if due then unit.next_exchange = game.tick + pause_of(unit, type, moved, record.moving, ready) end
+            if due then
+                local pause, crafting = pause_of(unit, type, moved, record.moving, ready)
+                unit.next_exchange = game.tick + pause
+                -- The game says that a machine still makes what does not fit into its output
+                changed = changed or moved or crafting and unit.machine.status ~= defines.entity_status.full_output
+            end
             -- To cargo wagons, and what does not fit there to its own cargo
             if slow then
                 own = own or items.stock_of(unit.wagon)
@@ -332,12 +378,19 @@ local function work(record, early)
             stock = own
         end
         if slow or at_station or not record.moving and (unit.quiet or 0) < QUIET_ROUNDS then
-            unit.quiet = signals.update(unit, stock or nil) and 0 or (unit.quiet or 0) + 1
+            local new = signals.update(unit, stock or nil)
+            changed = changed or new
+            unit.quiet = new and 0 or (unit.quiet or 0) + 1
         end
     end
     beacon.update(record)
     if #fuel_sources > 0 then fuel.distribute(fuel_sources, record.burners) end
     record.far = far
+    if changed then
+        record.changed, record.counts = game.tick, nil
+    elseif game.tick - record.changed >= IDLE_TICKS then
+        record.counts = counts_of(record)
+    end
     if record.slot then
         parking.choose(record)
         if slow then parking.update(record) end
@@ -465,7 +518,7 @@ function trains.on_tick(event)
             elseif record.train.speed ~= 0 then
                 storage.awake[id] = record -- another mod moves it, which the game does not say
             end
-            work(record)
+            if storage.awake[id] or tick % SLOW_TICKS < WORK_TICKS or not is_idle(record, tick) then work(record) end
         end
     end
 end

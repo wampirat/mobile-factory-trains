@@ -1,6 +1,7 @@
 -- Windows. A click on a wagon of this mod opens its machine. The machine's window gets a button for the wagon itself:
 -- one that opens its cargo, or on the pumpjack wagon, which has none, one that empties it. The window of the cargo gets one that leads back.
 -- A wagon with a picker also shows the filters of its cargo as buttons in the machine's window, see wagon-types.lua.
+local trains = require("scripts.trains")
 local units = require("scripts.units")
 local wagon_types = require("scripts.wagon-types")
 
@@ -146,6 +147,7 @@ function gui.on_opened(event)
         close_panels(player)
         add_panels(player, unit)
         unit.watched, unit.next_exchange = true, nil
+        trains.end_idle(unit)
     end
 end
 
@@ -154,7 +156,12 @@ function gui.on_closed(event)
     if not entity then return end
     close_panels(game.get_player(event.player_index))
     local unit = entity.valid and units.of(entity)
-    if unit then unit.watched, unit.next_exchange = nil, nil end
+    if not unit then return end
+    unit.watched, unit.next_exchange = nil, nil
+    for _, player in pairs(game.connected_players) do
+        if player.index ~= event.player_index and player.opened == unit.machine then unit.watched = true end
+    end
+    trains.end_idle(unit)
 end
 
 function gui.on_click(event)
