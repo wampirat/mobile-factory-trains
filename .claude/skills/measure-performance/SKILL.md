@@ -17,7 +17,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File dev/bench.ps1 -Version origi
 
 - Nothing else may work on the PC: no other game, render or test, also of other threads. The script refuses to start beside a game or a render. Ask the coordinator for a quiet time if a thread is busy.
 - Compare only versions from the same run. A difference inside the ranges in brackets is noise; more `-Rounds` narrow it.
-- The two versions must report the same number of products in the same mode. Less time with fewer products is not faster.
+- The two versions must report the same number of products in the same mode; with much fewer `-Ticks` than the default it can differ a little by the moment of the count. Less time with fewer products is not faster.
 - "Whole game" includes the scene and the engine. Watch it when a change moves work from the script to the engine, such as more teleports or entities. `--benchmark-verbose all` splits the engine's time.
 - No player is there: parts, lights and icons on the screen are not measured, and neither are windows. `dev/shoot.ps1` starts the game with `--benchmark-graphics`, which has a connected player. The Space Age and recycler wagons are not in the scene; add wagons to a copy of it for a question about them.
 
