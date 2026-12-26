@@ -49,6 +49,21 @@ local function park(record, unit)
     if unit.crane then tower.follow(unit, true) end -- the crane belongs over its tower
 end
 
+-- A pin that a player sets on a wagon may be on its hidden machine, and would lead to the parking. It is put on the wagon before
+-- machines go there. A player can only pin a machine that is with its wagon, so nobody has to look for pins at other times
+local function move_pins()
+    for _, player in ipairs(game.connected_players) do
+        for _, pin in pairs(player.get_pins()) do
+            local targets, changed = pin.targets, false
+            for i, entity in pairs(targets) do
+                local unit = entity.valid and units.of(entity)
+                if unit and unit.wagon.valid and entity ~= unit.wagon then targets[i], changed = unit.wagon, true end
+            end
+            if changed then pin.targets = targets end
+        end
+    end
+end
+
 local function is_enemy_near(unit, speed)
     local wagon = unit.wagon
     local distance = unit.machine.prototype.attack_parameters.range * RANGE + READY + math.abs(speed) * WORK_TICKS
@@ -63,7 +78,7 @@ end
 
 -- Decides anew which machines stay with their wagons, and puts them there or on the parking. Runs in every round of work
 function parking.choose(record)
-    local speed, used, exact = record.train.speed, {}, {}
+    local speed, used, exact, looked = record.train.speed, {}, {}, false
     for _, player in ipairs(game.connected_players) do
         for _, entity in pairs({used_by(player)}) do
             local unit = entity.valid and units.of(entity)
@@ -80,6 +95,10 @@ function parking.choose(record)
                 exact[#exact + 1] = unit
                 if not unit.exact then record.travelled = math.huge end -- its pole comes along at once
             elseif unit.exact and not (type.by_chunk or type.by_tiles) then
+                if not looked then
+                    move_pins()
+                    looked = true
+                end
                 park(record, unit)
             end
             unit.exact = stays and true or nil
@@ -118,20 +137,6 @@ function parking.enter(record)
         if type and not (type.by_chunk or type.by_tiles) then unit.exact = true elseif not type then park(record, unit) end
     end
     parking.choose(record)
-end
-
--- A pin that a player sets on a wagon may be on its hidden machine, and would lead to the parking then. It is put on the wagon
-function parking.move_pins()
-    for _, player in ipairs(game.connected_players) do
-        for _, pin in pairs(player.get_pins()) do
-            local targets, changed = pin.targets, false
-            for i, entity in pairs(targets) do
-                local unit = entity.valid and units.of(entity)
-                if unit and unit.wagon.valid and entity ~= unit.wagon then targets[i], changed = unit.wagon, true end
-            end
-            if changed then pin.targets = targets end
-        end
-    end
 end
 
 -- A radar covers whole chunks around its own, so it shows the same wherever it is in this chunk. It is moved, with its pole, when

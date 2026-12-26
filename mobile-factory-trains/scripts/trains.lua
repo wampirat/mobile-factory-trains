@@ -256,7 +256,6 @@ end
 
 function trains.on_tick(event)
     local turn = event.tick % WORK_TICKS
-    if event.tick % SLOW_TICKS == 0 then parking.move_pins() end
     for id, record in pairs(storage.trains) do
         if record.train.valid then
             local speed = record.train.speed
