@@ -45,16 +45,16 @@ def picture(folder, n, ramp):
 
 
 def save(sheet, path):
-    """Saves with a 256 colour palette."""
+    """Saves with 32 colours: in frost nobody sees the difference, and all wagons with 256 would be too big for the mod portal."""
     with tempfile.TemporaryDirectory() as tmp:
         raw, res = os.path.join(tmp, "in"), os.path.join(tmp, "out")
         with open(raw, "wb") as f:
             f.write(sheet.tobytes())
-        subprocess.run([os.path.abspath(quant), raw, res], check=True)
+        subprocess.run([os.path.abspath(quant), raw, res, "32"], check=True)
         data = read(res)
     im = Image.frombytes("P", sheet.size, data[1024:])
-    im.putpalette(b"".join(data[i:i + 3] for i in range(0, 1024, 4)))
-    im.save(path, optimize=True, transparency=data[3:1024:4])
+    im.putpalette(b"".join(data[i:i + 3] for i in range(0, 128, 4)))
+    im.save(path, optimize=True, transparency=data[3:128:4])
 
 
 def pack(suffix, folder, count, ramp):

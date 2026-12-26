@@ -392,7 +392,7 @@ int main(int c, char** v) {
   fluid = !strcmp(v[1], "pumpjack-wagon");
   // body: canvas 480 x 448, wagon origin at (240, 310), and a shadow of 400 x 224 at half resolution, origin at (140, 110)
   // motion: PHASES canvases of 48 x 112 stacked in one file, origin at (24, 160)
-  if (mode == "frost") return frosted(out, fr, ss, th);
+  if (mode == "frost" || mode == "ramp-frost") return frosted(out, fr, ss, th);
   iconOnly = mode == "icon"; part = mode == "body" ? BODY : mode == "motion" ? MOTION : WHOLE;
   float zoom = iconOnly ? 2 : 1;
   int W = 480 * zoom, Hh = 448 * zoom, ox = 240, oy = 310, phases = 1;
