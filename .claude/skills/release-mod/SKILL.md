@@ -16,7 +16,7 @@ The recycler add-on is two more mods, `mobile-factory-trains-recycler` and `mobi
    curl -s https://mods.factorio.com/api/mods/mobile-factory-trains-graphics/full
    ```
 
-   "Mod not found" means that it was never published.
+   "Mod not found" means that it was never published. The answer can be old for more than five minutes after a release, so before you say that something is missing ask the user to look at the page.
 2. **State of main.** Release only what is merged. Ask about open branches that the changelog or the description already counts on.
 3. **Versions**, by the rules in `dev/README.md`. Both `info.json` files are newer than the portal, each has its entry in `changelog.txt`, and the main mod asks for the graphics version that its code needs. If the graphics did not change since their last release, only the main mod is released. Several unpublished versions can go out as the last one; keep all their entries.
 4. **Tests:** all of `dev/test.ps1`, and pictures with `dev/shoot.ps1`, level and `-Elevated`.
@@ -27,9 +27,9 @@ The recycler add-on is two more mods, `mobile-factory-trains-recycler` and `mobi
    powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/deploy-mod/deploy.ps1 -ModsDir .factorio-test\release
    ```
 
-   It refuses graphics that changed under a published version. Delete `.factorio-test\release` afterwards.
+   It refuses graphics that changed under a published version. Copy what goes out to `publish` in the main folder for the user, and delete `.factorio-test\release` afterwards. No file and no zip may contain the user's email address or a path from their PC.
 6. **Portal page.** The description, summary and pictures are in `dev/portal`. Those of the other mods are in its folders `graphics`, `recycler`, `recycler-graphics`, `space-age` and `space-age-graphics`. The text must describe exactly the released version: compare it with the changelog since the live one. Its pictures are links to a fixed commit on GitHub. Never delete or rewrite that commit, and after new pictures push first, then change the links.
-7. **Give the user** the two zip paths and the order: graphics mod first, then the main mod, because it cannot be installed without the graphics; then the description, summary and gallery picture.
+7. **Give the user** the zip paths and the order: graphics mod first, then the main mod, because it cannot be installed without the graphics; then the description, summary and gallery picture.
 8. **After they say it is published,** check step 1 again, then tag the commit of the graphics and push the tag: `graphics-v<version>`.
 
 Do not write to players or answer in the portal's discussion. Offer the user a draft instead.

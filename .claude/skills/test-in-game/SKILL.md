@@ -11,6 +11,7 @@ The scripts start their own game with their own mods, saves and settings in `.fa
 |---|---|
 | Lua or prototypes | `dev/test.ps1` (`-Variant base` and `-Test cases` run less) |
 | Graphics, positions, layers, effects | `dev/shoot.ps1` and `dev/shoot.ps1 -Elevated` |
+| Work in every tick, or for many wagons | `dev/bench.ps1`, skill `measure-performance` |
 | Moving parts, ramps | the ride scene: a working wagon drives up ramps, command in `dev/README.md` |
 
 ```powershell
@@ -32,7 +33,16 @@ The tests do not cover the GUI or looks. In the standard screenshots machines ha
 - have the folder name equal to its mod name, and log `SHOT DONE` some ticks after its last screenshot;
 - log `SHOT FAIL <why>` for whatever went wrong, for example when `create_entity` returns nil;
 - create a mining wagon after the ore under it, because a drill looks for ore only when it is created;
-- set the train's speed again every tick, with `manual_mode = true`, to move it without fuel.
+- set the train's speed again every tick, with `manual_mode = true`, to move it without fuel. Switch `manual_mode` off and on once before, or the mod follows the train only from its next round of work;
+- refill `energy` of the hidden machines every tick if there is no generator, because their buffer lasts about one;
+- find a hidden machine while the train stands. During the ride it is on the parking, far from its wagon.
+
+Traps when checking rules:
+
+- `is_crafting()` stays true while the output is full, only the status `full_output` tells it. Log `products_finished` to prove that a machine works.
+- `is_connected_to_electric_network` is false without a power source in the network; `#electric_networks == 0` tells that no pole reaches the machine.
+- With the same version number `on_configuration_changed` does not run, so new fields of `storage` are missing in a save made before the change.
+- A check that something does not happen needs a control beside it where it must happen.
 
 Useful for looks: `draw_data.slope` is not 0 on a ramp and `draw_data.height` is above 0 on a bridge.
 

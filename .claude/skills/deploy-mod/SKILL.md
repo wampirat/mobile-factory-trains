@@ -12,7 +12,7 @@ description: Package the current versions of the Mobile Factory Trains mod, the 
    powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/deploy-mod/deploy.ps1
    ```
 
-   It builds `<name>_<version>.zip` of all four mods, copies them to `%APPDATA%\Factorio\mods`, each graphics mod before the mod that needs it, and compares the hashes. The graphics are packed and copied only when their files changed since the last time. It leaves other versions alone.
+   It builds `<name>_<version>.zip` of every mod, copies them to `%APPDATA%\Factorio\mods`, each graphics mod before the mod that needs it, and compares the hashes. The graphics are packed and copied only when their files changed since the last time. It leaves other versions alone.
 3. If it says Factorio is running, ask the user to close the game. Never close it yourself.
 4. If it says that the graphics changed since a released version, raise the version in the graphics mod's `info.json` and `changelog.txt` as described in `dev/README.md`, then run it again.
 5. Tell the user which versions were copied, and pass on what the script says about the mod being disabled or pinned to another version. They change that in the game's Mods menu. Do not edit `mod-list.json`.

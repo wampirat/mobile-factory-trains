@@ -9,7 +9,8 @@ Factorio mod with wagons that work as machines. Each wagon is a cargo or fluid w
 - Target: Factorio 2.1.28 and newer. Check every API use in the docs of the installed game, `doc-html\*.json` in the Factorio folder, not from memory.
 - After changing the mod, test it with the `test-in-game` skill. `dev/README.md` describes the development setup.
 - Player-visible changes go into `changelog.txt`, and new texts into both `locale/en` and `locale/pl`.
-- Skills: `new-wagon` for a wagon from idea to pull request, `wagon-graphics` for looks and animation, `test-in-game`, `deploy-mod` to copy the mod into the user's game, `release-mod` for the mod portal. Only the user publishes.
+- Skills: `new-wagon` for a wagon from idea to pull request, `wagon-graphics` for looks and animation, `test-in-game`, `measure-performance` for the time that the scripts take, `deploy-mod` to copy the mod into the user's game, `release-mod` for the mod portal. Only the user publishes.
 - Several threads work here at once, each in its own worktree in `.claude/worktrees`. Do not switch the branch of the main folder. Before a merge fetch main and check that the version number is still free.
 - Saves from older versions of the mod need no migration code.
+- The user is `wampir` everywhere. Commit with the name and address in the git config of this repository, and put no other personal data into files, commits or zips.
 - Keep the disk tidy: delete drafts, raw frames and test output when the work is merged.
