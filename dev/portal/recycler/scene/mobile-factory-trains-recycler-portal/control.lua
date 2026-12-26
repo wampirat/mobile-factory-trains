@@ -60,10 +60,9 @@ script.on_event(defines.events.on_tick, function(event)
         shot("wagon", {wagon.x, wagon.y - 0.7}, {9, 5.5})
         shot("night", {wagon.x, wagon.y - 0.7}, {9, 5.5}, 0.5)
         shot("diagonal", {diagonal.x, diagonal.y - 0.7}, {9, 5.5})
-        shot("thumb", {wagon.x, wagon.y - 0.66}, {9.4, 9.4})
         -- The middle of the picture of a wagon that points southeast is 0.82 tiles above its position
         local drawn = storage.wagons.diagonal.draw_data.position
-        shot("thumb-diagonal", {drawn.x, drawn.y - 0.82}, {9, 9})
+        shot("thumb", {drawn.x, drawn.y - 0.82}, {9, 9})
     end
     if tick == 390 then game.set_wait_for_screenshots_to_finish() end
     if tick == 400 then
