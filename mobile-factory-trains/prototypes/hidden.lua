@@ -71,6 +71,7 @@ function hidden.copy(type, source, name)
   entity.minable = nil
   entity.surface_conditions = nil -- those of the wagon count
   entity.next_upgrade, entity.fast_replaceable_group = nil, nil
+  entity.heating_energy = nil -- a train has no heat pipes, so nothing in it freezes on Aquilo
   entity.water_reflection = nil
   entity.integration_patch = nil
   entity.quality_indicator_scale = 0 -- the wagon has its own

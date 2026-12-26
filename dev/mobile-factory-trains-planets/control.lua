@@ -6,6 +6,11 @@ local WAGONS = {
     "heating-tower-wagon", "fusion-wagon", "lightning-wagon"
 }
 
+-- Some of the main mod, whose machines freeze as buildings
+local MAIN_WAGONS = {
+    "assembler-wagon", "furnace-wagon", "chemical-wagon", "refinery-wagon", "centrifuge-wagon", "beacon-wagon", "radar-wagon", "defense-wagon", "mining-wagon", "pumpjack-wagon"
+}
+
 local surface
 
 local function check(name, ok, detail)
@@ -314,6 +319,19 @@ local CASES = {
             c.wagons = {}
             for i, name in ipairs(WAGONS) do
                 if name ~= "biolab-wagon" and name ~= "agricultural-wagon" then c.wagons[#c.wagons + 1] = put(name, x, -38 + i * 7) end
+            end
+            c.building = put("foundry", x - 8, 0)
+        end,
+        check = function(c)
+            check("a building freezes", c.building.frozen)
+            for _, wagon in ipairs(c.wagons) do check(wagon.name .. " does not", not hidden(wagon).frozen) end
+        end},
+    {name = "cold of Aquilo, other wagons", ticks = 300, planet = "aquilo",
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagons = {}
+            for i, name in ipairs(MAIN_WAGONS) do
+                c.wagons[i] = put(name, x, -38 + i * 7)
             end
             c.building = put("foundry", x - 8, 0)
         end,
