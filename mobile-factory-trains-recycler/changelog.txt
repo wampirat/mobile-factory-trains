@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.0.2
+Date: 2026-12-26
+  Changes:
+    - The icons of a moving recycler wagon in Alt mode are where they are while it stands, with version 1.8.1 of the main mod
+---------------------------------------------------------------------------------------------------
 Version: 1.0.1
 Date: 2026-12-24
   Features:

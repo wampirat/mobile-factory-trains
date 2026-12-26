@@ -18,7 +18,8 @@
 --             They are the icons_positioning of the machine
 --   effect    module that draws the moving parts, all functions but update are optional:
 --               update(unit, train)  when the wagon is new, then every 15 ticks
---               move(unit, moving)   every tick while the train moves, and once when it has stopped
+--               move(unit, moving)   every tick while the train moves, and once when it has stopped. While the machine is parked,
+--                                    parts.ride does this work instead
 --               pulse(unit)          every PULSE_TICKS ticks
 --             While no player looks at the wagon only move is called, and only with places_machine, but pulse also with always = true in the module.
 --             It keeps its state in unit.fx, which is emptied when the mod is updated.
