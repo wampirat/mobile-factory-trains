@@ -16,6 +16,7 @@ All wagons of a train work together:
 * **Fluids:** machines that need fluids use the fluid wagons of the train.
 * **Power:** the whole train is one electric network. One generator wagon can supply every machine in it.
 * **Circuit network:** the machines of the train share one circuit network, which also carries the contents of every wagon.
+* **Outside connections:** while the train stands, its accumulators can trade power with electric poles beside the track. A radar wagon can link the signals of its train with other radars on the channel that you pick.
 
 ### 🏁 Your first factory train
 
@@ -34,8 +35,8 @@ Each wagon is unlocked by research and crafted from an ordinary wagon and the ma
 
 * **Tender wagon:** carries fuel and hands it out to the locomotives, burner smelting wagons and power plant wagons of its train. Its open bins show which fuel it has and how much is left.
 * **Power plant wagon:** burns ordinary fuel and gives the train up to 1 MW.
-* **Nuclear reactor wagon:** gives 10 MW from uranium fuel cells, without water. Each reactor wagon coupled directly to it adds another 100%. It heats up under load, and above 900 °C it explodes if it is destroyed.
-* **Accumulator wagon:** stores 100 MJ for the train. Next to an electric pole it charges from your grid and can also give power back to it.
+* **Nuclear reactor wagon:** gives 10 MW from uranium fuel cells, without water, and heats the train on Aquilo. Each reactor wagon coupled directly to it adds another 100%. It heats up under load, and above 900 °C it explodes if it is destroyed.
+* **Accumulator wagon:** stores 100 MJ for the train. While the train stands next to an electric pole it charges from your grid and can also give power back to it.
 
 ### 🏭 Production
 
@@ -63,9 +64,32 @@ Both work only while the train stands on level track on the ground, not on ramps
 
 ---
 
+## ❄️ Trains freeze on Aquilo
+
+With the mod **[Mobile Factory Train Suite: Frost Graphics](https://mods.factorio.com/mod/mobile-factory-trains-frost-graphics)** trains need heat on Aquilo, by the same rules as buildings. This is for all trains there, also those without a wagon of this mod.
+
+* **Heat from fuel:** locomotives heat their train and burn more fuel for it. Reactor wagons do this in their place as long as they have fuel.
+* **Heat from outside:** a train that stands also takes heat from heat pipes, reactors and heating towers beside it.
+* **Without heat:** frozen wagons do not work, but can be pulled. Accumulator wagons go on. A train whose locomotives are all frozen slows down until it stands. Put fuel into it, and it thaws.
+
+You can switch this off in the mod settings.
+
+![A train with frost on its wagons](https://raw.githubusercontent.com/wampirat/mobile-factory-trains/c495a39b880432294194391cd1a951de62deee2b/dev/portal/frost-graphics/images/train.jpg)
+
+---
+
+## 🧩 Add-ons
+
+* **[Space Age](https://mods.factorio.com/mod/mobile-factory-trains-space-age):** ten more wagons with the machines of Space Age, from the foundry to the fusion reactor.
+* **[Recycler](https://mods.factorio.com/mod/mobile-factory-trains-recycler):** a wagon that recycles on the move.
+
+---
+
 ## 🎬 Made to be watched
 
 Every wagon has its own graphics. Drills turn, pumpjacks nod, robot arms and pistons move, furnaces glow, chimneys smoke, and the ore, fuel and fluids on board are visible in their own colours. The wagons also stay animated on ramps and elevated rails.
+
+Factoriopedia shows every wagon at work, with the data of its machine. Rails, trains and wagons have their own tab in the crafting menu.
 
 ---
 
@@ -74,6 +98,7 @@ Every wagon has its own graphics. Drills turn, pumpjacks nod, robot arms and pis
 * Factorio **2.1.28** or newer.
 * The mod **Mobile Factory Train Suite: Graphics**. The game downloads it together with this mod.
 * Space Age is not required, but the mod works with it.
+* **Mobile Factory Train Suite: Frost Graphics** is optional. Trains freeze on Aquilo only with it.
 * **Elevated Rails** and **Quality** are optional. With Quality, better wagons have more health and cargo space, and the machines inside them improve as well.
 * Languages: English and Polish.
 
