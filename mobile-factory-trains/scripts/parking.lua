@@ -120,6 +120,20 @@ function parking.enter(record)
     parking.choose(record)
 end
 
+-- A pin that a player sets on a wagon may be on its hidden machine, and would lead to the parking then. It is put on the wagon
+function parking.move_pins()
+    for _, player in ipairs(game.connected_players) do
+        for _, pin in pairs(player.get_pins()) do
+            local targets, changed = pin.targets, false
+            for i, entity in pairs(targets) do
+                local unit = entity.valid and units.of(entity)
+                if unit and unit.wagon.valid and entity ~= unit.wagon then targets[i], changed = unit.wagon, true end
+            end
+            if changed then pin.targets = targets end
+        end
+    end
+end
+
 -- A radar covers whole chunks around its own, so it shows the same wherever it is in this chunk. It is moved, with its pole, when
 -- its wagon is in another one. A lightning collector has a round area, so it is moved after type.by_tiles.
 -- Nobody has to look at them until the train has gone as far as the first of them can wait
