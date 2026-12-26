@@ -21,8 +21,9 @@
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
 --   always    true if one of its effects also needs its pulse while nobody sees it
 --   stopped   the tick of its last stop
--- storage.awake[id] has the records that are looked at in every tick. A train that waits at a station or a signal is not among them:
--- the game says when it goes on. storage.rounds[turn][id] has all records, by the tick of their rounds of work.
+--   woken     the tick in which the game last said that it starts or stops
+-- storage.awake[id] has the records that are looked at in every tick. A train that stands is not among them: the game says when it goes on.
+-- storage.rounds[turn][id] has all records, by the tick of their rounds of work.
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
 local beacon = require("scripts.beacon")
 local drill = require("scripts.drill")
@@ -49,10 +50,6 @@ local PAUSE_TICKS = 30  -- between two exchanges of items with a machine that do
 local QUIET_ROUNDS = 4  -- after so many rounds without a change the signals of a wagon can wait, too, but not at a station
 local CARRIAGE = 7      -- tiles from one carriage to the next
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
-local WAITS = {         -- from these states a train only goes on with an event. One with a driver can also be moved by scripts, without any
-    [defines.train_state.wait_station] = true, [defines.train_state.wait_signal] = true, [defines.train_state.destination_full] = true,
-    [defines.train_state.no_path] = true, [defines.train_state.no_schedule] = true
-}
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
 -- passing = true on the way while no player looks at the train: it gets its direction later
@@ -103,7 +100,10 @@ end
 -- A train starts, stops or is driven by hand
 function trains.on_changed_state(event)
     local record = storage.trains[event.train.id]
-    if record and storage.awake then storage.awake[event.train.id] = record end
+    if record and storage.awake then
+        record.woken = event.tick
+        storage.awake[event.train.id] = record
+    end
 end
 
 -- adopted = units from before the update, by the unit number of their wagon
@@ -395,6 +395,13 @@ local function on_stopped(record, early)
     for _, unit in ipairs(record.units) do unit.next_exchange = nil end -- what is loaded right after the stop is taken in the next round
 end
 
+-- A crane has to be folded before the train leaves, and a train on its way can stand for a moment before it moves
+local function may_sleep(record, tick)
+    local train = record.train
+    return train.speed == 0 and not (record.moving or record.towers or record.cranes) and tick - (record.woken or 0) >= WORK_TICKS
+        and train.state ~= defines.train_state.on_the_path
+end
+
 function trains.on_tick(event)
     if not storage.awake then trains.prepare() end
     local tick, turn = event.tick, event.tick % WORK_TICKS
@@ -410,12 +417,9 @@ function trains.on_tick(event)
             elseif record.cranes or leaving then
                 follow_cranes(record, leaving)
             end
-            if speed == 0 then
-                if was_moving then
-                    record.stopped = tick
-                    on_stopped(record, id % WORK_TICKS ~= turn)
-                end
-                if not record.towers and WAITS[train.state] then storage.awake[id] = nil end
+            if speed == 0 and was_moving then
+                record.stopped = tick
+                on_stopped(record, id % WORK_TICKS ~= turn)
             end
         else
             forget(id)
@@ -425,6 +429,11 @@ function trains.on_tick(event)
         if not record.train.valid then
             forget(id)
         elseif record.stopped ~= tick then
+            if storage.awake[id] then
+                if may_sleep(record, tick) then storage.awake[id] = nil end
+            elseif record.train.speed ~= 0 then
+                storage.awake[id] = record -- another mod moves it, which the game does not say
+            end
             work(record)
         end
     end
