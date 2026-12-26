@@ -206,7 +206,7 @@ local function draw(unit, record, surface, away)
         parts.align(unit, record.moving)
         parts.follow(unit)
     end
-    if record.slot and not unit.exact and not type.by_chunk and not type.by_tiles then overlay.show(unit) end
+    if seen and record.slot and not unit.exact and not type.by_chunk and not type.by_tiles then overlay.show(unit) end
 end
 
 -- How many ticks a machine can do without new items and fluids. It has the ingredients of at least 4 crafts, or 2 of some fluids
