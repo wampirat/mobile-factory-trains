@@ -13,8 +13,7 @@ local REACH = 3.5
 local AHEAD = 8
 -- Ramps can be built later, so a search counts for this many ticks
 local SEARCH_TICKS = 120
--- Wagons further than this from what every player looks at are not animated, in tiles, even if a player could see them
-local VIEW = 150
+-- Only wagons on the screen of a player are animated.
 -- Tiles around the screen of a player that count as seen: the length of a wagon with its smoke, and the way of a fast train until the next look
 local MARGIN = 28
 local TILE = 32 -- pixels at zoom 1
@@ -220,7 +219,7 @@ local function views_now()
             local position, screen, pixels = player.position, player.display_resolution, 2 * TILE * player.zoom
             views[#views + 1] = {
                 surface = player.surface_index, x = position.x, y = position.y,
-                width = math.min(VIEW, screen.width / pixels + MARGIN), height = math.min(VIEW, screen.height / pixels + MARGIN)
+                width = screen.width / pixels + MARGIN, height = screen.height / pixels + MARGIN
             }
         end
     end
