@@ -1,6 +1,9 @@
 ---------------------------------------------------------------------------------------------------
 Version: 1.9.1
 Date: 2026-12-26
+  Changes:
+    - Rails, stops, signals, locomotives and all wagons have their own tab in the crafting menu, with the wagons sorted by what they do
+    - New icons for all wagons: the building that each works as, with a small wagon in the corner, so they are easier to tell apart
   Optimizations:
     - The temperature of a train on Aquilo is looked at only as often as needed: the script calculates how long it stays above freezing without heat, and comes back up to 10 seconds later
 ---------------------------------------------------------------------------------------------------
@@ -11,9 +14,6 @@ Date: 2026-12-26
     - The locomotives heat their train and burn more fuel for it. Reactor and heating tower wagons do this in their place as long as they have fuel
     - A train that stands also takes heat from heat pipes, reactors and heating towers beside it
     - Frozen wagons do not work, but can be pulled. Only accumulator wagons go on, like accumulators on Aquilo. A train whose locomotives are all frozen slows down until it stands. Put fuel into it, and it thaws
-  Changes:
-    - Rails, stops, signals, locomotives and all wagons have their own tab in the crafting menu, with the wagons sorted by what they do
-    - New icons for all wagons: the building that each works as, with a small wagon in the corner, so they are easier to tell apart
 ---------------------------------------------------------------------------------------------------
 Version: 1.8.1
 Date: 2026-12-26
