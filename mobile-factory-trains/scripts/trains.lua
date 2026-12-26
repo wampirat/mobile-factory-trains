@@ -221,8 +221,8 @@ local function pause_of(unit, type, moved, moving)
     return math.min(type.fuel_inputs and PAUSE_TICKS or SLOW_TICKS, rounds * WORK_TICKS)
 end
 
--- Items, fluids, fuel and signals
-local function work(record)
+-- Items, fluids, fuel and signals. early = this is not the train's turn, but it has just stopped
+local function work(record, early)
     local stocks, slow = {}, game.tick % SLOW_TICKS < WORK_TICKS
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
@@ -235,7 +235,8 @@ local function work(record)
     for _, unit in ipairs(record.units) do
         local type = unit.machine and wagon_types[unit.name]
         if type then
-            if type.drill and not record.moving then drill.update(unit) end
+            -- Not early: a drill that starts together with the stop finishes its ore more often just when the train leaves, and that ore is lost
+            if type.drill and not record.moving and not early then drill.update(unit) end
             local due = game.tick >= (unit.next_exchange or 0)
             local moved = false
             if type.drill and due then
@@ -357,9 +358,10 @@ end
 
 -- At a stop or a signal nothing waits for its turn: machines exchange and signals follow at once.
 -- The speed tells it in the same tick as the event of the game would, and for trains driven by hand, too
-local function on_stopped(record)
+local function on_stopped(record, early)
     for _, unit in ipairs(record.units) do unit.next_exchange, unit.quiet = nil, nil end
-    work(record)
+    work(record, early)
+    for _, unit in ipairs(record.units) do unit.next_exchange = nil end -- what is loaded right after the stop is taken in the next round
 end
 
 function trains.on_tick(event)
@@ -376,8 +378,9 @@ function trains.on_tick(event)
             elseif record.cranes or leaving then
                 follow_cranes(record, leaving)
             end
-            if was_moving and speed == 0 then on_stopped(record)
-            elseif id % WORK_TICKS == turn then work(record) end
+            local its_turn = id % WORK_TICKS == turn
+            if was_moving and speed == 0 then on_stopped(record, not its_turn)
+            elseif its_turn then work(record) end
         else
             storage.trains[id] = nil
         end
