@@ -44,9 +44,9 @@ Ladles tip molten metal, pumps turn, arms circle a glowing coil, plasma runs rou
 ## Requirements and compatibility
 
 * Factorio **2.1.28** or newer with the **Space Age** expansion.
-* **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)** 1.8.0 or newer.
+* **[Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains)** 1.9.0 or newer.
 * The add-on **[Mobile Factory Train Suite: Recycler](https://mods.factorio.com/mod/mobile-factory-trains-recycler)** with the recycler wagon. The game downloads it together with this mod.
-* The mod **Mobile Factory Train Suite: Space Age Graphics**. The game downloads it together with this mod.
+* The mods **Mobile Factory Train Suite: Space Age Graphics** and **Mobile Factory Train Suite: Frost Graphics**. The game downloads them together with this mod.
 * Languages: English and Polish.
 
 ## Feedback
