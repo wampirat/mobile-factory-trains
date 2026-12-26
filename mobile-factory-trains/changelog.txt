@@ -5,7 +5,7 @@ Date: 2026-12-26
     - Trains freeze on Aquilo, by the same rules as buildings, when the mod Mobile Factory Train Suite: Frost Graphics is installed. This is for all trains there, also those without a wagon of this mod, and can be switched off in the mod settings
     - The locomotives heat their train and burn more fuel for it. Reactor and heating tower wagons do this in their place as long as they have fuel
     - A train that stands also takes heat from heat pipes, reactors and heating towers beside it
-    - Frozen wagons do not work, but can be pulled. A train whose locomotives are all frozen slows down until it stands. Put fuel into it, and it thaws
+    - Frozen wagons do not work, but can be pulled. Only accumulator wagons go on, like accumulators on Aquilo. A train whose locomotives are all frozen slows down until it stands. Put fuel into it, and it thaws
 ---------------------------------------------------------------------------------------------------
 Version: 1.8.1
 Date: 2026-12-26

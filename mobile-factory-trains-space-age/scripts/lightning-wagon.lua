@@ -5,7 +5,6 @@ local ARCS = 24 -- pulses that the lightning on it lasts after a strike
 
 -- Its windows show how full it is, and lightning plays around it for a while after a strike
 local function bright(unit)
-    if unit.frozen then return 0 end
     local machine = unit.machine
     local size = machine.electric_buffer_size
     return size and size > 0 and math.min(1, 0.15 + machine.energy / size) or 0.15

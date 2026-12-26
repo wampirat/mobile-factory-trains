@@ -73,9 +73,10 @@ local function check_frozen(wagons, wanted)
         if target and object.type == "animation" and object.animation == target.name .. "-frost" then frost[target.unit_number] = true end
     end
     for _, wagon in ipairs(wagons) do
-        local machine = hidden(wagon)
+        local machine = prototypes.entity[wagon.name .. "-slave"] and hidden(wagon)
+        -- Chests, accumulators and lightning collectors do not freeze as buildings
         local off = machine and machine.disabled_by_script
-        local ok = (frost[wagon.unit_number] or false) == wanted and (not machine or machine.type == "container" or off == wanted)
+        local ok = (frost[wagon.unit_number] or false) == wanted and (not machine or not machine.is_updatable or off == wanted)
         check(wagon.name .. (wanted and " is frozen" or " is not frozen"), ok, {frost = frost[wagon.unit_number] or false, off = off, status = machine and status_of(machine)})
     end
 end

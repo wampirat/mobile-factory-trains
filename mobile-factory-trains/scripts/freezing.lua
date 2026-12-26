@@ -5,7 +5,7 @@
 -- The carriages of a train share their heat, as if a heat pipe ran through it. Each needs as much as the building that it stands for.
 -- The heat comes from heat pipes, reactors and heating towers beside a train that stands, then from the fuel in reactor and heating
 -- tower wagons, and what is still missing from the fuel in the locomotives.
--- A frozen wagon does nothing, but can be pulled. When all locomotives of a train are frozen, it slows down until it stands.
+-- A frozen wagon does nothing, but can be pulled. Only accumulators and lightning collectors go on under the frost, as on Aquilo itself. When all locomotives of a train are frozen, it slows down until it stands.
 --
 -- storage.cold[id]       trains: train, carriages, heaters = units, locomotives = entities, stood = it stood in the last round,
 --                        brake = true while all its locomotives are frozen, frosted = carriages with frost, or nil, moving
@@ -79,7 +79,7 @@ local function draw_frost(carriage)
     local wagon, frost = carriage.wagon, {id = carriage.id, wagon = carriage.wagon, fx = {}, alpha = 0}
     carriage.frost = frost
     local unit = storage.units[carriage.id]
-    if wagon.type == "artillery-wagon" then frost.fx.layers = ARTILLERY_LAYERS end
+    if wagon.type == "artillery-wagon" then frost.fx.draw_layers = ARTILLERY_LAYERS end
     if data.frost[wagon.name] then
         frost.object = parts.draw(wagon, wagon.name .. "-frost", {tint = {0, 0, 0, 0}}, frost.fx)
         parts.set(frost, {frost.object})
@@ -87,8 +87,8 @@ local function draw_frost(carriage)
         local effect = unit and unit.machine and wagon_types[unit.name].effect
         for _, object in ipairs(effect and effect.above_frost and effect.above_frost(unit) or {}) do object.bring_to_front() end
     end
-    -- Not on wagons that only carry something
-    if unit and unit.machine or wagon.type == "locomotive" or wagon.type == "artillery-wagon" then
+    -- Not on wagons that only carry something or go on
+    if unit and unit.machine and unit.machine.is_updatable or wagon.type == "locomotive" or wagon.type == "artillery-wagon" then
         frost.icon = rendering.draw_sprite{
             sprite = "utility/frozen_icon", x_scale = 0.5, y_scale = 0.5, render_layer = "entity-info-icon-above", blink_interval = 30,
             target = wagon, surface = wagon.surface

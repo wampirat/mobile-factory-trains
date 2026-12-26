@@ -49,8 +49,10 @@ function hidden.create_machine(name, wagon, direction, position)
     return hidden.create(name, wagon, direction or hidden.direction_of(wagon), wagon.quality, position)
 end
 
--- A frozen machine does nothing. The second tower of an agricultural wagon has nothing to do anyway, and its crane has to be moved
+-- A frozen machine does nothing. Chests, accumulators and lightning collectors go on: they do not freeze as buildings, and the game
+-- cannot switch them off. The second tower of an agricultural wagon has nothing to do anyway, and its crane has to be moved
 function hidden.set_frozen(machine, frozen)
+    if not machine.is_updatable then return end
     local travelling = machine.name:find("-travelling", 1, true) ~= nil
     machine.disabled_by_script = frozen and not travelling or false
     local diode, status = defines.entity_status_diode, nil

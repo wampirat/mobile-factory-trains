@@ -37,7 +37,7 @@ function effect.new(shared, wagon_name, options)
             -- Sheets with a full turn show the front end, the other one is the same half a turn on
             for i, side in ipairs(sheet.turn and {-1, 1} or {0}) do
                 local list = sheet.glow and fx.lights or fx.moving
-                list[#list + 1] = {number = number, object = parts.draw(unit.wagon, wagon_name .. "-" .. part[1], {
+                list[#list + 1] = {number = number, hot = sheet.hot, object = parts.draw(unit.wagon, wagon_name .. "-" .. part[1], {
                     orientation = side == 1 and 0.5 or 0, oriented_offset = {0, side * sheet.distance / 64},
                     animation_offset = i == 2 and part.shift or 0, visible = not sheet.glow
                 })}
@@ -48,7 +48,10 @@ function effect.new(shared, wagon_name, options)
     -- All that can be seen now, in the order of drawing
     local function show(unit)
         local shown = {}
-        for _, part in ipairs(unit.fx.moving) do shown[#shown + 1] = part.object end
+        for _, part in ipairs(unit.fx.moving) do
+            -- Molten metal has gone out when the wagon is frozen
+            if part.hot and unit.fx.cold then part.object.visible = false else shown[#shown + 1] = part.object end
+        end
         for _, part in ipairs(unit.fx.lights) do
             if unit.fx.light > 0 then shown[#shown + 1] = part.object else part.object.visible = false end
         end
@@ -112,6 +115,11 @@ function effect.new(shared, wagon_name, options)
                 fx.puff = 0
                 parts.puff(unit, smoke.name, smoke.chimney)
             end
+        end
+        local cold = unit.frozen and fx.power == 0 or nil
+        if cold ~= fx.cold then
+            fx.cold = cold
+            show(unit)
         end
         if options.pulse then options.pulse(unit) end
         parts.follow(unit)

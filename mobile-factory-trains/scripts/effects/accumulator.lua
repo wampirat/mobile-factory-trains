@@ -51,7 +51,7 @@ function accumulator.pulse(unit)
     if switched then fx.state, fx.held, fx.clock = state, HOLD, 0 end
 
     -- The last lamp goes out only when it is empty
-    local lamps = unit.frozen and 0 or math.min(LAMPS, math.ceil(energy / machine.electric_buffer_size * LAMPS - 0.001))
+    local lamps = math.min(LAMPS, math.ceil(energy / machine.electric_buffer_size * LAMPS - 0.001))
     if lamps ~= fx.lamps then
         switched = switched or (lamps > 0) ~= (fx.lamps > 0)
         fx.lamps = lamps

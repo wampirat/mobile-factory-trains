@@ -23,7 +23,7 @@ local EVEN_TICKS = 5
 -- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
 parts.LOOK_TICKS = 90
 
-local LAYERS = {ground = "higher-object-under", elevated = "elevated-higher-object"} -- or fx.layers
+local LAYERS = {ground = "higher-object-under", elevated = "elevated-higher-object"} -- or fx.draw_layers
 local K = math.sqrt(0.5) -- the camera looks down at 45 degrees
 
 local SLOPES = 80           -- pictures for ramps: 40 for wagons on a track to the north, then 40 for the east
@@ -37,9 +37,10 @@ function parts.use_ramps(wagon, description)
 end
 
 -- The frost of a carriage, "<name>-frost" and "<name>-frost-ramp". sheet = {slopes, shift}: 160 slopes are those to the north, east, south
--- and west, because the two ends are not alike. shift = tiles that its point is further down than its picture, for the order of drawing on ramps
+-- and west, because the two ends are not alike. shift = tiles that its point is further down than its picture, for the order of drawing on ramps.
+-- Its pictures belong where the game draws the carriage, like those of the carriage itself, and not where the parts do
 function parts.use_frost(name, sheet)
-    local offsets = {full = sheet.slopes > SLOPES}
+    local offsets = {full = sheet.slopes > SLOPES, body = true}
     for i = 1, sheet.slopes do offsets[i] = {0, sheet.shift} end
     ramp_offsets[name .. "-frost"] = offsets
 end
@@ -63,7 +64,7 @@ local function apply(part, wagon, pose)
         part.object.target = {entity = wagon, offset = {pose.drawn_x + offset[1], pose.drawn_y + offset[2]}}
         return
     end
-    part.object.target = {entity = wagon, offset = {pose.x, pose.y}}
+    part.object.target = {entity = wagon, offset = part.body and {pose.drawn_x, pose.drawn_y} or {pose.x, pose.y}}
     part.object.orientation = (part.orientation + pose.turn) % 1
     local reach = part.reach
     if reach then
@@ -142,7 +143,7 @@ function parts.draw(wagon, animation, properties, fx)
     for key, value in pairs(properties or {}) do result[key] = value end
     return attach(wagon, {
         object = rendering.draw_animation(result), animation = animation, orientation = result.orientation or 0, reach = result.oriented_offset,
-        start = result.animation_offset
+        start = result.animation_offset, body = ramp_offsets[animation] and ramp_offsets[animation].body
     }, fx)
 end
 
@@ -319,7 +320,7 @@ function parts.follow(unit, moving, drawn, position)
     if level < 0 then slope, turned = slope_picture(drawn.orientation, drawn.slope < 0 and -ahead * ahead or ahead * ahead) end
     if level == fx.level and near == fx.near and slope == fx.slope then return end
     fx.level, fx.near, fx.slope = level, near, slope
-    local drawn_parts, layers = {}, fx.layers or LAYERS
+    local drawn_parts, layers = {}, fx.draw_layers or LAYERS
     for _, part in pairs(fx.attached or {}) do
         if (part.animation or part.height) and part.object.valid then drawn_parts[part.object.id] = part end
     end
