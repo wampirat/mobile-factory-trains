@@ -90,6 +90,7 @@ local function setup()
     slave_of(wagon("burner-wagon")).set_recipe("copper-plate")
     slave_of(wagon("furnace-wagon")).set_recipe("iron-plate")
     slave_of(wagon("assembler-wagon")).set_recipe("iron-gear-wheel")
+    slave_of(wagon("radar-wagon")).get_control_behavior().universe_channel = {type = "virtual", name = "signal-A"} -- so that somebody reads the signals
 
     for name, t in pairs(force.technologies) do
         local ing = t.research_unit_ingredients

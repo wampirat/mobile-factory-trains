@@ -1086,7 +1086,53 @@ local CASES = {
             local temperature = tonumber(status and status.label[2]) or 0
             -- On its way to 700 degrees. At full power it would be above 900 by now
             check("goes by the share of its power", temperature >= 600 and temperature <= 700, temperature)
-        end}
+        end},
+    {name = "signals only while somebody reads them", ticks = 3000,
+        build = function(x, c)
+            track(x)
+            c.cargo, c.wagons, c.steps = put("cargo-wagon", x, -28), {}, {}
+            local function add(name, i, settings)
+                c.wagons[name] = put(name, x, -28 + 7 * i)
+                for _, setting in ipairs(settings) do c.steps[#c.steps + 1] = {name, setting} end
+            end
+            add("assembler-wagon", 1, {"circuit_enable_disable", "circuit_set_recipe"})
+            add("lab-wagon", 2, {"set_research"})
+            add("defense-wagon", 3, {"circuit_enable_disable", "set_priority_list", "set_ignore_unlisted_targets"})
+            add("mining-wagon", 4, {"circuit_enable_disable"})
+            add("radar-wagon", 5, {"channel", "surface"})
+            if script.active_mods["mobile-factory-trains-recycler"] then add("recycler-wagon", 6, {"circuit_enable_disable"}) end
+            if script.active_mods["mobile-factory-trains-space-age"] then
+                add("agricultural-wagon", 7, {"circuit_enable_disable", "enable_harvesting_condition", "enable_planting_condition"})
+            end
+        end,
+        -- The mod looks for a reader every 60 ticks. In each step the setting is on for the first 70, and the cargo changes then and again after it is off
+        each = function(c, tick)
+            local step, phase = c.steps[math.floor(tick / 200)], tick % 200
+            if not step then return end
+            local function set(on)
+                local behavior, setting = hidden(c.wagons[step[1]]).get_control_behavior(), step[2]
+                if setting == "channel" then behavior.universe_channel = on and {type = "virtual", name = "signal-A"} or nil
+                elseif setting == "surface" then behavior.mode = defines.control_behavior.radar.mode[on and "surface" or "universe"]
+                else behavior[setting] = on end
+            end
+            local function sent()
+                local section = hidden(c.cargo, "train-combinator-slave").get_or_create_control_behavior().get_section(1)
+                return section and section.filters[1] and section.filters[1].min or 0
+            end
+            if phase == 0 then
+                set(true)
+                cargo(c.cargo).insert{name = "wood", count = 1}
+            elseif phase == 65 then
+                check(step[1] .. ", " .. step[2], sent() == cargo(c.cargo).get_item_count("wood"), sent())
+                set(false)
+            elseif phase == 130 then
+                c.before = sent()
+                cargo(c.cargo).insert{name = "wood", count = 1}
+            elseif phase == 199 then
+                check("nothing is sent without it", sent() == c.before, {sent(), c.before})
+            end
+        end,
+        check = function(c) check("enough time for all steps", (#c.steps + 1) * 200 <= 3000, #c.steps) end}
 }
 
 -- Every wagon with moving parts, standing on a ramp: how many of them can be seen there, and what they need for it

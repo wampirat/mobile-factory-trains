@@ -23,6 +23,7 @@
 --   stopped   the tick of its last stop
 --   changed   the tick of the last round of work in which something changed, or nil if the next round has to be a full one
 --   counts    how much is in each wagon, once nothing has changed for long, see is_idle
+--   read      whether somebody reads its signals, see readers.lua
 --   woken     the tick in which the game last said that it starts or stops
 -- storage.awake[id] has the records that are looked at in every tick. A train that stands is not among them: the game says when it goes on.
 -- storage.rounds[turn][id] has all records, by the tick of their rounds of work.
@@ -37,6 +38,7 @@ local overlay = require("scripts.overlay")
 local parking = require("scripts.parking")
 local parts = require("scripts.effects.parts")
 local reactor = require("scripts.reactor")
+local readers = require("scripts.readers")
 local recipes = require("scripts.recipes")
 local roboport = require("scripts.roboport")
 local signals = require("scripts.signals")
@@ -110,6 +112,18 @@ function trains.on_changed_state(event)
     end
 end
 
+-- When somebody starts to read the signals, they are brought up to date at once
+local function look_for_readers(record)
+    local before = record.read
+    record.read = readers.any(record.units)
+    if record.read and not before then
+        for _, unit in ipairs(record.units) do
+            signals.update(unit)
+            unit.quiet = nil
+        end
+    end
+end
+
 -- The player may have changed what the machine makes
 function trains.on_settings(entity)
     local unit = entity and entity.valid and units.of(entity)
@@ -119,10 +133,13 @@ function trains.on_settings(entity)
     end
 end
 
--- The next round of its train is a full one
+-- The next round of its train is a full one. A window was opened or closed, or settings were pasted, so somebody may read the signals now
 function trains.end_idle(unit)
     local record = unit.wagon.valid and storage.trains[unit.wagon.train.id]
-    if record then record.changed = nil end
+    if record then
+        record.changed = nil
+        look_for_readers(record)
+    end
 end
 
 -- adopted = units from before the update, by the unit number of their wagon
@@ -315,6 +332,7 @@ local function work(record, early)
     local changed = record.moving or early ~= nil or not record.changed
     for i, wagon in ipairs(record.cargo) do stocks[i] = items.stock_of(wagon) end
 
+    if slow or record.read == nil then look_for_readers(record) end
     end_calm(record)
     local end_of_train, fuel_sources, far = record.train.front_stock, {}, true
     local surface = end_of_train.surface_index
@@ -370,7 +388,7 @@ local function work(record, early)
             if not unit.fx.unseen then far = false end
             stock = own
         end
-        if slow or at_station or not record.moving and (unit.quiet or 0) < QUIET_ROUNDS then
+        if record.read and (slow or at_station or not record.moving and (unit.quiet or 0) < QUIET_ROUNDS) then
             local new = signals.update(unit, stock or nil)
             changed = changed or new
             unit.quiet = new and 0 or (unit.quiet or 0) + 1

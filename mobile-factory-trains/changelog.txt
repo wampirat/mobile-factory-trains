@@ -17,6 +17,7 @@ Date: 2026-12-26
     - A train that stands is no longer looked at in every tick
     - All machines of a train share one list of what is in its cargo wagons, and a machine that makes something slowly is served when it has finished it
     - A train off the screen in which nothing has changed for 10 seconds takes about half as much time, until something is put into it or taken out
+    - The contents of the wagons are sent as signals only while something in the train can use them: a machine with a condition for the circuit network or a radar on a channel
     - The moving parts, lights and smoke of wagons rest while they are not on the screen of a player
     - Machines get items and fluids only as often as they need them, and the signals of a wagon that stands outside a station are looked at less often while nothing changes
     - Locomotives and machines take fuel from the tender wagon when their fuel slots are less than half full, and then fill them up
