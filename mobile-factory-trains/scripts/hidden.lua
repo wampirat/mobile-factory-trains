@@ -8,8 +8,10 @@ local shifts = {} -- vertical_selection_shift of each wagon. Depends only on the
 -- The game draws the wagons of a train up to more than half a tile away from wagon.position after a curve, and they stay so when
 -- the train stops on the straight track behind it. This is how far, in x and y.
 -- A wagon without this slip is not drawn at wagon.position either, but further south along its track, by up to the selection shift.
-function hidden.slip_of(wagon)
-    local drawn, position, shift = wagon.draw_data, wagon.position, shifts[wagon.name]
+-- drawn, position = its draw_data and position, when they are known
+function hidden.slip_of(wagon, drawn, position)
+    local shift = shifts[wagon.name]
+    drawn, position = drawn or wagon.draw_data, position or wagon.position
     if not shift then
         shift = -(wagon.prototype.vertical_selection_shift or 0)
         shifts[wagon.name] = shift
@@ -22,7 +24,8 @@ end
 
 -- Where the middle of the wagon is for the player
 function hidden.position_of(wagon)
-    local position, x, y = wagon.position, hidden.slip_of(wagon)
+    local position = wagon.position
+    local x, y = hidden.slip_of(wagon, nil, position)
     return {x = position.x + x, y = position.y + y}
 end
 

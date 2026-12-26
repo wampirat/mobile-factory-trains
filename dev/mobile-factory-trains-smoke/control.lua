@@ -90,6 +90,7 @@ local function setup()
     slave_of(wagon("burner-wagon")).set_recipe("copper-plate")
     slave_of(wagon("furnace-wagon")).set_recipe("iron-plate")
     slave_of(wagon("assembler-wagon")).set_recipe("iron-gear-wheel")
+    slave_of(wagon("radar-wagon")).get_control_behavior().universe_channel = {type = "virtual", name = "signal-A"} -- so that somebody reads the signals
 
     for name, t in pairs(force.technologies) do
         local ing = t.research_unit_ingredients
@@ -142,6 +143,12 @@ local steps = {
         check("burner wagon has no module slots", #(slave_of(wagon("burner-wagon")).get_module_inventory() or {}) == 0)
     end,
     [1701] = function()
+        check("train moved", storage.long[1].position.y < TOP - 20, storage.long[1].position.y)
+        -- On the way the machines are on the parking
+        check("machines parked", not slave_of(wagon("refinery-wagon")))
+        storage.long[1].train.speed = 0
+    end,
+    [1703] = function()
         local worst, missing = 0, 0
         for i = 2, #storage.long do
             local w = storage.long[i]
@@ -150,8 +157,6 @@ local steps = {
                 if s then worst = math.max(worst, math.abs(s.position.y - w.position.y)) else missing = missing + 1 end
             end
         end
-        storage.long[1].train.speed = 0
-        check("train moved", storage.long[1].position.y < TOP - 20, storage.long[1].position.y)
         check("slaves follow train", missing == 0 and worst < 1.5, "missing " .. missing .. ", max offset " .. worst)
         local side = slave_of(storage.side_wagon)
         check("slave faces east", side and side.direction == defines.direction.east, side and side.direction)
@@ -160,7 +165,7 @@ local steps = {
         storage.gone = {surface = storage.side_wagon.surface, position = storage.side_wagon.position}
         storage.side_wagon.destroy{raise_destroy = true}
     end,
-    [1705] = function()
+    [1707] = function()
         local left = storage.gone.surface.count_entities_filtered{
             name = {"chemical-wagon-slave", "train-power-pole-slave", "train-combinator-slave"}, position = storage.gone.position, radius = 3}
         check("slaves removed with wagon", left == 0, left)

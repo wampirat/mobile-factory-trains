@@ -6,6 +6,11 @@ local WAGONS = {
     "heating-tower-wagon", "fusion-wagon", "lightning-wagon"
 }
 
+-- Some of the main mod, whose machines freeze as buildings
+local MAIN_WAGONS = {
+    "assembler-wagon", "furnace-wagon", "chemical-wagon", "refinery-wagon", "centrifuge-wagon", "beacon-wagon", "radar-wagon", "defense-wagon", "mining-wagon", "pumpjack-wagon"
+}
+
 local surface
 
 local function check(name, ok, detail)
@@ -37,8 +42,14 @@ local function load_of(x, y, watts)
     return user
 end
 
+-- The machine of a wagon. While the train moves it is on the parking, so then it is the one that was found before
+local known = {}
 local function hidden(wagon, name)
-    return wagon.surface.find_entities_filtered{name = name or wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+    name = name or wagon.name .. "-slave"
+    local key = wagon.unit_number .. name
+    local found = wagon.surface.find_entities_filtered{name = name, position = wagon.position, radius = 3}[1]
+    if found then known[key] = found end
+    return found or known[key] and known[key].valid and known[key] or nil
 end
 local function cargo(wagon) return wagon.get_inventory(INV.cargo_wagon) end
 local function status_of(machine)
@@ -308,6 +319,19 @@ local CASES = {
             c.wagons = {}
             for i, name in ipairs(WAGONS) do
                 if name ~= "biolab-wagon" and name ~= "agricultural-wagon" then c.wagons[#c.wagons + 1] = put(name, x, -38 + i * 7) end
+            end
+            c.building = put("foundry", x - 8, 0)
+        end,
+        check = function(c)
+            check("a building freezes", c.building.frozen)
+            for _, wagon in ipairs(c.wagons) do check(wagon.name .. " does not", not hidden(wagon).frozen) end
+        end},
+    {name = "cold of Aquilo, other wagons", ticks = 300, planet = "aquilo",
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagons = {}
+            for i, name in ipairs(MAIN_WAGONS) do
+                c.wagons[i] = put(name, x, -38 + i * 7)
             end
             c.building = put("foundry", x - 8, 0)
         end,

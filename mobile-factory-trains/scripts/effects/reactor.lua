@@ -2,7 +2,7 @@
 -- and its temperature: heat pipes that glow, and the gauge on the control panel.
 local parts = require("scripts.effects.parts")
 local rules = require("scripts.reactor")
-local reactor = {PULSE_TICKS = 6, move = parts.follow}
+local reactor = {PULSE_TICKS = 6, move = parts.follow, always = true}
 
 local points = require("__mobile-factory-trains-graphics__.graphics.entity.reactor-wagon.points")
 parts.use_ramps("reactor-wagon", require("__mobile-factory-trains-graphics__.graphics.entity.reactor-wagon.ramp"))
@@ -93,9 +93,11 @@ function reactor.pulse(unit)
     if not running then fx.load = 0
     elseif fuel < fx.fuel then fx.load = math.min(1, (fx.fuel - fuel) / fx.full_burn) end -- else a new fuel cell: the load is as before
     fx.fuel = fuel
+    local temperature = rules.heat(unit, fx.load)
+    if fx.unseen then return end
     local power = running and math.min(1, fx.power + SPIN_UP) or math.max(0, fx.power - SPIN_DOWN)
     if power ~= fx.power then set_power(unit, power) end
-    set_temperature(unit, rules.heat(unit, fx.load), running)
+    set_temperature(unit, temperature, running)
     parts.follow(unit)
     fx.puff = ((fx.puff or 0) + 1) % 4
     if running and power == 1 and fx.puff == 0 then parts.puff(unit, "reactor-wagon-steam", points.fan) end

@@ -1,4 +1,5 @@
 local gui = require("scripts.gui")
+local parking = require("scripts.parking")
 local reactor = require("scripts.reactor")
 local setup = require("scripts.setup")
 local trains = require("scripts.trains")
@@ -37,6 +38,10 @@ script.on_event(events.on_object_destroyed, function(event)
     if event.type == defines.target_type.entity then units.remove(event.useful_id) end
 end)
 script.on_event(events.on_entity_cloned, units.on_cloned)
+script.on_event(events.on_train_changed_state, trains.on_changed_state)
+script.on_event(events.on_entity_settings_pasted, function(event) trains.on_settings(event.destination) end)
+script.on_event(events.on_marked_for_upgrade, trains.on_upgrade, wagons_only)
+script.on_event(events.on_cancelled_upgrade, trains.on_upgrade, wagons_only)
 
 script.on_event("mobile-factory-trains-open", gui.on_open_control)
 script.on_event(events.on_gui_opened, gui.on_opened)
@@ -44,6 +49,7 @@ script.on_event(events.on_gui_closed, gui.on_closed)
 script.on_event(events.on_gui_click, gui.on_click)
 script.on_event(events.on_gui_elem_changed, gui.on_elem_changed)
 
+script.on_event(events.on_selected_entity_changed, parking.on_selected)
 script.on_event(events.on_tick, trains.on_tick)
 
 local intervals = {}

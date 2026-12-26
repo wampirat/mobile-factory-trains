@@ -1,4 +1,6 @@
 -- Items between cargo wagons and hidden machines.
+local recipes = require("scripts.recipes")
+
 local items = {}
 
 local CARGO = defines.inventory.cargo_wagon
@@ -14,12 +16,13 @@ function items.for_recipe(machine)
     local recipe, quality = machine.get_recipe()
     if not recipe then return end
     local input, wanted = machine.get_inventory(defines.inventory.crafter_input), {}
-    local crafts = math.max(CRAFTS, math.ceil(machine.crafting_speed * CRAFT_TICKS / 60 / recipe.energy))
-    for _, ingredient in pairs(recipe.ingredients) do
-        if ingredient.type == "item" then
-            local count = ingredient.amount * crafts - input.get_item_count({name = ingredient.name, quality = quality})
-            if count > 0 then wanted[#wanted + 1] = {name = ingredient.name, quality = quality.name, count = count} end
-        end
+    local needs = recipes.get(recipe)
+    local crafts = math.max(CRAFTS, math.ceil(machine.crafting_speed * CRAFT_TICKS / 60 / needs.time))
+    for _, ingredient in ipairs(needs.items) do
+        local full = ingredient.amount * crafts
+        local count = full - input.get_item_count({name = ingredient.name, quality = quality})
+        -- Each delivery costs time, whatever its size. So there is none while the machine has half of it
+        if count > full / 2 then wanted[#wanted + 1] = {name = ingredient.name, quality = quality.name, count = count} end
     end
     return input, wanted
 end
@@ -90,10 +93,15 @@ function items.trash_of(machine)
     return TRASH[machine.type] and machine.get_inventory(TRASH[machine.type])
 end
 
--- The inventory of a wagon with a list of its contents, so that several machines can look through it quickly
+-- What is in a wagon, for one round of work: {inventory, contents = list from the game once somebody has asked, changed = true after the script moved something}
 function items.stock_of(wagon)
-    local inventory = wagon.get_inventory(CARGO)
-    return {inventory = inventory, contents = inventory.get_contents()}
+    return {inventory = wagon.get_inventory(CARGO)}
+end
+
+-- The contents as they are now
+function items.contents_of(stock)
+    if not stock.contents or stock.changed then stock.contents, stock.changed = stock.inventory.get_contents(), nil end
+    return stock.contents
 end
 
 -- Moves up to count items and returns how many it moved
@@ -116,33 +124,75 @@ local function move(from, to, name, quality, count)
 end
 items.move = move
 
--- Brings a machine what it wants. stocks = where from: its own wagon, then the others
-function items.supply(input, wanted, stocks)
-    for _, want in ipairs(wanted) do
-        local missing = want.count
-        for i, stock in ipairs(stocks) do
-            if want.own and i > 1 then break end
+-- Where each item is in the cargo wagons of a train: {{stock, item}, ...} by name, in the order of the wagons. All machines of the train share it for one round of work,
+-- so nobody has to search all wagons
+local function places_of(stocks)
+    if not stocks.places then
+        local places = {}
+        for _, stock in ipairs(stocks) do
+            stock.contents = stock.contents or stock.inventory.get_contents()
             for _, item in ipairs(stock.contents) do
-                if missing > 0 and item.name == want.name and (not want.quality or item.quality == want.quality) then
-                    missing = missing - move(stock.inventory, input, item.name, item.quality, missing)
+                local list = places[item.name]
+                if not list then
+                    list = {}
+                    places[item.name] = list
                 end
+                list[#list + 1] = {stock = stock, item = item}
             end
-            if missing <= 0 then break end
         end
+        stocks.places = places
     end
+    return stocks.places
 end
 
--- Moves everything that fits from an inventory to the first cargo wagons with space
+local function take(stock, item, input, want, missing)
+    if want.quality and item.quality ~= want.quality then return 0 end
+    local moved = move(stock.inventory, input, item.name, item.quality, missing)
+    if moved > 0 then stock.changed = true end
+    return moved
+end
+
+-- Brings a machine what it wants. own = the stock of its own wagon, which comes first, stocks = those of the cargo wagons of its train.
+-- Returns whether anything was moved, and whether the machine got everything
+function items.supply(input, wanted, stocks, own)
+    local any, complete = false, true
+    for _, want in ipairs(wanted) do
+        local missing = want.count
+        if own and own.inventory then
+            own.contents = own.contents or own.inventory.get_contents()
+            for _, item in ipairs(own.contents) do
+                if missing > 0 and item.name == want.name then missing = missing - take(own, item, input, want, missing) end
+            end
+        end
+        if missing > 0 and not want.own then
+            for _, place in ipairs(places_of(stocks)[want.name] or {}) do
+                missing = missing - take(place.stock, place.item, input, want, missing)
+                if missing <= 0 then break end
+            end
+        end
+        any = any or missing < want.count
+        complete = complete and missing <= 0
+    end
+    return any, complete
+end
+
+-- Moves everything that fits from an inventory to the first cargo wagons with space. Returns whether anything was moved
 function items.unload(source, stocks)
-    if not source or source.is_empty() then return end
+    if not source or source.is_empty() then return false end
+    local any = false
     for i = 1, #source do
         local stack = source[i]
         for _, stock in ipairs(stocks) do
             if not stack.valid_for_read then break end
             local inserted = stock.inventory.insert(stack)
-            if inserted > 0 then stack.count = stack.count - inserted end -- 0 empties the stack
+            if inserted > 0 then
+                stack.count = stack.count - inserted -- 0 empties the stack
+                stock.changed = true
+                any = true
+            end
         end
     end
+    return any
 end
 
 return items

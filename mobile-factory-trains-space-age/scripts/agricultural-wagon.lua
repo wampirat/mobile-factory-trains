@@ -15,8 +15,9 @@ local function with_crane(parts, module)
     local function place(unit, moving)
         local drawn, x, y = unit.wagon.draw_data.position, parts.lean(unit, MAST)
         x, y = drawn.x + x, drawn.y + y
+        -- Trains move after the scripts, so for a moving one it goes by the last step. While nobody looks it is not moved every tick
+        moving = moving and not unit.fx.unseen
         local last = moving and unit.fx.last
-        -- Trains move after the scripts, so for a moving one it goes by the last step
         unit.fx.last = moving and {x, y} or nil
         if last then x, y = 2 * x - last[1], 2 * y - last[2] end
         local before = unit.machine.position
@@ -26,13 +27,14 @@ local function with_crane(parts, module)
     end
     function module.update(unit)
         update(unit)
+        if unit.fx.unseen then unit.fx.last = nil end -- too old when it is seen again
         if not unit.fx.placed then
             place(unit, false)
             unit.fx.placed = true
         end
     end
     function module.move(unit, moving)
-        move(unit)
+        move(unit, moving)
         place(unit, moving)
     end
     return module

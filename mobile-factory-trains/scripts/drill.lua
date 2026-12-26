@@ -38,13 +38,13 @@ end
 -- A drill that stops where there is nothing to mine is switched off, or the game would flash the icon for missing resources
 -- over it. Only a drill that used up the resources at this stop shows the icon, until the train leaves.
 -- Without a power network it stays on for the warning about that.
+-- The search is slow, so there is one when the wagon is new and one at each stop. unit.looked = it is done
 local function look_at_ground(unit)
-    if unit.moved then unit.mined = nil end
-    if not (unit.moved or unit.nothing or unit.mined == nil) then return end
-    local found = has_resources(unit)
-    if found and unit.nothing then unit.moved = true end -- a new drill has to look for them
-    if found then unit.mined = true end
-    unit.nothing = not found and unit.machine.is_connected_to_electric_network() or nil
+    if not unit.looked then
+        unit.looked, unit.mined = true, has_resources(unit)
+        if unit.mined and unit.nothing then unit.moved = true end -- a new drill has to look for them
+    end
+    unit.nothing = not unit.mined and unit.machine.is_connected_to_electric_network() or nil
 end
 
 -- A drill that is moved keeps mining what it found at its old position, however far away.
@@ -55,14 +55,17 @@ local function look_for_resources(unit)
     -- A new drill finds its target a few ticks later and starts from zero then, so it gets the progress of the old one here
     if unit.mining_progress and target then
         machine.mining_progress = machine.mining_progress + unit.mining_progress
-        unit.mining_progress = nil
+        machine.bonus_mining_progress = machine.bonus_mining_progress + (unit.bonus_progress or 0)
+        unit.mining_progress, unit.bonus_progress = nil, nil
     end
 
     if not unit.moved then return end
+    -- Ore that was finished when the train left is still in the drill, and would be lost with it. So that drill first puts it into the wagon
+    if target and unit.wagon.type == "cargo-wagon" and machine.status == defines.entity_status.waiting_for_space_in_destination then return end
     unit.moved = nil
     if target then
         if in_range(unit, target.position) then return end
-        unit.mining_progress = machine.mining_progress
+        unit.mining_progress, unit.bonus_progress = machine.mining_progress, machine.bonus_mining_progress -- the bonus is that of mining productivity
     elseif not unit.mined then
         return
     end
@@ -78,7 +81,7 @@ end
 -- Switches the drill on or off. Returns whether that changed anything
 function drill.switch(unit)
     local machine, may_work = unit.machine, drill.may_work(unit.wagon)
-    if may_work then look_at_ground(unit) end
+    if may_work then look_at_ground(unit) else unit.looked = nil end
     local label = not may_work and "mobile-factory-trains.drill-stopped" or unit.nothing and "entity-status.no-minable-resources" or nil
     if machine.disabled_by_script == (label ~= nil) and unit.stopped == label then return false end
     machine.disabled_by_script = label ~= nil

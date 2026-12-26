@@ -5,9 +5,13 @@
 --   pole           carries power and circuit signals from wagon to wagon
 --   combinator     sends the contents of the wagon as signals
 --   relays         of a machine in a train with beacon wagons, see beacon.lua
+--   at             where the wagon was at the last look, while its machine is parked, see parking.lua. seat = its number in the train
+--   watched        true while a player has the window of its machine open
 --   spared         true: its wagon is being replaced, so its machine is not emptied
+--   gone           true: its wagon was destroyed or mined, so no new one takes its place
 --   temperature    of a reactor, see reactor.lua
 --   crane          of a tower that is not at work, see tower.lua
+--   overlay        icons and light in place of those of its parked machine, see overlay.lua
 --   fx             state of the effect module
 -- Only trains with a wagon of this mod have units.
 local hidden = require("scripts.hidden")
@@ -20,6 +24,7 @@ local units = {}
 
 local PARTS = {"machine", "pole", "combinator"}
 local REPLACED = 3 -- tiles between a wagon and the one that takes its place, at most
+local PASSED = 100 -- tiles that a train goes between two looks at where its wagons are while their machines are parked, at most
 
 local function each_stack(unit, action)
     local machine = unit.machine
@@ -33,6 +38,12 @@ local function each_stack(unit, action)
             inventory.clear()
         end
     end
+end
+
+-- The game links the signals of all radars on a surface, which would mix those of all trains with a radar. Without a channel a radar is linked
+-- to nothing, and the player can pick a channel in its window
+local function set_apart(radar)
+    radar.get_or_create_control_behavior().mode = defines.control_behavior.radar.mode.universe
 end
 
 -- Gives a new machine the settings and contents of the old one. What does not fit stays in the old one
@@ -72,15 +83,19 @@ local function carry_over(old, new)
 end
 
 -- When a wagon is upgraded, or another one is built over it, the game puts a new wagon in its place and the old one is already gone.
--- Its unit is still here then, until on_object_destroyed
+-- Its unit is still here then, until on_object_destroyed. If its machine is parked, it is only known about where the wagon was
 local function find_replaced(wagon)
-    local position = wagon.position
+    local position, parked, count = wagon.position, nil, 0
     for _, unit in pairs(storage.units) do
-        if unit.machine and not unit.wagon.valid and unit.machine.valid and unit.pole.valid and unit.pole.surface == wagon.surface then
-            local x, y = unit.pole.position.x - position.x, unit.pole.position.y - position.y
-            if x * x + y * y < REPLACED * REPLACED then return unit end
+        if unit.machine and not unit.gone and not unit.wagon.valid and unit.machine.valid and unit.pole.valid and unit.pole.surface == wagon.surface then
+            local at = unit.at or unit.pole.position
+            local x, y = at.x - position.x, at.y - position.y
+            local distance = x * x + y * y
+            if distance < REPLACED * REPLACED then return unit end
+            if unit.at and distance < PASSED * PASSED then parked, count = unit, count + 1 end
         end
     end
+    if count == 1 then return parked end
 end
 
 -- The unit of a wagon, a new one if it has none. adopted = its unit from before an update, whose hidden entities it takes over
@@ -105,6 +120,7 @@ function units.get_or_create(wagon, adopted)
             present.direction = hidden.direction_of(wagon)
         else
             unit.machine = hidden.create_machine(wagon.name .. "-slave", wagon)
+            if unit.machine.type == "radar" then set_apart(unit.machine) end
             if present and present.valid then carry_over(present, unit.machine) end
         end
         storage.owners[unit.machine.unit_number] = id
@@ -122,7 +138,7 @@ function units.remove(id)
     if not unit then return end
     if unit.spared and unit.pole.valid then
         -- Nothing has taken its place after all
-        local surface, position = unit.pole.surface, unit.pole.position
+        local surface, position = unit.pole.surface, unit.at or unit.pole.position
         each_stack(unit, function(stack) surface.spill_item_stack{position = position, stack = stack} end)
     end
     logistics.close(unit, {})
@@ -156,7 +172,10 @@ end
 -- For a wagon that is about to be replaced: the contents of its machine stay there for the new one
 function units.spare(wagon)
     local unit = storage.units[wagon.unit_number]
-    if unit then unit.spared = true end
+    if unit then
+        unit.spared = true
+        if unit.at then unit.at = wagon.position end
+    end
 end
 
 -- Unit that a wagon or a hidden machine belongs to
@@ -169,6 +188,7 @@ end
 function units.empty_into(wagon, target)
     local unit = storage.units[wagon.unit_number]
     if not unit then return end
+    unit.gone = true
     logistics.close(unit, {target})
     each_stack(unit, function(stack)
         local inserted = target.insert(stack)
@@ -183,6 +203,7 @@ end
 function units.spill(wagon, own_cargo)
     local unit = storage.units[wagon.unit_number]
     if not (unit and unit.machine) then return end
+    unit.gone = true
     local surface, position = wagon.surface, wagon.position
     local function drop(stack) surface.spill_item_stack{position = position, stack = stack} end
     logistics.close(unit, {})

@@ -13,12 +13,21 @@
 --   robots    true: it has a personal roboport, see roboport.lua
 --   own_window  true: a click opens the wagon and not the machine
 --   picker    {caption, text, items = function that lists item names}: the machine's window shows the filters of the wagon's own cargo and lets the player pick them
+--   icons     where the game draws icons at the machine in Alt mode, when that is not as in overlay.lua: y = of the first row of modules,
+--             columns = modules in a row, up = how much higher the first of several rows is, packs = {y, columns} of the science packs of a lab.
+--             They are the icons_positioning of the machine
 --   effect    module that draws the moving parts, all functions but update are optional:
 --               update(unit, train)  when the wagon is new, then every 15 ticks
---               move(unit, moving)   every tick while the train moves, and once when it has stopped
+--               move(unit, moving)   every tick while the train moves, and once when it has stopped. While the machine is parked,
+--                                    parts.ride does this work instead
 --               pulse(unit)          every PULSE_TICKS ticks
+--             While no player looks at the wagon only move is called, and only with places_machine, but pulse also with always = true in the module.
 --             It keeps its state in unit.fx, which is emptied when the mod is updated.
 --   places_machine  true: the effect puts the hidden machine where it has to be
+-- What works on what is around the train stays with it while the other machines are parked, see parking.lua:
+--   turret    true: while an enemy is near, moved every tick
+--   by_chunk  true: a radar, moved when it comes to another chunk
+--   by_tiles  a machine that may be this many tiles behind
 local items = require("scripts.items")
 
 local assembler = require("scripts.effects.assembler")
@@ -33,16 +42,16 @@ local types = {
     ["assembler-wagon-2"] = {inputs = items.for_recipe, products = true, fluids = true, effect = assembler},
     ["assembler-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = assembler},
     ["centrifuge-wagon"] = {inputs = items.for_recipe, products = true, effect = require("scripts.effects.centrifuge")},
-    ["beacon-wagon"] = {beacon = true, effect = require("scripts.effects.beacon")},
+    ["beacon-wagon"] = {beacon = true, icons = {y = 0, up = 0.3}, effect = require("scripts.effects.beacon")},
     ["power-plant-wagon"] = {effect = require("scripts.effects.power-plant")},
     ["reactor-wagon"] = {inputs = items.for_burner, spent_fuel = true, reactor = true, effect = require("scripts.effects.reactor")},
     ["accumulator-wagon"] = {effect = require("scripts.effects.accumulator")},
     ["roboport-wagon"] = {robots = true, own_window = true, effect = require("scripts.effects.roboport")},
-    ["defense-wagon"] = {effect = require("scripts.effects.turret"), places_machine = true},
-    ["lab-wagon"] = {inputs = items.for_research, effect = require("scripts.effects.lab")},
-    ["refinery-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
+    ["defense-wagon"] = {turret = true, effect = require("scripts.effects.turret"), places_machine = true},
+    ["lab-wagon"] = {inputs = items.for_research, icons = {y = 0.9}, effect = require("scripts.effects.lab")},
+    ["refinery-wagon"] = {icons = {y = 1.25}, inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
     ["chemical-wagon"] = {inputs = items.for_recipe, products = true, fluids = true, effect = fluid_machine},
-    ["radar-wagon"] = {effect = require("scripts.effects.radar"), places_machine = true},
+    ["radar-wagon"] = {by_chunk = true, effect = require("scripts.effects.radar"), places_machine = true},
     ["mining-wagon"] = {drill = true, fluids = true, effect = require("scripts.effects.mining")},
     ["pumpjack-wagon"] = {drill = true, fluids = true, effect = require("scripts.effects.pumpjack")}
 }

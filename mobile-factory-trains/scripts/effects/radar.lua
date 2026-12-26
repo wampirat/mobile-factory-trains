@@ -26,9 +26,9 @@ function radar.update(unit)
     parts.follow(unit)
 end
 
-function radar.move(unit)
+function radar.move(unit, moving)
     unit.machine.teleport(unit.wagon.draw_data.position)
-    parts.follow(unit)
+    parts.follow(unit, moving)
 end
 
 return radar

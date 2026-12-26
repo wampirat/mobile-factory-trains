@@ -6,5 +6,5 @@ local EFFECT = {draw = {
 }}
 
 return function(shared)
-    return {inputs = shared.items.for_recipe, products = true, fluids = true, effect = effect.new(shared, "electromagnetic-wagon", EFFECT)}
+    return {inputs = shared.items.for_recipe, products = true, fluids = true, icons = {y = 1}, effect = effect.new(shared, "electromagnetic-wagon", EFFECT)}
 end

@@ -17,6 +17,7 @@ local combinator = hidden.copy("constant-combinator", "constant-combinator", "tr
 combinator.hidden = true
 combinator.selectable_in_game = false
 combinator.selection_box = {{-0.5, -0.5}, {0.5, 0.5}}
+combinator.draw_circuit_wires = false -- it stays behind while the train moves
 table.insert(combinator.flags, "hide-alt-info")
 
 data:extend({pole, combinator})

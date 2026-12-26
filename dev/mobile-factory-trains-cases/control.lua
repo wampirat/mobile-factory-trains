@@ -52,8 +52,14 @@ local function power(x, y)
     put("substation", x + 6, y)
 end
 
+-- The machine of a wagon. While the train moves it is on the parking, so then it is the one that was found before
+local known = {}
 local function hidden(wagon, name)
-    return wagon.surface.find_entities_filtered{name = name or wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+    name = name or wagon.name .. "-slave"
+    local key = wagon.unit_number .. name
+    local found = wagon.surface.find_entities_filtered{name = name, position = wagon.position, radius = 3}[1]
+    if found then known[key] = found end
+    return found or known[key] and known[key].valid and known[key] or nil
 end
 
 local function ground_count(x, item)
@@ -145,9 +151,10 @@ local CASES = {
                 c.mined, c.pumped = ore(), hidden(pump).get_fluid_count()
                 c.stood = hidden(ground).status == defines.entity_status.working and hidden(pump).status == defines.entity_status.working
             end
+            -- The game does not say that a script moves a train in manual mode, so the mod may see it only 15 ticks later
             if tick > 300 and tick < 500 then
                 for _, wagon in pairs({ground, pump}) do
-                    if tick > 303 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, wagon.name, hidden(wagon).status} end
+                    if tick > 317 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, wagon.name, hidden(wagon).status} end
                     wagon.train.manual_mode = true
                     wagon.train.speed = tick % 20 < 10 and 0.05 or -0.05 -- back and forth over the deposit
                 end
@@ -188,7 +195,7 @@ local CASES = {
             if tick >= 300 and tick < 340 then
                 wagon.train.manual_mode = true
                 wagon.train.speed = -0.05
-                if tick > 303 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, hidden(wagon).status} end
+                if tick > 317 and hidden(wagon).status ~= defines.entity_status.disabled_by_script then c.wrong = {tick, hidden(wagon).status} end
             elseif tick == 340 then
                 wagon.train.speed = 0
             elseif tick > 341 and hidden(wagon).status == defines.entity_status.no_minable_resources then
@@ -201,6 +208,29 @@ local CASES = {
             check("not shown where there was none", c.status.nothing == S.disabled_by_script and c.status.oil == S.disabled_by_script, c.status)
             check("not shown while moving and after it", not c.wrong and hidden(c.wagons.used_up).status == S.disabled_by_script, c.wrong)
             check("other warnings stay", c.status.fluid == S.missing_required_fluid and c.status.no_power == S.no_power, c.status)
+        end},
+    {name = "drill looks for ore only at a stop", ticks = 600,
+        build = function(x, c)
+            track(x) power(x, 0)
+            c.wagon = put("mining-wagon", x, 0)
+        end,
+        each = function(c, tick)
+            local wagon = c.wagon
+            if tick == 30 then
+                local p = wagon.position
+                for dx = -1, 1 do for dy = -8, 1 do put("iron-ore", p.x + dx, p.y + dy, {amount = 1000}) end end
+            elseif tick == 200 then
+                c.before = hidden(wagon).status
+            elseif tick > 200 and tick < 240 then
+                wagon.train.manual_mode = true
+                wagon.train.speed = -0.05
+            elseif tick == 240 then
+                wagon.train.speed = 0
+            end
+        end,
+        check = function(c)
+            check("not while it stands", c.before == defines.entity_status.disabled_by_script, c.before)
+            check("at the next stop", cargo(c.wagon).get_item_count("iron-ore") > 0, hidden(c.wagon).status)
         end},
     {name = "wagon mined with a full machine", ticks = 60,
         build = function(x, c)
@@ -1056,7 +1086,53 @@ local CASES = {
             local temperature = tonumber(status and status.label[2]) or 0
             -- On its way to 700 degrees. At full power it would be above 900 by now
             check("goes by the share of its power", temperature >= 600 and temperature <= 700, temperature)
-        end}
+        end},
+    {name = "signals only while somebody reads them", ticks = 3000,
+        build = function(x, c)
+            track(x)
+            c.cargo, c.wagons, c.steps = put("cargo-wagon", x, -28), {}, {}
+            local function add(name, i, settings)
+                c.wagons[name] = put(name, x, -28 + 7 * i)
+                for _, setting in ipairs(settings) do c.steps[#c.steps + 1] = {name, setting} end
+            end
+            add("assembler-wagon", 1, {"circuit_enable_disable", "circuit_set_recipe"})
+            add("lab-wagon", 2, {"set_research"})
+            add("defense-wagon", 3, {"circuit_enable_disable", "set_priority_list", "set_ignore_unlisted_targets"})
+            add("mining-wagon", 4, {"circuit_enable_disable"})
+            add("radar-wagon", 5, {"channel", "surface"})
+            if script.active_mods["mobile-factory-trains-recycler"] then add("recycler-wagon", 6, {"circuit_enable_disable"}) end
+            if script.active_mods["mobile-factory-trains-space-age"] then
+                add("agricultural-wagon", 7, {"circuit_enable_disable", "enable_harvesting_condition", "enable_planting_condition"})
+            end
+        end,
+        -- The mod looks for a reader every 60 ticks. In each step the setting is on for the first 70, and the cargo changes then and again after it is off
+        each = function(c, tick)
+            local step, phase = c.steps[math.floor(tick / 200)], tick % 200
+            if not step then return end
+            local function set(on)
+                local behavior, setting = hidden(c.wagons[step[1]]).get_control_behavior(), step[2]
+                if setting == "channel" then behavior.universe_channel = on and {type = "virtual", name = "signal-A"} or nil
+                elseif setting == "surface" then behavior.mode = defines.control_behavior.radar.mode[on and "surface" or "universe"]
+                else behavior[setting] = on end
+            end
+            local function sent()
+                local section = hidden(c.cargo, "train-combinator-slave").get_or_create_control_behavior().get_section(1)
+                return section and section.filters[1] and section.filters[1].min or 0
+            end
+            if phase == 0 then
+                set(true)
+                cargo(c.cargo).insert{name = "wood", count = 1}
+            elseif phase == 65 then
+                check(step[1] .. ", " .. step[2], sent() == cargo(c.cargo).get_item_count("wood"), sent())
+                set(false)
+            elseif phase == 130 then
+                c.before = sent()
+                cargo(c.cargo).insert{name = "wood", count = 1}
+            elseif phase == 199 then
+                check("nothing is sent without it", sent() == c.before, {sent(), c.before})
+            end
+        end,
+        check = function(c) check("enough time for all steps", (#c.steps + 1) * 200 <= 3000, #c.steps) end}
 }
 
 -- Every wagon with moving parts, standing on a ramp: how many of them can be seen there, and what they need for it
