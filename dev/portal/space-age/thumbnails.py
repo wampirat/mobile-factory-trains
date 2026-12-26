@@ -9,7 +9,7 @@ sheet = Image.new("RGB", (1280, 860), (49, 48, 49))
 for k, (mod, lines, colour) in enumerate([("mobile-factory-trains-space-age", ("MOBILE FACTORY", "SPACE AGE"), (214, 70, 160)),
                                           ("mobile-factory-trains-space-age-graphics", ("MOBILE FACTORY", "SPACE AGE GRAPHICS"), (74, 142, 178))]):
     im = base.copy(); d = ImageDraw.Draw(im)
-    for line, y in zip(lines, (215, 945)):
+    for line, y in zip(lines, (138, 1014)):
         size = round(87 / .69)
         while ImageFont.truetype(FONT, size).getlength(line) > S - 180: size -= 1  # the long name has to fit between the frames
         font = ImageFont.truetype(FONT, size); b = d.textbbox((0, 0), line, font=font)
