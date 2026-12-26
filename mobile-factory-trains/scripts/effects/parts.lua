@@ -17,6 +17,7 @@ local SEARCH_TICKS = 120
 -- Tiles around the screen of a player that count as seen: the length of a wagon with its smoke, and the way of a fast train until the next look
 local MARGIN = 28
 local TILE = 32 -- pixels at zoom 1
+local PREVIEW = 50 -- the same as half a screen with its margin, for the window of a locomotive
 -- After so many even ticks a moving wagon is on straight, level track
 local EVEN_TICKS = 5
 -- Between two looks at what a wagon holds, for the effects that show it. Reading inventories is slow
@@ -221,6 +222,12 @@ local function views_now()
                 surface = player.surface_index, x = position.x, y = position.y,
                 width = screen.width / pixels + MARGIN, height = screen.height / pixels + MARGIN
             }
+        end
+        -- The window of a locomotive shows what is around it. Other small pictures, such as that of an alert, are not known to scripts
+        local opened = player.opened_gui_type == defines.gui_type.entity and player.opened
+        if opened and opened.type == "locomotive" then
+            local position = opened.position
+            views[#views + 1] = {surface = opened.surface_index, x = position.x, y = position.y, width = PREVIEW, height = PREVIEW}
         end
     end
     return views
