@@ -38,6 +38,7 @@ script.on_event(events.on_object_destroyed, function(event)
     if event.type == defines.target_type.entity then units.remove(event.useful_id) end
 end)
 script.on_event(events.on_entity_cloned, units.on_cloned)
+script.on_event(events.on_train_changed_state, trains.on_changed_state)
 script.on_event(events.on_marked_for_upgrade, trains.on_upgrade, wagons_only)
 script.on_event(events.on_cancelled_upgrade, trains.on_upgrade, wagons_only)
 

@@ -19,6 +19,10 @@
 --   calm      while it goes straight on level track: what its first carriage was like, and how far it has gone since, see is_calm
 --   pulses    units whose effect has a pulse, by its interval
 --   ore       what the mining wagons last saw in the cargo wagons, see effects/mining.lua
+--   always    true if one of its effects also needs its pulse while nobody sees it
+--   stopped   the tick of its last stop
+-- storage.awake[id] has the records that are looked at in every tick. A train that waits at a station or a signal is not among them:
+-- the game says when it goes on. storage.rounds[turn][id] has all records, by the tick of their rounds of work.
 -- The game makes a new train whenever wagons are coupled or uncoupled, so a record never changes its wagons.
 local beacon = require("scripts.beacon")
 local drill = require("scripts.drill")
@@ -45,6 +49,10 @@ local PAUSE_TICKS = 30  -- between two exchanges of items with a machine that do
 local QUIET_ROUNDS = 4  -- after so many rounds without a change the signals of a wagon can wait, too, but not at a station
 local CARRIAGE = 7      -- tiles from one carriage to the next
 local POLE_STEP = 1.5   -- tiles between two moves of the poles. Their supply area reaches 4 tiles, and moving them costs time
+local WAITS = {         -- from these states a train only goes on with an event. One with a driver can also be moved by scripts, without any
+    [defines.train_state.wait_station] = true, [defines.train_state.wait_signal] = true, [defines.train_state.destination_full] = true,
+    [defines.train_state.no_path] = true, [defines.train_state.no_schedule] = true
+}
 local HAS_UNIT = {["cargo-wagon"] = true, ["fluid-wagon"] = true}
 
 -- passing = true on the way while no player looks at the train: it gets its direction later
@@ -77,10 +85,32 @@ function trains.on_upgrade(event)
     if record then trains.look_for_upgrades(record) end
 end
 
+local function forget(id)
+    storage.trains[id], storage.awake[id], storage.rounds[id % WORK_TICKS][id] = nil, nil, nil
+end
+
+local function add(id, record)
+    storage.trains[id], storage.awake[id], storage.rounds[id % WORK_TICKS][id] = record, record, record
+end
+
+-- Without any trains yet, or for a save from before there were these lists
+function trains.prepare()
+    storage.awake, storage.rounds = {}, {}
+    for turn = 0, WORK_TICKS - 1 do storage.rounds[turn] = {} end
+    for id, record in pairs(storage.trains) do add(id, record) end
+end
+
+-- A train starts, stops or is driven by hand
+function trains.on_changed_state(event)
+    local record = storage.trains[event.train.id]
+    if record and storage.awake then storage.awake[event.train.id] = record end
+end
+
 -- adopted = units from before the update, by the unit number of their wagon
 function trains.register(train, old_id_1, old_id_2, adopted)
-    if old_id_1 then storage.trains[old_id_1] = nil end
-    if old_id_2 then storage.trains[old_id_2] = nil end
+    if not storage.awake then trains.prepare() end
+    if old_id_1 then forget(old_id_1) end
+    if old_id_2 then forget(old_id_2) end
 
     local carriages, own = train.carriages, false
     for _, carriage in pairs(carriages) do own = own or wagon_types[carriage.name] ~= nil end
@@ -112,7 +142,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
     end
     wires.connect_train(record.units)
     beacon.connect(record)
-    storage.trains[train.id] = record
+    add(train.id, record)
     trains.look_for_upgrades(record)
 
     for _, unit in ipairs(record.units) do
@@ -136,6 +166,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
                 local interval = effect.PULSE_TICKS
                 record.pulses[interval] = record.pulses[interval] or {}
                 table.insert(record.pulses[interval], unit)
+                record.always = record.always or effect.always
             end
             if wagon_types[unit.name].tower then
                 record.cranes, record.towers = true, record.towers or {}
@@ -365,24 +396,36 @@ local function on_stopped(record, early)
 end
 
 function trains.on_tick(event)
-    local turn = event.tick % WORK_TICKS
-    for id, record in pairs(storage.trains) do
-        if record.train.valid then
-            local speed = record.train.speed
+    if not storage.awake then trains.prepare() end
+    local tick, turn = event.tick, event.tick % WORK_TICKS
+    for id, record in pairs(storage.awake) do
+        local train = record.train
+        if train.valid then
+            local speed, was_moving = train.speed, record.moving
             local leaving, waits
-            local was_moving = record.moving
             if record.towers then leaving, waits = tower.hold(record, speed) end
-            if speed ~= 0 or record.moving then
+            if speed ~= 0 or was_moving then
                 follow(record, speed, leaving)
                 record.moving = speed ~= 0 and not waits
             elseif record.cranes or leaving then
                 follow_cranes(record, leaving)
             end
-            local its_turn = id % WORK_TICKS == turn
-            if was_moving and speed == 0 then on_stopped(record, not its_turn)
-            elseif its_turn then work(record) end
+            if speed == 0 then
+                if was_moving then
+                    record.stopped = tick
+                    on_stopped(record, id % WORK_TICKS ~= turn)
+                end
+                if not record.towers and WAITS[train.state] then storage.awake[id] = nil end
+            end
         else
-            storage.trains[id] = nil
+            forget(id)
+        end
+    end
+    for id, record in pairs(storage.rounds[turn]) do
+        if not record.train.valid then
+            forget(id)
+        elseif record.stopped ~= tick then
+            work(record)
         end
     end
 end
@@ -391,7 +434,7 @@ end
 function trains.pulse(interval)
     for _, record in pairs(storage.trains) do
         local list = record.pulses[interval]
-        if list and record.train.valid then
+        if list and (record.always or not record.far) and record.train.valid then
             for _, unit in ipairs(list) do
                 local effect = wagon_types[unit.name].effect
                 if not unit.fx.unseen or effect.always then effect.pulse(unit) end
