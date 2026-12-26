@@ -301,18 +301,20 @@ function parts.follow(unit, moving, drawn, position)
 end
 
 -- parts.align and parts.follow for a wagon that moves by so many tiles per tick, with less work on straight, level track: there
--- nothing has to be moved, because the parts follow their wagon by themselves. fx.calm = {orientation, height, left, tick} while it is there.
+-- nothing has to be moved, because the parts follow their wagon by themselves. fx.calm = {orientation, height, x, y, left, tick} while it is there.
+-- x, y = from its position to where it is drawn. That changes on straight track too, when another wagon of the train comes to a curve or a ramp.
 -- left = tiles that it can go until it may be near a ramp, and tick = until when nobody can have built one there
 function parts.ride(unit, step, with_ramps)
     local fx, wagon = unit.fx, unit.wagon
     if not fx.attached and not fx.parts then return end
-    local drawn, calm, tick = wagon.draw_data, fx.calm, game.tick
+    local drawn, position, calm, tick = wagon.draw_data, wagon.position, fx.calm, game.tick
+    local x, y = drawn.position.x - position.x, drawn.position.y - position.y
     if calm then
         calm.left = calm.left - step
-        if calm.left > 0 and tick < calm.tick and drawn.slope == 0 and drawn.orientation == calm.orientation and drawn.height == calm.height then return end
+        if calm.left > 0 and tick < calm.tick and drawn.slope == 0 and drawn.orientation == calm.orientation and drawn.height == calm.height
+            and math.abs(x - calm.x) < 0.01 and math.abs(y - calm.y) < 0.01 then return end
         fx.seen, fx.root = tick - 1, 0
     end
-    local position = wagon.position
     parts.align(unit, true, drawn, position)
     if with_ramps then parts.follow(unit, true, drawn, position) end
     local ramps = fx.ramps
@@ -323,7 +325,7 @@ function parts.ride(unit, step, with_ramps)
         left = AHEAD - math.max(math.abs(position.x - ramps.x), math.abs(position.y - ramps.y))
         until_tick = ramps.tick + SEARCH_TICKS
     end
-    fx.calm = {orientation = drawn.orientation, height = drawn.height, left = left, tick = until_tick}
+    fx.calm = {orientation = drawn.orientation, height = drawn.height, x = x, y = y, left = left, tick = until_tick}
 end
 
 -- How far a ramp moves a point above the middle of the wagon, in x and y, for hidden entities that draw themselves on top of it.
