@@ -27,9 +27,10 @@ function hidden.position_of(wagon)
 end
 
 -- With the quality of the wagon, for what does its work. The others stay normal: a better pole would reach what stands beside the track
-function hidden.create(name, wagon, direction, quality)
+-- position = where to put it, or nil for the middle of the wagon
+function hidden.create(name, wagon, direction, quality, position)
     local entity = wagon.surface.create_entity{
-        name = name, position = hidden.position_of(wagon), direction = direction, force = wagon.force, quality = quality,
+        name = name, position = position or hidden.position_of(wagon), direction = direction, force = wagon.force, quality = quality,
         create_build_effect_smoke = false, auto_connect = false
     }
     entity.destructible = false
@@ -41,14 +42,14 @@ function hidden.direction_of(wagon)
     return math.floor((wagon.orientation + 0.125) * 4) % 4 * 4
 end
 
-function hidden.create_machine(name, wagon, direction)
-    return hidden.create(name, wagon, direction or hidden.direction_of(wagon), wagon.quality)
+function hidden.create_machine(name, wagon, direction, position)
+    return hidden.create(name, wagon, direction or hidden.direction_of(wagon), wagon.quality, position)
 end
 
 -- Puts another machine in place of the present one, for changes that the game allows only to a new entity
 function hidden.replace_machine(unit, name)
     local old = unit.machine
-    local new = hidden.create_machine(name, unit.wagon, old.direction)
+    local new = hidden.create_machine(name, unit.wagon, old.direction, old.position)
     new.copy_settings(old)
     local from, to = old.get_module_inventory(), new.get_module_inventory()
     if from and to then

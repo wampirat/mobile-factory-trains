@@ -7,6 +7,7 @@
 --   relays         of a machine in a train with beacon wagons, see beacon.lua
 --   spared         true: its wagon is being replaced, so its machine is not emptied
 --   temperature    of a reactor, see reactor.lua
+--   crane          of a tower that is not at work, see tower.lua
 --   fx             state of the effect module
 -- Only trains with a wagon of this mod have units.
 local hidden = require("scripts.hidden")
@@ -67,7 +68,7 @@ local function carry_over(old, new)
         local fluid = old.get_fluid(i)
         if fluid then new.insert_fluid(fluid) end
     end
-    if old.type == "accumulator" or old.type == "electric-energy-interface" then new.energy = old.energy end
+    if old.type == "accumulator" or old.type == "lightning-attractor" or old.type == "electric-energy-interface" then new.energy = old.energy end
 end
 
 -- When a wagon is upgraded, or another one is built over it, the game puts a new wagon in its place and the old one is already gone.
@@ -100,7 +101,7 @@ function units.get_or_create(wagon, adopted)
     if wagon_types[wagon.name] then
         local present = adopted.machine
         if present and present.valid and present.quality == wagon.quality then
-            unit.machine = present
+            unit.machine, unit.crane = present, adopted.crane
             present.direction = hidden.direction_of(wagon)
         else
             unit.machine = hidden.create_machine(wagon.name .. "-slave", wagon)
@@ -212,6 +213,7 @@ units.HIDDEN = {["train-power-pole-slave"] = true, ["train-combinator-slave"] = 
 for _, name in pairs(logistics.HIDDEN) do units.HIDDEN[name] = true end
 for name, type in pairs(wagon_types) do
     units.HIDDEN[name .. "-slave"] = true
+    if type.tower then units.HIDDEN[name .. "-slave-travelling"] = true end
     if type.reactor then
         for count = 1, reactor.MAX_NEIGHBOURS do units.HIDDEN[name .. "-slave-" .. count] = true end
     end

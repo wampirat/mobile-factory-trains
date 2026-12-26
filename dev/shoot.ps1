@@ -6,11 +6,16 @@ touching your normal saves, mods or settings. Everything it writes goes to .fact
   .\dev\shoot.ps1 -Elevated                     every wagon, 3 bridges and 4 ramps
   .\dev\shoot.ps1 -Wagon lab-wagon -Zoom 2      one wagon, larger
   .\dev\shoot.ps1 -Mod <folder> -Extra <folder> another copy of the mod, plus overlay mods
+  .\dev\shoot.ps1 -SpaceAge -Wagon foundry-wagon   with Space Age and its wagons
+  .\dev\shoot.ps1 -Working -Wagon lab-wagon      its machine works (-Night: in the dark)
   .\dev\shoot.ps1 -Scene <folder> -Ticks 800    own scene mod instead of the standard one
 #>
 param(
     [string[]]$Wagon = @(),
     [switch]$Elevated,
+    [switch]$SpaceAge,
+    [switch]$Working,
+    [switch]$Night,
     [double]$Zoom = 1,
     [string]$Mod,
     [string[]]$Extra = @(),
@@ -34,7 +39,9 @@ function Find-Mod($name) { $near = "$($modDir.Parent.FullName)\$name"; if (Test-
 $graphics = Find-Mod 'mobile-factory-trains-graphics'
 $recycler = @('mobile-factory-trains-recycler', 'mobile-factory-trains-recycler-graphics' | ForEach-Object { Find-Mod $_ })
 
-$d = Join-Path $root ".factorio-test\${prefix}shots-$(if ($Elevated) { 'elevated' } else { 'level' })"
+if ($SpaceAge) { $recycler += 'mobile-factory-trains-space-age', 'mobile-factory-trains-space-age-graphics' | ForEach-Object { Find-Mod $_ } }
+
+$d = Join-Path $root ".factorio-test\${prefix}shots-$(if ($Elevated) { 'elevated' } else { 'level' })$(if ($SpaceAge) { '-space-age' })"
 New-Item -ItemType Directory -Force "$d\mods" | Out-Null
 Get-ChildItem "$d\mods" -Directory | ForEach-Object { $_.Delete() } # links of the last run
 if (Test-Path "$d\script-output") { Get-ChildItem "$d\script-output" -Recurse -Filter *.png | Remove-Item }
@@ -45,9 +52,10 @@ $copy = "$d\scene\$sceneName"
 if (Test-Path $copy) { Remove-Item $copy -Recurse -Force }
 New-Item -ItemType Directory -Force "$d\scene" | Out-Null
 Copy-Item $Scene $copy -Recurse
+Copy-Item "$PSScriptRoot\feed.lua" $copy
 $names = ($Wagon | ForEach-Object { "[`"$_`"] = true" }) -join ', '
 $zoomText = $Zoom.ToString([Globalization.CultureInfo]::InvariantCulture)
-[IO.File]::WriteAllText("$copy\options.lua", "return {zoom = $zoomText, wagons = $(if ($names) { "{$names}" } else { 'nil' })}`n")
+[IO.File]::WriteAllText("$copy\options.lua", "return {zoom = $zoomText, elevated = $("$Elevated".ToLower()), working = $("$Working".ToLower()), night = $("$Night".ToLower()), wagons = $(if ($names) { "{$names}" } else { 'nil' })}`n")
 
 $enabled = @('base')
 foreach ($src in @($modDir.FullName, $graphics) + $recycler + $Extra + $copy) {
@@ -55,8 +63,8 @@ foreach ($src in @($modDir.FullName, $graphics) + $recycler + $Extra + $copy) {
     New-Item -ItemType Junction -Path "$d\mods\$(Split-Path $src -Leaf)" -Target $src | Out-Null
     $enabled += (Get-Content "$src\info.json" -Raw | ConvertFrom-Json).name
 }
-$list = @($enabled | ForEach-Object { @{name = $_; enabled = $true } }) + @{name = 'elevated-rails'; enabled = [bool]$Elevated }
-$list += foreach ($m in 'quality', 'recycler', 'space-age') { @{name = $m; enabled = ($m -eq 'recycler') } }
+$list = @($enabled | ForEach-Object { @{name = $_; enabled = $true } }) + @{name = 'elevated-rails'; enabled = [bool]($Elevated -or $SpaceAge) }
+$list += foreach ($m in 'quality', 'recycler', 'space-age') { @{name = $m; enabled = ($m -eq 'recycler' -or $SpaceAge) } }
 [IO.File]::WriteAllText("$d\mods\mod-list.json", (@{mods = $list } | ConvertTo-Json -Depth 4))
 [IO.File]::WriteAllText("$d\config.ini", "[path]`nread-data=$data`nwrite-data=$($d -replace '\\', '/')`n[graphics]`nfull-screen=false`n[other]`ncache-prototype-data=true`n")
 

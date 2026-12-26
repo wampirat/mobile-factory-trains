@@ -35,15 +35,24 @@ local function create(unit)
     end
 end
 
+-- First item that each recipe takes, or false. Depends only on the prototypes, so it need not be saved
+local ores = {}
+local function ore_of(recipe)
+    if ores[recipe.name] == nil then
+        ores[recipe.name] = false
+        for _, ingredient in pairs(recipe.ingredients) do
+            if ingredient.type == "item" then ores[recipe.name] = ingredient.name break end
+        end
+    end
+    return ores[recipe.name]
+end
+
 -- Name of the item that is being smelted, or false when there is none in the machine
 local function smelted(machine, running)
     local recipe = machine.get_recipe()
     if not recipe then return false end
     if not running and not machine.is_crafting() and machine.get_inventory(defines.inventory.crafter_input).is_empty() then return false end
-    for _, ingredient in pairs(recipe.ingredients) do
-        if ingredient.type == "item" then return ingredient.name end
-    end
-    return false
+    return ore_of(recipe)
 end
 
 function smelting.update(unit)
@@ -51,6 +60,7 @@ function smelting.update(unit)
     if not fx.layers then create(unit) end
 
     local running = parts.is_running(unit.machine)
+    if not parts.is_look_due(unit) and running == fx.running then return end
     local ore = smelted(unit.machine, running)
     if running == fx.running and ore == fx.ore then return end
     fx.running, fx.ore = running, ore

@@ -20,13 +20,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File dev/shoot.ps1 -Wagon lab-wag
 
 - `-Mod <folder>` tests another copy of the mod, such as one in a work folder. Copies with different parent folder names can run at the same time; two runs of the same copy and mode cannot.
 - The graphics mod is taken from the folder next to the tested copy, or from this repo if there is none there.
+- `-Working` gives the machines in the screenshots work to do (`dev/feed.lua`), `-Night` makes it dark, and `-SpaceAge` adds Space Age with its wagons.
 - `-Extra <folder>` adds an overlay mod to the screenshots.
 - Read the last line: `RESULT: OK` or `RESULT: FAILED`. Then open the pictures and look at them. OK only means that they were taken.
 - In each picture the tracks go in the order of the `LEVEL` or `ELEVATED` list in `dev/mobile-factory-trains-shots/control.lua`.
 
 ## What the standard runs do not show
 
-The tests do not cover the GUI or looks. In the standard screenshots machines have power but no recipe or fuel, trains stand still, and the Quality mod is off. For anything else, such as night, a working machine on level track or an open window (`player.opened` and `show_gui = true` in `take_screenshot`), copy `dev/mobile-factory-trains-shots` to your scratchpad, change it and pass it with `-Scene`, with `-Ticks` when it needs longer than 200. A scene must:
+The tests do not cover the GUI or looks. In the standard screenshots machines have power but no recipe or fuel unless you pass `-Working`, trains stand still, and the Quality mod is off. For anything else, such as an open window (`player.opened` and `show_gui = true` in `take_screenshot`), copy `dev/mobile-factory-trains-shots` to your scratchpad, change it and pass it with `-Scene`, with `-Ticks` when it needs longer than 200. A scene must:
 
 - have the folder name equal to its mod name, and log `SHOT DONE` some ticks after its last screenshot;
 - log `SHOT FAIL <why>` for whatever went wrong, for example when `create_entity` returns nil;

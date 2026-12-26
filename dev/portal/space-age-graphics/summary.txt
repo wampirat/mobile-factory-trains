@@ -1,0 +1,1 @@
+Graphics for the Space Age wagons of Mobile Factory Train Suite. Adds nothing on its own and is needed by the Space Age wagons mod.

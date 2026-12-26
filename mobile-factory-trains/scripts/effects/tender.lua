@@ -74,6 +74,7 @@ local function draw(wagon, bin, look)
 end
 
 function tender.update(unit)
+    if not parts.is_look_due(unit) then return end
     local fx = unit.fx
     local wanted, key = bins(contents(unit)), {}
     for i = 1, 3 do key[i] = wanted[i] and wanted[i].name .. ":" .. wanted[i].level or "" end

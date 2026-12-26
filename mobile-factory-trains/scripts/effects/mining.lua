@@ -41,28 +41,33 @@ local function mined(machine)
     end
 end
 
--- How full the bins look and with which ores. The wagon's own slot is emptied into the train's cargo wagons at once,
--- so with such wagons the bins show how much of their space the ore takes
-local function filling(own_wagon, cargo_wagons)
-    local amounts, stacks, slots = {}, 0, 0
-    local function add(wagon)
+-- The ore in some wagons: {amounts by name, stacks, slots}
+local function ore_in(wagons)
+    local ore = {amounts = {}, stacks = 0, slots = 0}
+    for _, wagon in pairs(wagons) do
         local inventory = wagon.get_inventory(defines.inventory.cargo_wagon)
-        if not inventory then return end
-        slots = slots + #inventory
-        for _, item in pairs(inventory.get_contents()) do
-            if ore_color.is_ore(item.name) then
-                amounts[item.name] = (amounts[item.name] or 0) + item.count
-                stacks = stacks + item.count / prototypes.item[item.name].stack_size
+        if inventory then
+            ore.slots = ore.slots + #inventory
+            for _, item in pairs(inventory.get_contents()) do
+                if ore_color.is_ore(item.name) then
+                    ore.amounts[item.name] = (ore.amounts[item.name] or 0) + item.count
+                    ore.stacks = ore.stacks + item.count / prototypes.item[item.name].stack_size
+                end
             end
         end
     end
-    add(own_wagon)
-    local own = slots > 0 and stacks / slots or 0
-    if #cargo_wagons > 0 then
-        slots, stacks = 0, 0
-        for _, wagon in pairs(cargo_wagons) do add(wagon) end
+    return ore
+end
+
+local function share(ore) return ore.slots > 0 and ore.stacks / ore.slots or 0 end
+
+-- How full the bins look and with which ores. The wagon's own slot is emptied into the train's cargo wagons at once,
+-- so with such wagons the bins show how much of their space the ore takes. cargo = the ore in them
+local function filling(own_wagon, cargo)
+    local own, amounts = ore_in({own_wagon}), {}
+    for _, ore in ipairs({own, cargo}) do
+        for name, amount in pairs(ore.amounts) do amounts[name] = (amounts[name] or 0) + amount end
     end
-    local fill = math.max(own, slots > 0 and stacks / slots or 0)
 
     local first, second, total = nil, nil, 0
     for name, amount in pairs(amounts) do
@@ -71,7 +76,19 @@ local function filling(own_wagon, cargo_wagons)
         elseif not second or amount > amounts[second] then second = name end
     end
     if second and amounts[second] < MIXED * total then second = nil end
-    return fill, first, second
+    return {level = math.max(share(own), share(cargo)), first = first, second = second}
+end
+
+-- All mining wagons of a train share one look at its cargo wagons, kept in train.ore.
+-- now = true: a drill has started or stopped, so its bins should be right at once
+local function look(unit, train, now)
+    local fx, tick = unit.fx, game.tick
+    if not train.ore or tick - train.ore.tick >= parts.LOOK_TICKS or now and train.ore.tick ~= tick then
+        train.ore = ore_in(train.cargo)
+        train.ore.tick = tick
+    end
+    if fx.looked == train.ore.tick and not now then return end
+    fx.looked, fx.filling = train.ore.tick, filling(unit.wagon, train.ore)
 end
 
 function mining.update(unit, train)
@@ -90,18 +107,19 @@ function mining.update(unit, train)
     end
     fx.pouring = working and fx.ore ~= nil
 
-    local fill, first, second = filling(unit.wagon, train.cargo)
-    first = first or fx.ore
-    local level = math.min(LEVELS, math.ceil(fill * LEVELS)) - 1
+    look(unit, train, working ~= fx.working)
+    fx.working = working
+    local first, second = fx.filling.first or fx.ore, fx.filling.second
+    local level = math.min(LEVELS, math.ceil(fx.filling.level * LEVELS)) - 1
     if working and level < 0 then level = 0 end
     fx.fill_level = level
 
     -- Both ores on the conveyor, in a fixed order, so that the chunks keep their colours when the drill changes its ore
     local ore_a, ore_b = fx.ore, fx.ore2
     if ore_a and ore_b and ore_b < ore_a then ore_a, ore_b = ore_b, ore_a end
-    local look = table.concat({tostring(working), level, first or "", second or "", ore_a or "", ore_b or ""}, "/")
-    if look == fx.look then return end
-    fx.look = look
+    local state = table.concat({tostring(working), level, first or "", second or "", ore_a or "", ore_b or ""}, "/")
+    if state == fx.look then return end
+    fx.look = state
     local objects, shown = fx.objects, {fx.objects.drill}
     local function show(object, wanted)
         if wanted then shown[#shown + 1] = object else object.visible = false end

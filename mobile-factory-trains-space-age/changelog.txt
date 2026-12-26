@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-12-25
+  Features:
+    - Added wagons with the machines of Space Age: foundry, electromagnetic plant, biochamber, cryogenic plant, biolab, big mining drill, agricultural tower, heating tower, fusion reactor and lightning collector

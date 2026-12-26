@@ -13,26 +13,27 @@ $cli = Get-ChildItem "$env:USERPROFILE\.vscode\extensions\justarandomgeek.factor
 if (-not $cli) { throw 'Factorio Modding Tool Kit extension for VS Code not found.' }
 
 $infos = @{}
-$pairs = @('mobile-factory-trains-graphics', 'mobile-factory-trains'), @('mobile-factory-trains-recycler-graphics', 'mobile-factory-trains-recycler')
+$pairs = @('mobile-factory-trains-graphics', 'mobile-factory-trains'), @('mobile-factory-trains-recycler-graphics', 'mobile-factory-trains-recycler'),
+    @('mobile-factory-trains-space-age-graphics', 'mobile-factory-trains-space-age')
 foreach ($name in $pairs | ForEach-Object { $_ }) {
     $infos[$name] = Get-Content "$root\$name\info.json" -Raw | ConvertFrom-Json
     if ($infos[$name].name -ne $name) { throw "$name\info.json has the name $($infos[$name].name)." }
 }
 
-# Each mod must accept the version of its graphics, and the recycler that of the main mod
+# Each mod must accept the version of its graphics, and each add-on that of the main mod
 function Assert-Accepts($mod, $needed) {
     $rule = @($mod.dependencies | Where-Object { $_ -match "^$($needed.name) >= (\d+\.\d+\.\d+)$" })
     if ($rule.Count -ne 1) { throw "$($mod.name) needs exactly one dependency ""$($needed.name) >= x.y.z""." }
     $least = $rule[0] -replace '.*>= ', ''
     if ([version]$needed.version -lt [version]$least) { throw "$($mod.name) needs $($needed.name) $least or newer, this is $($needed.version)." }
 }
-Assert-Accepts $infos['mobile-factory-trains-recycler'] $infos['mobile-factory-trains']
+foreach ($addon in 'mobile-factory-trains-recycler', 'mobile-factory-trains-space-age') { Assert-Accepts $infos[$addon] $infos['mobile-factory-trains'] }
 
 # Published graphics must not change without a new version
 foreach ($pair in $pairs) {
     $graphics = $infos[$pair[0]]
     Assert-Accepts $infos[$pair[1]] $graphics
-    $tag = "$(if ($pair[0] -like '*recycler*') { 'recycler-' })graphics-v$($graphics.version)"
+    $tag = "$($pair[0] -replace '^mobile-factory-trains-', '')-v$($graphics.version)"
     if (git -C $root tag --list $tag) {
         $changed = @(git -C $root diff --name-only $tag -- $graphics.name) + @(git -C $root ls-files --others --exclude-standard -- $graphics.name)
         if ($changed.Count) { throw "The graphics changed since the released $tag. Raise their version. First changed file: $($changed[0])" }

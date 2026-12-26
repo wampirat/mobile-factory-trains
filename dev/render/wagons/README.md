@@ -26,6 +26,7 @@ For ramps there are the modes `ramp-<mode>`, for all modes of the table that dra
 | `recycler-wagon` | `recycler-wagon` | `body`, `slope`, `icon` and the names in `PARTS`; `render.sh` does all, also the ramps, into `mobile-factory-trains-recycler-graphics` | `pack.py` |
 | `robot-and-accumulator-wagons` | `roboport-wagon`, `accumulator-wagon` | `body`, `slope`, `icon`; `door`, `antenna`, `robots` for the roboport; `glow`, `gauge` for the accumulators; `render.sh` renders and packs all | `pack.py`, which draws the lightning |
 | `smelting-wagons` | `furnace-wagon`, `burner-wagon` | `body`, `fire`, `ore`, `pour`, `slope`, `icon`; `motion` for the furnace | `pack.py` |
+| `space-age-wagons` | the ten wagons of `mobile-factory-trains-space-age` | `body`, `icon`, `ramp-body` and the parts that `render.exe <wagon> parts` lists, with `ramp-` too; one model in each file of `models`, their parts in `WAGONS` in `scenes.h`; `render.sh` does all, also a draft of a few directions, into `mobile-factory-trains-space-age-graphics` | `pack.py` |
 | `tender-wagon` | `tender-wagon` | `body`, `slope`, `icon`; `side-KIND` and `mid-KIND` for the fuel, KIND = `chunks`, `cubes`, `logs`, `cans`; `full.sh` renders all | `pack.py` |
 
 The usage of each packer is in its first lines. The mod folder they ask for is `mobile-factory-trains-graphics`. Checked on 2026-12-23: sample frames of every folder match the final frames. The level body of the defense wagon was rendered before a camera fix and moved while packing, so a new render differs slightly.

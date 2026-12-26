@@ -1,16 +1,17 @@
 <#
 Loads the mod in the installed Factorio and runs the tests, without touching
 your normal saves, mods or settings. Everything it writes goes to .factorio-test\.
-There are two: smoke (one train with every wagon) and cases (single rules, each on its own track).
+There are three: smoke (one train with every wagon), cases (single rules, each on its own track)
+and planets (the wagons of the Space Age add-on, only on Space Age).
 
-  .\dev\test.ps1                  both tests on the base game, with only the recycler mods, and on Space Age, in parallel
+  .\dev\test.ps1                  all tests on the base game, with only the recycler mods, and on Space Age, in parallel
   .\dev\test.ps1 -Variant base    base game only
   .\dev\test.ps1 -Test cases      one of the tests
   .\dev\test.ps1 -Mod <folder>    another copy of the mod, for example from a worktree
 #>
 param(
     [ValidateSet('all', 'base', 'recycler', 'space-age')][string]$Variant = 'all',
-    [ValidateSet('all', 'smoke', 'cases')][string]$Test = 'all',
+    [ValidateSet('all', 'smoke', 'cases', 'planets')][string]$Test = 'all',
     [string]$Mod,
     [string]$FactorioExe = $env:FACTORIO_EXE,
     [int]$TimeoutSec = 300
@@ -27,13 +28,14 @@ else { $modDir = Get-Item "$root\mobile-factory-trains" }
 function Find-Mod($name) { $near = "$($modDir.Parent.FullName)\$name"; if (Test-Path $near) { $near } else { "$root\$name" } }
 $graphics = Find-Mod 'mobile-factory-trains-graphics'
 $recycler = @('mobile-factory-trains-recycler', 'mobile-factory-trains-recycler-graphics' | ForEach-Object { Find-Mod $_ })
-foreach ($folder in $graphics, $recycler[1]) {
+$spaceAge = @('mobile-factory-trains-space-age', 'mobile-factory-trains-space-age-graphics' | ForEach-Object { Find-Mod $_ })
+foreach ($folder in $graphics, $recycler[1], $spaceAge[1]) {
     & "$PSScriptRoot\check-graphics.ps1" -Graphics $folder
     if ($LASTEXITCODE) { Write-Output 'RESULT: FAILED (graphics files)'; exit 1 }
 }
 $variants = if ($Variant -eq 'all') { 'base', 'recycler', 'space-age' } else { , $Variant }
-$ticks = @{ smoke = 2310; cases = 4410 }
-$tests = if ($Test -eq 'all') { 'smoke', 'cases' } else { , $Test }
+$ticks = @{ smoke = 2310; cases = 4410; planets = 3020 }
+$tests = if ($Test -eq 'all') { 'smoke', 'cases', 'planets' } else { , $Test }
 
 function Start-Factorio($run, $arguments, $log) {
     $p = Start-Process $FactorioExe -PassThru -WindowStyle Hidden -RedirectStandardOutput "$($run.Dir)\$log" -RedirectStandardError "$($run.Dir)\$log.err" `
@@ -49,10 +51,11 @@ function Wait-Factorio($runs) {
 }
 
 $runs = foreach ($v in $variants) { foreach ($t in $tests) {
+    if ($t -eq 'planets' -and $v -ne 'space-age') { continue }
     $dir = Join-Path $root ".factorio-test\$prefix$v-$t"
     New-Item -ItemType Directory -Force "$dir\mods" | Out-Null
     Get-ChildItem "$dir\mods" -Directory | ForEach-Object { $_.Delete() } # links of the last run
-    $own = @($modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-$t") + @(if ($v -ne 'base') { $recycler })
+    $own = @($modDir.FullName, $graphics, "$PSScriptRoot\mobile-factory-trains-$t") + @(if ($v -ne 'base') { $recycler }) + @(if ($v -eq 'space-age') { $spaceAge })
     foreach ($src in $own) {
         New-Item -ItemType Junction -Path "$dir\mods\$(Split-Path $src -Leaf)" -Target $src | Out-Null
     }
