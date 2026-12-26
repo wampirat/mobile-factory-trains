@@ -7,6 +7,7 @@
 --   relays         of a machine in a train with beacon wagons, see beacon.lua
 --   at             where the wagon was at the last look, while its machine is parked, see parking.lua. seat = its number in the train
 --   spared         true: its wagon is being replaced, so its machine is not emptied
+--   gone           true: its wagon was destroyed or mined, so no new one takes its place
 --   temperature    of a reactor, see reactor.lua
 --   crane          of a tower that is not at work, see tower.lua
 --   fx             state of the effect module
@@ -78,7 +79,7 @@ end
 local function find_replaced(wagon)
     local position, parked, count = wagon.position, nil, 0
     for _, unit in pairs(storage.units) do
-        if unit.machine and not unit.wagon.valid and unit.machine.valid and unit.pole.valid and unit.pole.surface == wagon.surface then
+        if unit.machine and not unit.gone and not unit.wagon.valid and unit.machine.valid and unit.pole.valid and unit.pole.surface == wagon.surface then
             local at = unit.at or unit.pole.position
             local x, y = at.x - position.x, at.y - position.y
             local distance = x * x + y * y
@@ -178,6 +179,7 @@ end
 function units.empty_into(wagon, target)
     local unit = storage.units[wagon.unit_number]
     if not unit then return end
+    unit.gone = true
     logistics.close(unit, {target})
     each_stack(unit, function(stack)
         local inserted = target.insert(stack)
@@ -192,6 +194,7 @@ end
 function units.spill(wagon, own_cargo)
     local unit = storage.units[wagon.unit_number]
     if not (unit and unit.machine) then return end
+    unit.gone = true
     local surface, position = wagon.surface, wagon.position
     local function drop(stack) surface.spill_item_stack{position = position, stack = stack} end
     logistics.close(unit, {})

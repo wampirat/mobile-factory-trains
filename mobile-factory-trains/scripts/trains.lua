@@ -49,8 +49,8 @@ local function place_machine(unit, position, moving, passing)
             unit.moved = moving or math.abs(before.x - position.x) > 0.01 or math.abs(before.y - position.y) > 0.01 or nil
         end
         machine.teleport(position)
+        beacon.move(unit)
     end
-    beacon.move(unit)
     if passing then return end
     local direction = hidden.direction_of(unit.wagon)
     if machine.direction ~= direction then machine.direction = direction end
@@ -107,6 +107,7 @@ function trains.register(train, old_id_1, old_id_2, adopted)
             effect.update(unit, record)
             parts.align(unit, false)
             if effect.move then effect.move(unit, false) end
+            if type.places_machine then beacon.move(unit) end
             if effect.pulse then
                 local interval = effect.PULSE_TICKS
                 record.pulses[interval] = record.pulses[interval] or {}
@@ -223,6 +224,7 @@ local function follow(record, speed, leaving)
                 if seen and switched then type.effect.update(unit, record) end
                 if seen then parts.align(unit, speed ~= 0) end
                 if type.effect.move and (seen or type.places_machine) then type.effect.move(unit, speed ~= 0) end
+                if type.places_machine then beacon.move(unit) end
             end
             if type.tower and tower.follow(unit, leaving) then record.cranes = true end
         end
