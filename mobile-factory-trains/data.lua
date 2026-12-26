@@ -2,6 +2,8 @@ local add_wagon = require("prototypes.add-wagon")
 local sprites = require("prototypes.sprites")
 local wagons = require("prototypes.wagons")
 
+require("prototypes.menu")
+
 for _, wagon in pairs(wagons) do add_wagon(wagon) end
 
 data:extend(sprites.ramp_parts())

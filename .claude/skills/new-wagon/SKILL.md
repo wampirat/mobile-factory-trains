@@ -19,7 +19,7 @@ The best guide is the last wagon that was added: find its commit with `git log -
 
 | File | What |
 |---|---|
-| `prototypes/wagons.lua` | Entry with base wagon, `icon` (item of the building whose icon it gets, with a small wagon in the corner), recipe, `hidden.machine(...)` and effects. Machine type not used before: also `strip` in `prototypes/hidden.lua`, or the machine is drawn under the wagon |
+| `prototypes/wagons.lua` | Entry with base wagon, `icon` (item of the building whose icon it gets, with a small wagon in the corner), `menu` (row and place in the railway tab), recipe, `hidden.machine(...)` and effects. Machine type not used before: also `strip` in `prototypes/hidden.lua`, or the machine is drawn under the wagon |
 | `scripts/wagon-types.lua` | What the script does with it. The fields are described at its top |
 | `scripts/effects/<name>.lua` | Moving parts. Pattern: `centrifuge.lua` |
 | `prototypes/sprites.lua` | Its animations, and the wagon in `WITH_RAMPS` |

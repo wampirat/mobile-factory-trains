@@ -7,7 +7,10 @@ return function(wagon)
   local item = table.deepcopy(data.raw["item-with-entity-data"][wagon.base])
   item.name = wagon.name
   item.place_result = wagon.name
-  item.order = "a[train-system]-m[" .. wagon.name .. "]"
+  -- Published add-ons do not name a row
+  local row, place = table.unpack(wagon.menu or {"support", "z"})
+  item.subgroup = "mobile-factory-trains-" .. row
+  item.order = place .. "[" .. wagon.name .. "]"
   item.icon, item.icons = nil, icons
 
   local entity = table.deepcopy(data.raw[wagon.base][wagon.base])

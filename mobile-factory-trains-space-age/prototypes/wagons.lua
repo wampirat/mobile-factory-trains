@@ -69,37 +69,37 @@ end
 
 return {
   {
-    name = "foundry-wagon", base = "cargo-wagon", icon = "foundry", color = {0.75, 0.35, 0.1}, craft_time = 20,
+    name = "foundry-wagon", base = "cargo-wagon", icon = "foundry", menu = {"production", "c"}, color = {0.75, 0.35, 0.1}, craft_time = 20,
     slots = 30,
     ingredients = {item("cargo-wagon", 1), item("foundry", 1), item("tungsten-plate", 10), item("pipe", 10)},
     machines = {machine("assembling-machine", "foundry", "foundry-wagon")}
   },
   {
-    name = "electromagnetic-wagon", base = "cargo-wagon", icon = "electromagnetic-plant", color = {0.45, 0.35, 0.65}, craft_time = 20,
+    name = "electromagnetic-wagon", base = "cargo-wagon", icon = "electromagnetic-plant", menu = {"production", "g"}, color = {0.45, 0.35, 0.65}, craft_time = 20,
     slots = 30,
     ingredients = {item("cargo-wagon", 1), item("electromagnetic-plant", 1), item("holmium-plate", 10), item("copper-cable", 20)},
     machines = {machine("assembling-machine", "electromagnetic-plant", "electromagnetic-wagon")}
   },
   {
-    name = "biochamber-wagon", base = "cargo-wagon", icon = "biochamber", color = {0.45, 0.6, 0.2}, craft_time = 20,
+    name = "biochamber-wagon", base = "cargo-wagon", icon = "biochamber", menu = {"production", "h"}, color = {0.45, 0.6, 0.2}, craft_time = 20,
     slots = 30,
     ingredients = {item("cargo-wagon", 1), item("biochamber", 1), item("pipe", 10), item("steel-plate", 10)},
     machines = {machine("assembling-machine", "biochamber", "biochamber-wagon")}
   },
   {
-    name = "cryogenic-wagon", base = "cargo-wagon", icon = "cryogenic-plant", color = {0.35, 0.6, 0.75}, craft_time = 20,
+    name = "cryogenic-wagon", base = "cargo-wagon", icon = "cryogenic-plant", menu = {"production", "i"}, color = {0.35, 0.6, 0.75}, craft_time = 20,
     slots = 30,
     ingredients = {item("cargo-wagon", 1), item("cryogenic-plant", 1), item("lithium-plate", 10), item("pipe", 10)},
     machines = {machine("assembling-machine", "cryogenic-plant", "cryogenic-wagon")}
   },
   {
-    name = "biolab-wagon", base = "cargo-wagon", icon = "biolab", color = {0.65, 0.35, 0.55}, craft_time = 20,
+    name = "biolab-wagon", base = "cargo-wagon", icon = "biolab", menu = {"support", "b"}, color = {0.65, 0.35, 0.55}, craft_time = 20,
     slots = 20, fields = only_where({property = "pressure", min = 1000, max = 1000}), -- Nauvis
     ingredients = {item("cargo-wagon", 1), item("biolab", 1), item("processing-unit", 5), item("steel-plate", 10)},
     machines = {machine("lab", "biolab", "biolab-wagon")}
   },
   {
-    name = "big-mining-wagon", base = "cargo-wagon", icon = "big-mining-drill", color = {0.6, 0.5, 0.25}, craft_time = 20,
+    name = "big-mining-wagon", base = "cargo-wagon", icon = "big-mining-drill", menu = {"resources", "b"}, color = {0.6, 0.5, 0.25}, craft_time = 20,
     slots = 10, -- more kinds of ore than under a mining wagon, because it reaches farther
     ingredients = {item("cargo-wagon", 1), item("big-mining-drill", 1), item("tungsten-carbide", 10), item("steel-plate", 10)},
     machines = {machine("mining-drill", "big-mining-drill", "big-mining-wagon", {
@@ -108,27 +108,27 @@ return {
     })}
   },
   {
-    name = "agricultural-wagon", base = "cargo-wagon", icon = "agricultural-tower", color = {0.3, 0.55, 0.3}, craft_time = 15,
+    name = "agricultural-wagon", base = "cargo-wagon", icon = "agricultural-tower", menu = {"resources", "d"}, color = {0.3, 0.55, 0.3}, craft_time = 15,
     slots = 30, fields = only_where({property = "pressure", min = 1000, max = 2000}),
     ingredients = {item("cargo-wagon", 1), item("agricultural-tower", 1), item("electronic-circuit", 10), item("steel-plate", 10)},
     machines = {TOWER, travelling(TOWER)}
   },
   {
     -- The output of one heat exchanger with its two turbines, like the reactor wagon. The water stays in the wagon
-    name = "heating-tower-wagon", base = "cargo-wagon", icon = "heating-tower", color = {0.55, 0.3, 0.2}, craft_time = 15,
+    name = "heating-tower-wagon", base = "cargo-wagon", icon = "heating-tower", menu = {"power", "c"}, color = {0.55, 0.3, 0.2}, craft_time = 15,
     slots = 20,
     ingredients = {item("cargo-wagon", 1), item("heating-tower", 1), item("heat-exchanger", 1), item("steam-turbine", 2)},
     machines = {generator("heating-tower-wagon", "10MW", "chemical", data.raw.reactor["heating-tower"].energy_source.effectivity, 2)}
   },
   {
     -- As much as one fusion generator. The coolant stays in the wagon
-    name = "fusion-wagon", base = "cargo-wagon", icon = "fusion-reactor", color = {0.65, 0.4, 0.75}, craft_time = 30,
+    name = "fusion-wagon", base = "cargo-wagon", icon = "fusion-reactor", menu = {"power", "e"}, color = {0.65, 0.4, 0.75}, craft_time = 30,
     slots = 20,
     ingredients = {item("cargo-wagon", 1), item("fusion-reactor", 1), item("fusion-generator", 1), item("superconductor", 20)},
     machines = {generator("fusion-wagon", "50MW", "fusion", 1, 1)}
   },
   {
-    name = "lightning-wagon", base = "cargo-wagon", icon = "lightning-collector", color = {0.3, 0.35, 0.7}, craft_time = 15,
+    name = "lightning-wagon", base = "cargo-wagon", icon = "lightning-collector", menu = {"power", "g"}, color = {0.3, 0.35, 0.7}, craft_time = 15,
     slots = 0,
     ingredients = {item("cargo-wagon", 1), item("lightning-collector", 1), item("copper-cable", 20), item("steel-plate", 10)},
     machines = {machine("lightning-attractor", "lightning-collector", "lightning-wagon")}
