@@ -28,6 +28,7 @@ script.on_init(function()
             local along = ((#train.names + 1) / 2 - i) * 7 / length
             last = surface.create_entity{name = name, position = {at[1] + step[1] * along, at[2] + step[2] * along}, direction = train.direction, force = "player", raise_built = true}
             if not last then log("SHOT FAIL no " .. name) return end
+            if view == "thumb" and name == "locomotive" then storage.middle = last end
         end
         if #last.train.carriages ~= #train.names then log("SHOT FAIL " .. view .. " has " .. #last.train.carriages .. " carriages") end
     end
@@ -36,7 +37,10 @@ end)
 script.on_event(defines.events.on_tick, function(event)
     if event.tick == 120 then
         for view, train in pairs(TRAINS) do
-            game.take_screenshot{surface = storage.surface, position = {1, train.at[2] - 1}, zoom = options.zoom, path = view .. ".png", daytime = 0,
+            -- The middle of the picture of a locomotive that points southeast is 0.61 tiles above its position
+            local at, middle = {1, train.at[2] - 1}, storage.middle.draw_data.position
+            if view == "thumb" then at = {middle.x, middle.y - 0.61} end
+            game.take_screenshot{surface = storage.surface, position = at, zoom = options.zoom, path = view .. ".png", daytime = 0,
                 resolution = {train.size[1] * 32 * options.zoom, train.size[2] * 32 * options.zoom}, show_entity_info = false, force_render = true}
         end
         game.set_wait_for_screenshots_to_finish()
