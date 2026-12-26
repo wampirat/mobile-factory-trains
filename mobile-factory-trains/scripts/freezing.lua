@@ -10,10 +10,11 @@
 -- storage.cold[id]       trains: train, carriages, heaters = units, locomotives = entities, stood = it stood in the last round,
 --                        brake = true while all its locomotives are frozen, frosted = carriages with frost, or nil, moving,
 --                        fading = true while frost comes or goes
--- storage.cold_rounds[turn][id]  the same, by the tick of their rounds
+--                        at = the tick of its next round
+-- storage.cold_rounds[tick][id]  the same, by that tick. How long a train can wait follows from its temperatures, see plan()
 -- storage.cold_busy[id]  those that need every tick, because of brake or frosted
 -- storage.carriages[unit number]:
---   id, wagon, temperature
+--   id, wagon, temperature, checked = the tick up to which its heat is counted
 --   frozen     the tick in which it froze, or nil
 --   sources    what gives heat beside it, looked = the tick of the last search
 --   targeting  whether an artillery wagon that is frozen now was allowed to pick targets
@@ -28,7 +29,8 @@ local wagon_types = require("scripts.wagon-types")
 local freezing = {}
 
 local SETTING = "mobile-factory-trains-freezing"
-local ROUND = 60                     -- ticks. One second, so watts are joules per round
+local SECOND = 60                    -- ticks
+local ROUND, LONGEST = 1, 10         -- seconds between two rounds of a train: with frozen carriages, and at most
 local OUTSIDE, FREEZES, WARM = 15, 30, 100 -- degrees: of a new carriage, where it freezes, and up to which it is heated
 local THAWS = 40                     -- more than FREEZES, or it would switch all the time with too little heat
 local CAPACITY = 1e5                 -- joules for one degree
@@ -58,11 +60,26 @@ end
 
 function freezing.prepare()
     storage.cold, storage.cold_rounds, storage.cold_busy, storage.carriages = {}, {}, {}, {}
-    for turn = 0, ROUND - 1 do storage.cold_rounds[turn] = {} end
 end
 
 local function forget(id)
-    storage.cold[id], storage.cold_rounds[id % ROUND][id], storage.cold_busy[id] = nil, nil, nil
+    local record = storage.cold[id]
+    local round = record and storage.cold_rounds[record.at]
+    if round then
+        round[id] = nil
+        if not next(round) then storage.cold_rounds[record.at] = nil end
+    end
+    storage.cold[id], storage.cold_busy[id] = nil, nil
+end
+
+local function put_round(id, record, tick)
+    record.at = tick
+    local round = storage.cold_rounds[tick]
+    if not round then
+        round = {}
+        storage.cold_rounds[tick] = round
+    end
+    round[id] = record
 end
 
 -- Frost
@@ -279,9 +296,14 @@ local function take(carriage, joules)
 end
 
 local function heat(record)
-    local stands, missing, needs, gains = record.train.speed == 0, 0, {}, {}
+    -- All heat since the last round is counted at once
+    local stands, missing, needs, gains, losses, seconds = record.train.speed == 0, 0, {}, {}, {}, 0
     for i, carriage in ipairs(record.carriages) do
-        local need = carriage.loss + math.min(WARMING, CAPACITY * (WARM - carriage.temperature))
+        local time = (game.tick - carriage.checked) / SECOND
+        carriage.checked = game.tick
+        seconds = math.max(seconds, time)
+        losses[i] = carriage.loss * time
+        local need = losses[i] + math.min(WARMING * time, CAPACITY * (WARM - carriage.temperature))
         local gain = 0
         if carriage.electric then
             gain = need
@@ -298,7 +320,7 @@ local function heat(record)
     for i, unit in ipairs(record.heaters) do machines[i] = unit.machine end
     local got = burn_in(machines, missing, function(i, joules)
         local unit = record.heaters[i]
-        local power = machines[i].prototype.get_max_power_output(machines[i].quality) * ROUND
+        local power = machines[i].prototype.get_max_power_output(machines[i].quality) * SECOND * seconds
         unit.heating = joules > 0 and math.min(1, joules / power) or nil
         unit.fx.fuel = machines[i].burner.remaining_burning_fuel -- so that its effect sees only what the game burns
     end)
@@ -307,13 +329,27 @@ local function heat(record)
     local share = missing > 0 and math.min(1, got / missing) or 0
     for i, carriage in ipairs(record.carriages) do
         local gain = gains[i] + (needs[i] - gains[i]) * share
-        carriage.temperature = math.max(OUTSIDE, math.min(WARM, carriage.temperature + (gain - carriage.loss) / CAPACITY))
+        carriage.temperature = math.max(OUTSIDE, math.min(WARM, carriage.temperature + (gain - losses[i]) / CAPACITY))
         if carriage.frozen then
             if carriage.temperature >= THAWS then set_frozen(carriage, false) end
         elseif carriage.temperature < FREEZES then
             set_frozen(carriage, true)
         end
     end
+end
+
+-- A carriage that gets no more heat freezes at a time that can be calculated, so until then nobody has to look.
+-- Fuel put into a train that is only cooling down is counted in time, too. A frozen train has to notice its fuel at once
+local function plan(id, record)
+    local wait = LONGEST
+    for _, carriage in ipairs(record.carriages) do
+        if carriage.frozen then
+            wait = ROUND
+            break
+        end
+        wait = math.min(wait, math.floor((carriage.temperature - FREEZES) * CAPACITY / carriage.loss))
+    end
+    put_round(id, record, game.tick + math.max(ROUND, wait) * SECOND)
 end
 
 -- Trains
@@ -344,7 +380,7 @@ function freezing.register(train, old_id_1, old_id_2)
         local id = wagon.unit_number
         local carriage = storage.carriages[id]
         if not carriage then
-            carriage = {id = id, wagon = wagon, temperature = OUTSIDE, loss = data.heating[wagon.name] or 0}
+            carriage = {id = id, wagon = wagon, temperature = OUTSIDE, checked = game.tick, loss = data.heating[wagon.name] or 0}
             carriage.electric = wagon.type == "locomotive" and not wagon.burner or nil -- it heats itself with whatever drives it
             storage.carriages[id] = carriage
             script.register_on_object_destroyed(wagon)
@@ -360,7 +396,9 @@ function freezing.register(train, old_id_1, old_id_2)
             table.insert(record.locomotives, wagon)
         end
     end
-    storage.cold[train.id], storage.cold_rounds[train.id % ROUND][train.id] = record, record
+    forget(train.id)
+    storage.cold[train.id] = record
+    put_round(train.id, record, game.tick + 1 + train.id % SECOND) -- not all trains in the same tick
     look_at_all(train.id, record)
 end
 
@@ -390,10 +428,13 @@ end
 function freezing.on_tick(event)
     if not next(storage.cold) then return end
     local tick = event.tick
-    for id, record in pairs(storage.cold_rounds[tick % ROUND]) do
+    local round = storage.cold_rounds[tick]
+    storage.cold_rounds[tick] = nil
+    for id, record in pairs(round or {}) do
         if record.train.valid then
             heat(record)
             look_at_all(id, record)
+            plan(id, record)
         else
             forget(id)
         end

@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.9.1
+Date: 2026-12-26
+  Optimizations:
+    - The temperature of a train on Aquilo is looked at only as often as needed: the script calculates how long it stays above freezing without heat, and comes back up to 10 seconds later
+---------------------------------------------------------------------------------------------------
 Version: 1.9.0
 Date: 2026-12-26
   Features:
