@@ -55,11 +55,12 @@ script.on_event(defines.events.on_tick, function(event)
         local wagon = ride.wagon
         if tick == 30 then
             local machine = wagon.surface.find_entities_filtered{name = wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
+            ride.machine = machine -- on the way it is on the parking
             if machine then feed(wagon, machine) else log("SHOT FAIL no machine on track " .. ride.key) end
         end
         if tick > 30 then -- an accumulator charges on two tracks and gives power on the others
-            local machine = wagon.surface.find_entities_filtered{name = wagon.name .. "-slave", position = wagon.position, radius = 3}[1]
-            if machine then feed.keep(wagon, machine, (ride.key == "n" or ride.key == "e") and 5e4 or -5e4) end
+            local machine = ride.machine
+            if machine and machine.valid then feed.keep(wagon, machine, (ride.key == "n" or ride.key == "e") and 5e4 or -5e4) end
         end
         if tick >= FIRST and tick <= LAST then
             wagon.train.manual_mode = true
@@ -70,9 +71,8 @@ script.on_event(defines.events.on_tick, function(event)
                     show_entity_info = false, force_render = true, daytime = 0}
             end
             if tick % 40 == 0 then
-                local machine = wagon.surface.find_entities_filtered{type = {"mining-drill", "assembling-machine", "furnace", "lab", "generator", "burner-generator", "radar", "reactor", "boiler"}, position = wagon.draw_data.position, radius = 3}[1]
-                local status = "?"
-                for key, value in pairs(defines.entity_status) do if machine and machine.status == value then status = key end end
+                local machine, status = ride.machine, "?"
+                for key, value in pairs(defines.entity_status) do if machine and machine.valid and machine.status == value then status = key end end
                 log(string.format("SHOT INFO %s tick %d slope %.3f height %.2f %s", ride.key, tick, wagon.draw_data.slope, wagon.draw_data.height, status))
             end
         end
